@@ -1,0 +1,452 @@
+# GodPlanet (C) 2026 by Steffen Frey.
+# This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+# If a copy of the MPL was not distributed with this file, You can obtain one at
+# https://mozilla.org/MPL/2.0/.
+class_name GPVpaScreen
+extends Control
+## The window of VPA64 (portwin.pas, keyboard.pas, mouse.pas, pcspk.pas): shows
+## the picture of GodPlanetCore and hands over keys, mouse and sound.  While
+## the program is not in graphics mode its console (80 x 25) shows instead.
+##
+##   var code: int = await screen.run(core, args, cwd, exe_dir)
+##
+## open_window() puts the screen into a window of its own, as VPA64 had one.
+
+signal finished(code: int)
+signal console_output(text: String)      ## what the program wrote into its console
+
+const QUICK_END := 254                    ## as Runner.QUICK_END
+const QUICK_MS := 6000
+const W := 640
+const H := 480
+
+# pcspk.pas
+const SPK_RATE := 22050
+const SPK_VOLUME := 28.0 / 128.0
+const SPK_IDLE_S := 2.0
+
+var core: Object = null
+var full_mode := 0                        ## 0 = off, 1 = /FS, 2 = /FI, 3 = /FF
+var big_window := true                    ## false = /W
+var is_full := false
+var show_serial := -1
+var picture: TextureRect
+var console: GPTextConsole
+
+var no_wait := false                      ## do not wait for a key after a quick end (/B from a batch file)
+
+var _host: Window = null
+var _started := 0
+var _active := false
+var _was_graphics := false
+var _wait_key := false
+var _result := 0
+var _buttons := 0
+var _mods := 0
+var _last_pos := Vector2i(W / 2, H / 2)
+var _saved_rect := Rect2i()
+var _saved_low := false
+var _player: AudioStreamPlayer
+var _phase := 0.0
+var _spk_idle := 0.0
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = Color.BLACK
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg)
+	picture = TextureRect.new()
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_SCALE
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.visible = false
+	add_child(picture)
+	console = GPTextConsole.new()
+	add_child(console)
+	_player = AudioStreamPlayer.new()
+	var gen := AudioStreamGenerator.new()
+	gen.mix_rate = SPK_RATE
+	gen.buffer_length = 0.05
+	_player.stream = gen
+	add_child(_player)
+	resized.connect(_layout)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_set_mods(0)
+		if _buttons != 0:
+			_buttons = 0
+			_push_mouse(_last_pos)
+	elif what == NOTIFICATION_EXIT_TREE:
+		if _active and core != null and core.is_running():
+			core.stop()
+		if _active:
+			OS.low_processor_usage_mode = _saved_low
+
+
+# ---------------------------------------------------------------- window
+
+## the switches of VPA64 that concern the window (vpainit.pas)
+func read_switches(args: Array) -> void:
+	for i in range(1, args.size()):
+		var p := str(args[i]).to_upper()
+		if p == "" or p[0] != "/" or p.length() < 2:
+			continue
+		if p[1] == "W":
+			big_window = false
+		elif p[1] == "F" and p.length() >= 3:
+			full_mode = {"S": 1, "I": 2, "F": 3}.get(p[2], full_mode)
+
+
+## SizeWindow of portwin.pas: the largest whole-number enlargement from 2x on,
+## else the largest 4:3 size that fits
+static func window_size(avail: Vector2i, big: bool) -> Vector2i:
+	if not big:
+		return Vector2i(W, H)
+	var f := mini(avail.x / W, avail.y / H)
+	if f >= 2:
+		return Vector2i(W, H) * f
+	var h2 := avail.y
+	var w2 := h2 * 4 / 3
+	if w2 > avail.x:
+		w2 = avail.x
+		h2 = w2 * 3 / 4
+	if w2 < W or h2 < H:
+		return Vector2i(W, H)
+	return Vector2i(w2, h2)
+
+
+## where the picture lies in an area: GoFullScreen of portwin.pas; in a window
+## always the largest 4:3 picture
+static func picture_rect(area: Vector2, mode: int) -> Rect2:
+	if mode == 3:
+		return Rect2(Vector2.ZERO, area)
+	var f := mini(int(area.x) / W, int(area.y) / H)
+	var s: Vector2
+	if mode == 2 and f >= 1:
+		s = Vector2(W, H) * f
+	else:
+		s = Vector2(floorf(area.y * 4.0 / 3.0), area.y)
+		if s.x > area.x:
+			s = Vector2(area.x, floorf(area.x * 3.0 / 4.0))
+	return Rect2(((area - s) / 2.0).floor(), s)
+
+
+## a window of its own for this screen; parent = node of the suite's window
+func open_window(parent: Node, title: String = "VPA64") -> Window:
+	_host = Window.new()
+	_host.title = title
+	_host.visible = false
+	_host.force_native = DisplayServer.has_feature(DisplayServer.FEATURE_SUBWINDOWS)
+	_host.min_size = Vector2i(320, 240)
+	var scr := parent.get_window().current_screen
+	var wa := DisplayServer.screen_get_usable_rect(scr)
+	var frame := DisplayServer.window_get_size_with_decorations() - DisplayServer.window_get_size()
+	if frame.x < 0 or frame.y < 0 or parent.get_window().mode != Window.MODE_WINDOWED:
+		frame = Vector2i(0, 32)
+	var sz := window_size(wa.size - frame, big_window)
+	_host.size = sz
+	_host.position = wa.position + (wa.size - sz) / 2 + Vector2i(0, frame.y / 2)
+	_host.close_requested.connect(_close_pressed)
+	_host.add_child(self)
+	parent.add_child(_host)
+	_host.show()
+	_host.grab_focus()
+	return _host
+
+
+func close_window() -> void:
+	if _host != null:
+		_host.queue_free()
+		_host = null
+
+
+## the [X] of the window is Ctrl-C, as in ptccrt
+func _close_pressed() -> void:
+	if _wait_key:
+		_wait_key = false
+	elif _active and core != null and core.is_running():
+		core.push_key(3)
+
+
+func toggle_full_screen() -> void:
+	set_full(not is_full)
+
+
+func set_full(on: bool) -> void:
+	if on == is_full:
+		return
+	is_full = on
+	if on and full_mode == 0:
+		full_mode = 1
+	var w := _host if _host != null else get_window()
+	if w != null and DisplayServer.get_name() != "headless":
+		if on:
+			_saved_rect = Rect2i(w.position, w.size)
+			w.mode = Window.MODE_FULLSCREEN
+		else:
+			w.mode = Window.MODE_WINDOWED
+			w.size = _saved_rect.size
+			w.position = _saved_rect.position
+	_layout()
+	# the window reports the pointer at a new place: put it back where VPA has it
+	if is_inside_tree():
+		get_tree().create_timer(0.2).timeout.connect(func():
+			if _active and _was_graphics:
+				_warp(_last_pos))
+
+
+func _layout() -> void:
+	var r := picture_rect(size, full_mode if is_full else 0)
+	picture.position = r.position
+	picture.size = r.size
+	console.position = r.position
+	console.size = r.size
+	_set_filter()
+	console.queue_redraw()
+
+
+func _set_filter() -> void:
+	var tw := float(picture.texture.get_width()) if picture.texture != null else float(W)
+	var th := float(picture.texture.get_height()) if picture.texture != null else float(H)
+	var fx := picture.size.x / tw
+	var fy := picture.size.y / th
+	var whole := is_equal_approx(fx, roundf(fx)) and is_equal_approx(fy, roundf(fy)) and fx >= 1.0
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if whole else CanvasItem.TEXTURE_FILTER_LINEAR
+
+
+## the drawing resolution (1..4) that suits the place the picture will have
+func best_scale() -> int:
+	var area := size
+	if full_mode != 0 and is_inside_tree():
+		area = Vector2(DisplayServer.screen_get_size(get_window().current_screen))
+	var r := picture_rect(area, full_mode)
+	return clampi(ceili(r.size.y / H - 0.01), 1, 4)
+
+
+# ---------------------------------------------------------------- running
+
+func run(p_core: Object, args: Array, cwd: String, exe_dir: String, program: String = "vpa") -> int:
+	core = p_core
+	core.set_scale(best_scale())
+	if not core.start(program, PackedStringArray(args), cwd, exe_dir):
+		return -1
+	_started = Time.get_ticks_msec()
+	_active = true
+	_was_graphics = false
+	_saved_low = OS.low_processor_usage_mode
+	OS.low_processor_usage_mode = false
+	_layout()
+	var code: int = await finished
+	return code
+
+
+func _process(delta: float) -> void:
+	if not _active or core == null:
+		return
+	if _wait_key:
+		return
+	var running: bool = core.is_running()
+	_pump_output()
+	var g: bool = running and core.in_graphics()
+	if g != _was_graphics:
+		_was_graphics = g
+		if g and full_mode != 0:
+			set_full(true)
+		elif not g:
+			set_full(false)
+		picture.visible = g
+		console.visible = not g
+	if g:
+		_show_frame()
+		var w: Vector2i = core.take_mouse_warp()
+		if w != Vector2i(-1, -1):
+			_warp(w)
+	_sound(core.sound_hz() if running else 0, delta)
+	if not running:
+		_ended()
+
+
+func _pump_output() -> void:
+	var b: PackedByteArray = core.take_output()
+	if b.size() > 0:
+		console.write_bytes(b)
+		console_output.emit(GPBiosKeys.from_cp437(b))
+
+
+func _show_frame() -> void:
+	var s: int = core.frame_serial()
+	if s == show_serial:
+		return
+	var sz: Vector2i = core.frame_size()
+	var data: PackedByteArray = core.frame_rgba()
+	if sz.x <= 0 or data.size() != sz.x * sz.y * 4:
+		return
+	show_serial = s
+	var img := Image.create_from_data(sz.x, sz.y, false, Image.FORMAT_RGBA8, data)
+	var t := picture.texture as ImageTexture
+	if t != null and Vector2i(t.get_size()) == sz:
+		t.update(img)
+	else:
+		picture.texture = ImageTexture.create_from_image(img)
+		_set_filter()
+
+
+## as the batch file of Runner: a program that ends within a few seconds leaves
+## its message on the screen until a key is pressed (code QUICK_END)
+func _ended() -> void:
+	_pump_output()
+	_result = core.exit_code()
+	_player.stop()
+	if Time.get_ticks_msec() - _started < QUICK_MS and not no_wait:
+		console.write_text("\r\nvpa64: %d\r\n%s\r\n" % [_result, L.t("Drücken Sie eine beliebige Taste . . .", "Press any key to continue . . .")])
+		_result = QUICK_END
+		_wait_key = true
+		while _wait_key and is_inside_tree():
+			await get_tree().process_frame
+	_active = false
+	OS.low_processor_usage_mode = _saved_low
+	finished.emit(_result)
+
+
+# ---------------------------------------------------------------- input
+
+func _input(ev: InputEvent) -> void:
+	if not _active or core == null:
+		return
+	if ev is InputEventWithModifiers:
+		_track_mods(ev)
+	if ev is InputEventKey:
+		get_viewport().set_input_as_handled()
+		if _wait_key:
+			if ev.pressed and not ev.echo:
+				_wait_key = false
+			return
+		_push_vk(ev)
+		var k := GPBiosKeys.from_event(ev)
+		if k == GPBiosKeys.ALT_ENTER or k == GPBiosKeys.F11:
+			if not ev.echo and _was_graphics:
+				toggle_full_screen()
+		elif k != 0:
+			core.push_key(k)
+	elif ev is InputEventMouseButton:
+		get_viewport().set_input_as_handled()
+		if _wait_key:
+			return
+		var bit := 0
+		match ev.button_index:
+			MOUSE_BUTTON_LEFT: bit = 1
+			MOUSE_BUTTON_RIGHT: bit = 2
+			MOUSE_BUTTON_MIDDLE: bit = 4
+			MOUSE_BUTTON_WHEEL_UP:
+				if ev.pressed:
+					core.push_wheel(1)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				if ev.pressed:
+					core.push_wheel(-1)
+		if bit != 0:
+			_buttons = (_buttons | bit) if ev.pressed else (_buttons & ~bit)
+			_push_mouse(to_logical(ev.position))
+	elif ev is InputEventMouseMotion:
+		_push_mouse(to_logical(ev.position))
+
+
+## the keys vpa2.pas asks Windows for directly (Ctrl-J and Ctrl-H look like Ctrl-Enter and Backspace)
+func _push_vk(ev: InputEventKey) -> void:
+	if not core.has_method("push_vk"):
+		return
+	var c: int = ev.keycode
+	var vk := 13 if c == KEY_ENTER or c == KEY_KP_ENTER else 8 if c == KEY_BACKSPACE else c if c >= KEY_A and c <= KEY_Z else 0
+	if vk != 0:
+		core.push_vk(vk, ev.pressed)
+
+
+## KbdFlags: 1 = right Shift, 2 = left Shift, 4 = Ctrl, 8 = Alt
+func _track_mods(ev: InputEventWithModifiers) -> void:
+	var m := 0
+	var own := 0
+	if ev is InputEventKey:
+		own = {KEY_SHIFT: 1, KEY_CTRL: 4, KEY_ALT: 8}.get(ev.keycode, 0)
+	if own == 1:
+		var side := 1 if ev.location == KEY_LOCATION_RIGHT else 2
+		m = (_mods & 3) | side if ev.pressed else (_mods & 3) & ~side
+	elif ev.shift_pressed:
+		m = _mods & 3 if _mods & 3 else 2
+	if (ev.pressed if own == 4 else ev.ctrl_pressed):
+		m |= 4
+	if (ev.pressed if own == 8 else ev.alt_pressed):
+		m |= 8
+	_set_mods(m)
+
+
+func _set_mods(m: int) -> void:
+	if m != _mods:
+		_mods = m
+		if core != null and _active:
+			core.set_mods(m)
+
+
+## place in the window -> place in the 640 x 480 picture
+func to_logical(p: Vector2) -> Vector2i:
+	var r := Rect2(picture.position, picture.size)
+	if r.size.x < 1 or r.size.y < 1:
+		return _last_pos
+	var q := (p - r.position) / r.size * Vector2(W, H)
+	return Vector2i(clampi(floori(q.x), 0, W - 1), clampi(floori(q.y), 0, H - 1))
+
+
+## the middle of a logical dot in the window
+func from_logical(p: Vector2i) -> Vector2:
+	return picture.position + (Vector2(p) + Vector2(0.5, 0.5)) * picture.size / Vector2(W, H)
+
+
+func _push_mouse(p: Vector2i) -> void:
+	_last_pos = p
+	if core != null and _active and _was_graphics:
+		core.push_mouse(p.x, p.y, _buttons)
+
+
+func _warp(p: Vector2i) -> void:
+	_last_pos = p
+	var w := get_window()
+	if w != null and w.has_focus():
+		Input.warp_mouse(from_logical(p))
+
+
+# ---------------------------------------------------------------- PC speaker
+
+func _sound(hz: int, delta: float) -> void:
+	if hz > 0:
+		_spk_idle = 0.0
+		if not _player.playing:
+			_player.play()
+			_phase = 0.0
+	elif _player.playing:
+		_spk_idle += delta
+		if _spk_idle > SPK_IDLE_S:
+			_player.stop()
+	if not _player.playing:
+		return
+	var pb := _player.get_stream_playback() as AudioStreamGeneratorPlayback
+	if pb != null:
+		pb.push_buffer(square_wave(hz, pb.get_frames_available()))
+
+
+## the square wave of SpkThread; the phase runs on from piece to piece
+func square_wave(hz: int, n: int) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	out.resize(n)
+	if hz < 20 or hz > 10000:
+		return out
+	var step := float(hz) / SPK_RATE
+	for i in n:
+		var v := SPK_VOLUME if _phase < 0.5 else -SPK_VOLUME
+		out[i] = Vector2(v, v)
+		_phase += step
+		if _phase >= 1.0:
+			_phase -= 1.0
+	return out

@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://chdr2muos7ho0"
+path="res://.godot/imported/VPA64RUS.FNT-ee4483ae66971cb28034f40c52eecd33.fontdata"
+
+[deps]
+
+source_file="res://vpa64/VPA64RUS.FNT"
+dest_files=["res://.godot/imported/VPA64RUS.FNT-ee4483ae66971cb28034f40c52eecd33.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2

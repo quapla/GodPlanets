@@ -1,0 +1,24 @@
+GodPlanets 1.0.0 vom 23.12.2026
+
+EINRICHTEN   GodPlanets-1.0.0-Windows.zip entpacken, GodPlanets.exe starten. Mehr ist nicht noetig.
+AKTUALISIEREN  Nur GodPlanets-1.0.0-Windows-Update.zip darueber entpacken. VPA64.INI und Spiele bleiben unberuehrt.
+             Von GodPlanet (0.3.1 und aelter) kommend: den alten Ordner in GodPlanets umbenennen und die
+             Windows-ZIP darueber entpacken. GodPlanet.exe und GodPlanet.pck werden dann nicht mehr gebraucht.
+
+START        GodPlanets.exe (Suite), unter Linux ./GodPlanets.x86_64
+             GodPlanets.exe -- vpa 1 spielordner /FI     (VPA direkt; Ordner relativ zu vpa64)
+
+NEU          Alt-R in VPA ist jetzt die Planetenverwaltung (ersetzt Randgen und Randmax). Vorgabe ist AUTOMATIK:
+             Steuern, Gebaeude und Codes werden in jedem neuen Zug beim Start von VPA eingestellt. Taste A in Alt-R
+             schaltet ein Spiel auf manuell, K nimmt einen Planeten aus.
+
+Bitte zuerst mit KOPIEN von Spielordnern testen. Geprueft mit erfundenen Spielen gegen VPA64 4.1.84/85 unter Wine,
+nicht mit echten Hosts oder Servern.
+
+planets.nu   c2nu 0.4.45 uebertraegt verschluesselt (https). Falls das nicht geht: Option --api=http://api.planets.nu
+             (dann gehen Kennwort und Schluessel offen durchs Netz).
+
+SCHRIFT      Kleine Schrift nach "Little Character", (c) 2025 S M Astrid Bin, SIL Open Font License 1.1
+             (licenses/OFL-LittleCharacter.txt).
+BILDER       vpa64/RESOURCE.PLN stammt aus VPA (VPA-Team).
+Uebrige Lizenzen: Ordner licenses. Quelltext: https://github.com/quapla/GodPlanets
