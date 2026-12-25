@@ -414,10 +414,23 @@ folder can be copied once into the suite's main folder and then apply to all
 games that don't have their own. For planets.nu the files
 come into the game directory by themselves on every fetch.
 
-### The original for DOS
+### Registering DOS Planets and WinPlan
 
-GodPlanets does not contain VGA Planets itself. According to a post in the PlanetsCentral forum (thread 686), Tim Wisseman's
-DOS original can still be registered.
+This is only about games with THost and PHost; planets.nu does not need it. The original programs by Tim Wisseman, DOS
+Planets (`PLANETS.EXE`, V3.0) and WinPlan (V3.5), are shareware and not included in GodPlanets. Without a registration,
+tech levels above 6, among other things, are locked.
+
+**Registering with Tim Wisseman:** in the [PlanetsCentral forum](https://planetscentral.com/talk/thread.cgi/686-Got-DOSplan-registered)
+a player reports (8 February 2023) that he sent Tim 15 US dollars for DOS Planets by PayPal, address `cocomax@aol.com`,
+and had his registered version within a week. As he remembers, WinPlan costs 20 US dollars. Better ask by mail first
+whether this still holds.
+
+GodPlanets recognizes the registration by the registered `PLANETS.EXE` (DOS Planets) or by `REG.KEY` (WinPlan). Copy the
+file into the game folder, or into the main folder of the suite for all games.
+
+**Key from PlanetsCentral:** with an account there you can have a key of your own (`fizz.bin`) made for free and download
+it in the file area under [My Keys](https://planetscentral.com/key.cgi). It is meant for PCC2 Web and many add-on
+programs, does not replace the original programs and must not be shared.
 
 ### Templates and backups
 
