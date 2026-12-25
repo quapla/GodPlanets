@@ -1,7 +1,7 @@
 # GodPlanets
 
-**Deine planets.nu-Spiele auf dem eigenen Windows-PC spielen – mit VPA64, dem
-klassischen VGA Planets Assistant in einer neuen 64-Bit-Fassung.**
+**Deine VGA-Planets-Spiele auf dem eigenen PC spielen: der klassische VGA Planets Assistant (VPA) und die
+Spieleverwaltung in einem Programm, für Windows und Linux.**
 
 English version: `README.md` (in der Suite: Taste `L` in dieser Anzeige).
 
@@ -17,16 +17,22 @@ Einstellungs-Editor; die Suite merkt sich die Größe.
 ## Woher GodPlanets kommt
 
 GodPlanets ist die Fortsetzung von **VPA64** und der **VPA64 Suite** mit der freien Spiele-Engine Godot. Letzte
-übernommene Fassung: VPA64 4.1.85. VPA64 bleibt verfügbar; weiterentwickelt wird hier.
+übernommene Fassung: VPA64 4.1.85. VPA64 wird nicht mehr weiterentwickelt, alles Neue kommt hier.
 
 ---
 
 ## Was ist das?
 
-**GodPlanets** verwaltet deine VGA-Planets-Spiele: Es holt deinen Zug von **planets.nu** (oder PlanetsCentral) auf
-den PC, startet das Spielprogramm **VPA** und schickt den fertigen Zug zurück. Alles steckt in einem Programm;
-Perl, `c2nu.pl` oder ein eigenes `vpa64.exe` brauchst du nicht. In dieser Anleitung heißt das Spielprogramm weiter
-VPA64, der Rest „die Suite“.
+**GodPlanets** verwaltet deine VGA-Planets-Spiele: Es holt deinen Zug von **planets.nu** oder PlanetsCentral auf den
+PC, startet **VPA** zum Spielen und schickt den fertigen Zug zurück. Es arbeitet auch mit Ergebnisdateien von THost und
+PHost. Alles steckt in einem Programm, Perl und `c2nu.pl` brauchst du nicht.
+
+| Teil | Wozu |
+|---|---|
+| **die Suite** | die Verwaltung: Spieleliste, Holen, Hochladen, Fertigmelden, Einstellungen |
+| **VPA** | das eigentliche Spielprogramm: Karte, Schiffe, Planeten |
+
+In Dateinamen und auf einigen Knöpfen steht noch „VPA64“; gemeint ist dasselbe.
 
 ---
 
@@ -52,25 +58,39 @@ VPA64, der Rest „die Suite“.
   Spieleordner bzw. nach `OldGamesDir`, dann wird der Spielordner gelöscht),
   **Löschen** (ohne Sicherung, mit zweiter Rückfrage), **Nur aus der Liste**
   oder **Abbrechen**.
+- Weitere Knöpfe beim Spiel: **Nachrichten lesen**, **Sicherung jetzt**, **Fehlende Züge nachholen** und
+  **Spielerprofile holen** (planets.nu), **Ordner öffnen**. Links unten: **Statistik** (mit wem du schon gespielt
+  hast) und **Prüfen**.
 - **Einstellungen**, **Spiel-Einstellungen** und
   **VPA64-Einstellungen** öffnen den Einstellungs-Editor mit Hilfe zu jedem
   Wert, **Anleitung** (oder `F1`) diese Anleitung.
 - `Strg` + `+`/`-` (oder `Strg` + Mausrad) macht alles größer oder kleiner.
 
-Die Suite spart Strom: Sie hält weder Windows noch den Bildschirm wach,
+Die Suite spart Strom: Sie hält weder den PC noch den Bildschirm wach,
 zeichnet nur neu, wenn sich etwas ändert, und weckt den PC nicht auf. Im
 Ruhezustand fragt sie keine Server; danach holt sie die fällige Abfrage sofort
 nach.
 
+### Farben und Umschläge in der Spieleliste
+
+| Farbe | Bedeutung |
+|---|---|
+| weiß | ein neuer Zug liegt zum Abholen bereit |
+| graublau | geholt, noch nicht gespielt |
+| gelb | gespielt, aber noch nicht abgegeben |
+| rot | noch nicht abgegeben, und der Host läuft in höchstens 2 Stunden |
+| grün | gespielt und abgegeben |
+| grau | das Spiel ist beendet |
+
+Bei planets.nu gilt ein Zug erst als abgegeben, wenn er **fertig gemeldet** ist.
+
+Der **Umschlag** blinkt bei einer neuen Nachricht, ist offen, wenn du sie gelesen, aber noch nicht beantwortet hast, und
+grün mit Pfeil, wenn du geantwortet hast. Es zählt je Mitspieler seine letzte private Nachricht; Meldungen an alle und
+des Hosts brauchen keine Antwort. Spielen zählt als gelesen, weil VPA die Nachrichten zeigt.
+
 ---
 
-**Farben der Spiele:** weiß = neuer Zug liegt zum Abholen bereit · gelb = gespielt, aber noch nicht abgegeben ·
-rot = noch nicht abgegeben und Hostlauf in höchstens 2 Stunden · grün = gespielt und abgegeben · graublau = geholt,
-noch nicht gespielt. Bei planets.nu gilt ein Zug erst als abgegeben, wenn er **fertig gemeldet** ist. **Umschlag:** blinkend = neue Nachricht, ungelesen · offen = gelesen, noch nicht beantwortet ·
-grün mit Pfeil = beantwortet. Es zählt je Mitspieler seine letzte private Nachricht; Meldungen an alle und des Hosts brauchen
-keine Antwort. Spielen zählt als gelesen, weil VPA die Nachrichten zeigt.
-
-## Von planets.nu zu VPA64: was sich ändert
+## Von planets.nu zu VPA: was sich ändert
 
 Wenn du bisher nur im Browser oder auf dem Handy gespielt hast, ist vieles neu.
 Keine Sorge – du kannst nichts kaputt machen, und alles Wichtige steht hier.
@@ -78,10 +98,10 @@ Keine Sorge – du kannst nichts kaputt machen, und alles Wichtige steht hier.
 ### Dein Spiel bleibt auf planets.nu
 
 - Das Spiel selbst läuft weiter auf planets.nu. Die Suite **holt** nur deinen
-  aktuellen Zug auf den PC, du spielst ihn in VPA64, und die Suite **lädt** ihn
+  aktuellen Zug auf den PC, du spielst ihn in VPA, und die Suite **lädt** ihn
   wieder hoch. Für die anderen Spieler ändert sich nichts.
-- Du kannst jederzeit zwischen Webclient und VPA64 wechseln. **Aber:** Beim
-  Hochladen schickt die Suite deinen Zug, wie er in VPA64 steht. Hast du nach
+- Du kannst jederzeit zwischen Webclient und VPA wechseln. **Aber:** Beim
+  Hochladen schickt die Suite deinen Zug, wie er in VPA steht. Hast du nach
   dem Holen noch im Webclient oder auf dem Handy etwas geändert, kann das
   dabei verloren gehen.
   Darum: Wer im Browser etwas ändert, holt den Zug danach neu.
@@ -90,23 +110,22 @@ Keine Sorge – du kannst nichts kaputt machen, und alles Wichtige steht hier.
 
 ### Was du brauchst
 
-- Einen **Windows-PC oder -Laptop** mit Tastatur (Windows 10 oder 11). VPA64
-  wird mit der Tastatur bedient, die Maus hilft auf der Karte.
-- Auf dem **Handy oder einem Android-/iPad-Tablet** läuft VPA64 nicht. Dort
-  bleibt der Webclient deine App für unterwegs; den Hauptzug machst du am PC.
-  Ein Windows-Tablet mit angesteckter Tastatur geht.
+- Einen **PC oder Laptop mit Tastatur**: Windows 10 oder 11, oder Linux (64 Bit, x86). VPA wird mit der Tastatur
+  bedient, die Maus hilft auf der Karte.
+- Für **Handy, iPad, Android, Mac und Steam** gibt es noch keine Fassung; bei Nachfrage ist das möglich. Unterwegs
+  bleibt der Webclient deine App, den Hauptzug machst du am PC.
 - Dein **Benutzername und Passwort von planets.nu**, und die **Nummer** des
   Spiels.
 
 ### So bedienst du die Suite
 
-Die Suite bedienst du mit der Maus. VPA64 selbst läuft mit Tastatur und Maus wie immer. `Alt+Enter` schaltet
+Die Suite bedienst du mit der Maus. VPA selbst läuft mit Tastatur und Maus wie immer. `Alt+Enter` schaltet
 zwischen Fenster und Vollbild um. Was die Programme melden, steht unten im Bericht. Schließt du die Suite, während
-VPA64 läuft, bleibt sie offen und sagt Bescheid.
+VPA läuft, bleibt sie offen und sagt Bescheid.
 
-### Webclient und VPA64 im Vergleich
+### Webclient und VPA im Vergleich
 
-| Im Webclient | In VPA64 |
+| Im Webclient | In VPA |
 |---|---|
 | Planet anklicken | anklicken, oder `F7`, Nummer, Enter |
 | Schiff anklicken | anklicken, oder `F8`, Nummer, Enter |
@@ -123,31 +142,31 @@ VPA64 läuft, bleibt sie offen und sagt Bescheid.
 | Befehl der Sternenbasis | `o` (`?` erklärt jeden Befehl) |
 | Nachrichten | `F3`; Diplomatie und Chat: `Alt+D` |
 | Punktestand | `F10` |
-| Speichern | `F2`; `Alt+X` beendet VPA64 und speichert |
+| Speichern | `F2`; `Alt+X` beendet VPA und speichert |
 | Hilfe | `F1` |
 | Fenster / Vollbild | `F11` oder `Alt+Enter` |
 | Zoomen | `Tab` / `Umschalt+Tab`, oder das Mausrad |
 
-### Was VPA64 zusätzlich kann
+### Was VPA zusätzlich kann
 
-- **Vorhersage:** VPA64 rechnet vor, wo deine Schiffe nach dem Zug stehen,
+- **Vorhersage:** VPA rechnet vor, wo deine Schiffe nach dem Zug stehen,
   wie viel Treibstoff sie brauchen und was deine Planeten produzieren.
 - **In die Zukunft planen:** `+` im echten Zug fragt jedes Mal, ob der nächste Zug
   probeweise durchgespielt werden soll (Simulation, `Y`); darin geht `+` einen Zug weiter, `-` zurück, `=` wieder zum
   echten Zug. Nichts davon wird gesendet.
 - **Minen räumen (alle Hosts):** Schiff wählen, mit der Leertaste die
   Entfernungslinie ziehen, den Mauszeiger in ein fremdes Netz stellen und
-  `Alt+E` drücken: VPA64 zeigt die Punkte am Rand, von denen aus das Schiff
+  `Alt+E` drücken: VPA zeigt die Punkte am Rand, von denen aus das Schiff
   räumt, ohne getroffen zu werden – so, wie das Netz bei seiner Ankunft sein
   wird. In einem normalen Minenfeld zeigt `Alt+E` den gefahrlosen Räumring
   hellblau. Was deine Schiffe in diesem Zug schon räumen, ist abgezogen; der weiß gestrichelte Kreis ist das Feld danach.
 - **Häufige Fehler:** `Umschalt+F11` listet vergessene Dinge auf – Schiffe
   ohne Ziel, leere Frachter, Planeten ohne Steuern.
-- **Planetenverwaltung:** `Alt+R` in VPA64 plant Steuern, Gebäude und Friendly
+- **Planetenverwaltung:** `Alt+R` in VPA plant Steuern, Gebäude und Friendly
   Codes aller Planeten nach deinen Regeln und sagt, warum.
   Als Automatik läuft das in jedem neuen Zug beim Start.
-- **Kampfsimulator:** `F5` in VPA64; in der Suite **Kampfsimulator**, wenn Kecupos Planets
-  VCR Sim daneben liegt. Bei PHost-Spielen rechnet `F5` mit den PHost-Regeln
+- **Kampfsimulator:** `F5` in VPA; in der Suite **Kampfsimulator**, wenn Kecupos Planets
+  VCR Sim (Windows) im Ordner von GodPlanets liegt. Bei PHost-Spielen rechnet `F5` mit den PHost-Regeln
   und `pconfig.src`: Planeten mit Schaden, Torpedorohren und Basistorpedos,
   Lizard bis 150 % Schaden, Fed-Bonus, ExtraFighterBays und Triebwerks-
   Schildbonus je Spieler; `X` setzt die Erfahrungsstufe (PHost 4).
@@ -173,17 +192,25 @@ VPA64 läuft, bleibt sie offen und sagt Bescheid.
 
 ### 1. Auspacken
 
-1. `GodPlanets-…-Windows.zip` in einen eigenen Ordner auspacken. Für eine neue Fassung GodPlanets ganz schließen und
-   `GodPlanets-…-Windows-Update.zip` über den Ordner auspacken. Das Update enthält nur, was sich seit der vorigen Fassung geändert
-   hat; hast du eine ausgelassen, nimm die große ZIP.
-2. Windows kann beim ersten Start warnen („Der Computer wurde durch Windows geschützt“), weil das Programm nicht
-   signiert ist. Dann „Weitere Informationen“ und „Trotzdem ausführen“ wählen. Meldet ein Virenscanner etwas, frag
-   lieber nach, als ihn abzuschalten.
+**Windows:** `GodPlanets-…-Windows.zip` in einen eigenen Ordner auspacken. Windows kann beim ersten Start warnen („Der
+Computer wurde durch Windows geschützt“), weil das Programm nicht signiert ist. Dann „Weitere Informationen“ und
+„Trotzdem ausführen“ wählen. Meldet ein Virenscanner etwas, frag lieber nach, als ihn abzuschalten.
+
+**Linux:** `GodPlanets-…-Linux.tar.gz` in einen eigenen Ordner auspacken.
+
+**Neue Fassung:** GodPlanets ganz schließen und unter Windows `GodPlanets-…-Windows-Update.zip` über den Ordner
+auspacken, unter Linux wieder die `tar.gz`. Das Update enthält nur, was sich seit der vorigen Veröffentlichung geändert
+hat; hast du eine ausgelassen, nimm die große ZIP. Spiele und Einstellungen bleiben erhalten. Hast du `vpa64/FCODES.TXT`
+selbst geändert, hebe sie vorher auf, sie wird ersetzt.
+
+**Schon Spiele von VPA64?** Arbeite zuerst mit einer Kopie der Spielordner. GodPlanets benutzt dieselben Dateien und
+auch eine vorhandene `VPA64SUITE.INI`.
 
 ### 2. Starten und Sprache wählen
 
-Doppelklick auf `GodPlanets.exe`. Beim allerersten Start fragt die Suite nach der Sprache; danach erscheint diese
-Anleitung. Die Sprache lässt sich später jederzeit umschalten. **Prüfen** zeigt, ob alle Teile gefunden werden.
+`GodPlanets.exe` starten, unter Linux `GodPlanets.x86_64`. Beim allerersten Start fragt die Suite nach der Sprache;
+danach erscheint diese Anleitung. Die Sprache lässt sich später jederzeit umschalten. **Prüfen** zeigt, ob alle Teile
+gefunden werden.
 
 ### 3. Spiel anlegen
 
@@ -200,7 +227,7 @@ Gleich danach geht es um den Zugang (Schritt 4).
 ### 4. Anmelden (einmal pro Spiel)
 
 Hast du schon ein anderes planets.nu-Spiel in der Liste, bietet die Suite an,
-dessen Zugang zu übernehmen – Nummer eingeben, fertig. Sonst fragt sie gleich
+dessen Zugang zu übernehmen – auswählen, fertig. Sonst fragt sie gleich
 nach Benutzername und Passwort von planets.nu (bzw. PlanetsCentral). Das
 Passwort ist beim Tippen nicht zu sehen und wird nicht gespeichert. Die Suite
 merkt sich danach nur einen Zugangsschlüssel im Spielordner (`c2nu.ini` bzw.
@@ -212,19 +239,20 @@ Anmeldung fehl, bleibt der alte Zugang erhalten.
 
 ### 5. Zug holen
 
-**Alles der Reihe nach** holt den Zug, startet VPA64 und lädt danach hoch. Für den ersten Zug lohnt es sich, die
+**Alles der Reihe nach** holt den Zug, startet VPA und lädt danach hoch. Für den ersten Zug lohnt es sich, die
 Schritte einzeln zu gehen: **1 · Zug holen**. Die Suite legt vorher eine Sicherung an und meldet, welcher Zug geholt
 wurde.
 
 ### 6. Planeten
 
-Steuern, Gebäude und Friendly Codes stellt VPA64 in jedem neuen Zug beim Start selbst ein. `Alt+R` zeigt, was
-eingestellt wurde und warum, und enthält die Regeln; mit `K` setzt du eigene Werte. Alles lässt sich danach von
+Steuern, Gebäude und Friendly Codes stellt VPA in jedem neuen Zug beim Start selbst ein. `Alt+R` zeigt, was
+eingestellt wurde und warum, und enthält die Regeln. `K` setzt für einen Planeten eigene Werte oder lässt ihn ganz
+in deiner Hand, `T` gibt ihm eigene Steuerregeln, `A` schaltet das ganze Spiel auf manuell. Alles lässt sich danach von
 Hand ändern.
 
 ### 7. Spielen
 
-**2 · Spielen und hochladen** startet VPA64. Am Anfang siehst du die Karte. Die wichtigsten Tasten stehen
+**2 · Spielen und hochladen** startet VPA. Am Anfang siehst du die Karte. Die wichtigsten Tasten stehen
 oben in der Vergleichstabelle; `F1` zeigt in jedem Bildschirm die Hilfe.
 
 Ein guter erster Zug:
@@ -241,7 +269,7 @@ Ein guter erster Zug:
 4. Häufige Fehler werden mit `Umschalt+F11` angezeigt.
 5. Nachrichten werden mit `F3` oder im Diplomatiezentrum `Alt+D` gelesen und
    geschrieben.
-6. `Alt+X` – VPA64 beenden, der Zug wird gespeichert.
+6. `Alt+X` – VPA beenden, der Zug wird gespeichert.
 7. Tipp: Alle wählbaren Tasten werden hell dargestellt. Der Kontext ergibt sich
    meist von selbst, weitere Infos zum jeweiligen Schirm mit der `F1`-Hilfe.
 
@@ -258,8 +286,8 @@ von Stefan Reuther. Findet er Fehler, fragt sie, ob trotzdem hochgeladen werden 
 
 ### 9. Der nächste Zug
 
-Lass die Suite einfach offen: Sobald planets.nu den nächsten Zug gerechnet hat, wird das Spiel **grün**, und ein Ton
-erklingt. Dann wieder **Alles der Reihe nach**.
+Lass die Suite einfach offen: Sobald planets.nu den nächsten Zug gerechnet hat, wird das Spiel **weiß** und zeigt „NEU“,
+und ein Ton erklingt. Dann wieder **Alles der Reihe nach**.
 
 ---
 
@@ -271,7 +299,7 @@ Alle Einstellungen änderst du in der Suite, ohne Texteditor:
 |---|---|---|
 | **Einstellungen** | links unten | Einstellungen der Suite (Ordner, Programme, Vollbild, Sprache) |
 | **Spiel-Einstellungen** | beim Spiel | die Angaben dieses Spiels |
-| **VPA64-Einstellungen** | beim Spiel | VPA64: Farben, Bedienung, Zusätze, Liste der häufigen Fehler |
+| **VPA64-Einstellungen** | beim Spiel | VPA: Farben, Bedienung, Zusätze, Liste der häufigen Fehler |
 
 Im Editor wählst du mit ↑↓ eine Einstellung; daneben oder darunter steht, was
 sie bewirkt und was sich im Spiel ändert. `Enter` ändert den Wert (Ein/Aus
@@ -285,11 +313,11 @@ Bemerkungen bleiben stehen. Vor dem ersten Speichern legt er eine Kopie der
 alten Datei an (`….suite-bak`).
 
 `VPA64CM<Spieler>.INI` und `VPA64ADDON.INI` gibt es erst, wenn sie gespeichert
-wurden – VPA64 schreibt sie nur beim Speichern in Umschalt-F11 / Configure
+wurden – VPA schreibt sie nur beim Speichern in Umschalt-F11 / Configure
 (`VPA64ADDON.INI` bei planets.nu auch die Suite beim Holen). Fehlt eine, zeigt
-der Editor die Vorgaben von VPA64 (Liste der häufigen Fehler: alle Prüfungen an,
-Zusätze: alle aus) und legt die Datei beim Speichern genau so an, wie VPA64 sie
-schreibt. `VPA64.INI` legt VPA64 nie selbst an; fehlt sie, gelten die Vorgaben,
+der Editor die Vorgaben von VPA (Liste der häufigen Fehler: alle Prüfungen an,
+Zusätze: alle aus) und legt die Datei beim Speichern genau so an, wie VPA sie
+schreibt. `VPA64.INI` legt VPA nie selbst an; fehlt sie, gelten die Vorgaben,
 und der Editor legt sie mit den geänderten Einträgen an.
 
 ### Hilfen (früher Alt-F1 in VPA)
@@ -323,8 +351,10 @@ deine eigenen Einträge (auch die aus `VPA64HELP.INI` bzw. `VPAHELP.INI`).
 - **Etwas fehlt:** **Prüfen** nennt fehlende Dateien.
 - **Anmeldung klappt nicht:** **An-/Ummelden** noch einmal; Benutzername wie auf planets.nu bzw. PlanetsCentral,
   Groß- und Kleinschreibung beachten.
-- **Im Webclient etwas geändert:** Zug neu holen, bevor du in VPA64 weiterspielst.
-- **Ein Zug ist schiefgegangen:** Im Spielordner unter `ARCH` liegt vor jedem Holen eine ZIP-Sicherung.
+- **Im Webclient etwas geändert:** Zug neu holen, bevor du in VPA weiterspielst.
+- **Ein Zug ist schiefgegangen:** Im Spielordner unter `ARCH` liegt von jedem Holen eine ZIP-Sicherung.
+- **Alte Züge fehlen:** **Fehlende Züge nachholen** holt bei planets.nu Züge, die gerechnet, aber nie geholt wurden.
+- **Fehler gefunden?** Bitte melden: <https://github.com/quapla/GodPlanets/issues>
 
 ---
 
@@ -333,25 +363,26 @@ deine eigenen Einträge (auch die aus `VPA64HELP.INI` bzw. `VPAHELP.INI`).
 ### Inhalt des Pakets
 
 ```
-GodPlanets.exe            die Laufzeit (Godot), ändert sich selten
-GodPlanets.pck            das Programm: Suite, Spielprogramm, planets.nu und PlanetsCentral, Anleitung
-libgodplanet….dll         der Rechenkern von VPA
+GodPlanets.exe            die Laufzeit (Godot), ändert sich selten; Linux: GodPlanets.x86_64
+GodPlanets.pck            das Programm: Suite, planets.nu und PlanetsCentral, Anleitung
+libgodplanet….dll         VPA selbst und der Zugprüfer c2check; Linux: libgodplanet….so
 vpa64\                    Hilfe, Nachrichten, Bilder und Schrift von VPA
 vpa64\FCODES.TXT          Liste der besonderen Friendly Codes (aus PCC2, ersetzbar)
 vpa64\VPA64.INI.vorlage   Vorlage der VPA-Einstellungen
 licenses\                 Lizenzen
+LIESMICH.txt, README.txt  Kurzfassung, deutsch und englisch
 ```
 
-Eine vorhandene `VPA64SUITE.INI` der VPA64 Suite lässt sich weiter benutzen; Pfade zu Perl, c2nu und VPA64 darin
+Eine vorhandene `VPA64SUITE.INI` der VPA64 Suite lässt sich weiter benutzen; Pfade zu Perl, c2nu und VPA darin
 zählen nicht mehr, weil alles eingebaut ist.
 
 ### Andere Server
 
-| Host | Holen | Hochladen | Werkzeug |
-|---|---|---|---|
-| planets.nu (`NU`) | `c2nu.pl unpack <Spielnummer>` | `c2nu.pl maketurn` | eingebaut |
-| PlanetsCentral (`PCC`) | `c2connect.pl rst <Pfad> <Spieler>` | `c2connect.pl trn <Spieler>` | eingebaut |
-| Ergebnisdatei (`FILE`) | RST aus einem Eingangsordner | TRN in einen Ausgangsordner | – |
+| Host | Holen | Hochladen |
+|---|---|---|
+| planets.nu (`NU`) | mit der Spielnummer | eingebaut (c2nu) |
+| PlanetsCentral (`PCC`) | mit dem Pfad des Spiels | eingebaut (c2connect) |
+| Ergebnisdatei (`FILE`) | RST aus einem Eingangsordner | TRN in einen Ausgangsordner |
 
 Bei PlanetsCentral ist die „Spielnummer“ der Pfad des Spiels auf dem Server,
 z. B. `u/quapla/northstar20` (so zeigt ihn „Spieleliste vom Server“). Steht dort
@@ -360,15 +391,15 @@ und speichert ihn. Bei Ergebnisdateien ist `Up-Down` im Hauptordner der
 voreingestellte Ein- und Ausgangsordner; er wird bei Bedarf angelegt.
 
 
-### Wo VPA64 Dateien sucht
+### Wo VPA Dateien sucht
 
 Gemeinsame Dateien (`PLANET.NM`, `RACE.NM`, `STORM.NM`, `BEAMSPEC.DAT`,
 `TORPSPEC.DAT`, `ENGSPEC.DAT`, `HULLSPEC.DAT`, `TRUEHULL.DAT`, `PICTURES.GP`)
-sucht VPA64 ab 4.0.16 in dieser Reihenfolge: Spielverzeichnis, aktuelles
+sucht VPA in dieser Reihenfolge: Spielverzeichnis, aktuelles
 Verzeichnis, `vpa64\`, Hauptordner der Suite. Die Standarddateien aus dem alten
 VGA-Planets-Hauptordner können also einmal in den Hauptordner der Suite kopiert
 werden und gelten dann für alle Spiele, die keine eigenen haben. Bei planets.nu
-schreibt `c2nu.pl` die Dateien bei jedem Holen selbst ins Spielverzeichnis.
+kommen die Dateien bei jedem Holen von selbst ins Spielverzeichnis.
 
 ### Das Original für DOS
 
@@ -377,10 +408,9 @@ DOS-Original von Tim Wisseman noch registrieren.
 
 ### Vorlagen und Sicherungen
 
-`VPA64SUITE.INI.beispiel` ist die Vorlage mit einer Bemerkung zu jeder Zeile
-(Bedeutung und mögliche Werte). Beim ersten Start wird daraus `VPA64SUITE.INI`.
-Danach ändert die Suite darin nur einzelne Werte (Status, Count, neue Spiele,
-die Sprache); alle anderen Zeilen und eigene Bemerkungen bleiben unverändert.
+Beim ersten Start legt die Suite `VPA64SUITE.INI` aus einer eingebauten Vorlage an, mit einer Bemerkung zu jeder Zeile.
+Danach ändert sie darin nur einzelne Werte (Status, Count, neue Spiele, die Sprache); alle anderen Zeilen und eigene
+Bemerkungen bleiben unverändert.
 
 Die ZIP-Sicherungen in `<Spiel>\ARCH` sind vollständig, also mit `c2nu.ini` bzw.
 `c2connect.ini` (Zugangsdaten). Sie sind für den eigenen Rechner gedacht; mit
@@ -713,7 +743,7 @@ Störfeld des Interdictors, nach den Versuchen von Darian_Sturmfels (PlanetsCon 
 ### VPA64 4.1.85 und früher
 
 Was sich in VPA64 selbst geändert hat, das Neueste zuerst. Ausführlich steht
-alles in `vpa64\LIESMICH.txt`.
+alles in der Anleitung von [VPA64](https://github.com/quapla/VPA64).
 
 ### 4.1.85 · c2nu 0.4.45
 

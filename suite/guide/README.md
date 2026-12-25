@@ -1,7 +1,7 @@
 # GodPlanets
 
-**Play your planets.nu games on your own Windows PC – with VPA64, the
-classic VGA Planets Assistant in a new 64-bit version.**
+**Play your VGA Planets games on your own PC: the classic VGA Planets Assistant (VPA) and a game manager in one
+program, for Windows and Linux.**
 
 German version: `LIESMICH.md` (in the suite: key `L` in this viewer).
 
@@ -17,16 +17,22 @@ editor; the suite remembers the size.
 ## Where GodPlanets comes from
 
 GodPlanets continues **VPA64** and the **VPA64 Suite** with the free game engine Godot. Last version taken over:
-VPA64 4.1.85. VPA64 stays available; development goes on here.
+VPA64 4.1.85. VPA64 is stale, everything new happens here.
 
 ---
 
 ## What is this?
 
-**GodPlanets** manages your VGA Planets games: it fetches your turn from **planets.nu** (or PlanetsCentral) to your
-PC, starts the game program **VPA** and sends the finished turn back. Everything is in one program; you need no
-Perl, no `c2nu.pl` and no separate `vpa64.exe`. This guide still calls the game program VPA64 and the rest “the
-suite”.
+**GodPlanets** manages your VGA Planets games: it fetches your turn from **planets.nu** or PlanetsCentral to your PC,
+starts **VPA** for playing and sends the finished turn back. It also works with result files of THost and PHost.
+Everything is in one program, you need no Perl and no `c2nu.pl`.
+
+| Part | What for |
+|---|---|
+| **the suite** | the manager: game list, fetching, uploading, marking done, settings |
+| **VPA** | the actual game program: map, ships, planets |
+
+File names and some buttons still say “VPA64”; it is the same thing.
 
 ---
 
@@ -49,25 +55,38 @@ suite”.
 - **Remove from list** asks: **Archive** (a ZIP to `old games` in the games
   folder or to `OldGamesDir`, then the game folder is deleted), **Delete**
   (without a backup, asked twice), **Only off the list** or **Cancel**.
+- More buttons of a game: **Read messages**, **Backup now**, **Catch up on missing turns** and **Fetch player
+  profiles** (planets.nu), **Open folder**. Bottom left: **Statistics** (who you have played with before) and **Check**.
 - **Settings**, **Game settings** and **VPA64 settings**
   open the settings editor with help for every value, **Guide** (or `F1`)
   this guide.
 - `Ctrl` + `+`/`-` (or `Ctrl` + mouse wheel) makes everything bigger or
   smaller.
 
-The suite saves energy: it keeps neither Windows nor the screen awake,
+The suite saves energy: it keeps neither the PC nor the screen awake,
 only redraws when something changes and never wakes the PC. While the PC sleeps
 it asks no server; afterwards it makes the due check at once.
 
+### Colours and envelopes in the game list
+
+| Colour | Meaning |
+|---|---|
+| white | a new turn is ready to be fetched |
+| grey-blue | fetched, not played yet |
+| yellow | played, but not sent yet |
+| red | not sent yet, and the host runs within 2 hours |
+| green | played and sent |
+| grey | the game is finished |
+
+On planets.nu a turn counts as sent only when it is **marked done**.
+
+The **envelope** blinks for a new message, is open when you have read but not answered it, and green with an arrow when
+you have answered. The last private message of each player counts; messages to all and of the host need no answer.
+Playing counts as reading, as VPA shows the messages.
+
 ---
 
-**Colours of the games:** white = a new turn is ready to be fetched · yellow = played, but not sent yet · red = not sent
-yet and the host runs within 2 hours · green = played and sent · grey-blue = fetched, not played yet.
-On planets.nu a turn counts as sent only when it is **marked done**. **Envelope:**
-blinking = new message, unread · open = read, not answered yet · green with an arrow = answered. The last private
-message of each player counts; messages to all and of the host need no answer. Playing counts as reading, as VPA shows them.
-
-## From planets.nu to VPA64: what changes
+## From planets.nu to VPA: what changes
 
 If you have only played in the browser or on your phone so far, a lot is new.
 Don't worry – you can't break anything, and everything important is here.
@@ -75,10 +94,10 @@ Don't worry – you can't break anything, and everything important is here.
 ### Your game stays on planets.nu
 
 - The game itself keeps running on planets.nu. The suite only **fetches** your
-  current turn to your PC, you play it in VPA64, and the suite **uploads** it
+  current turn to your PC, you play it in VPA, and the suite **uploads** it
   again. Nothing changes for the other players.
-- You can switch between the web client and VPA64 at any time. **But:** When
-  uploading, the suite sends your turn as it stands in VPA64. If you changed
+- You can switch between the web client and VPA at any time. **But:** When
+  uploading, the suite sends your turn as it stands in VPA. If you changed
   something in the web client or on your phone after fetching, that can get
   lost.
   So: if you change something in the browser, fetch the turn again afterwards.
@@ -87,23 +106,22 @@ Don't worry – you can't break anything, and everything important is here.
 
 ### What you need
 
-- A **Windows PC or laptop** with a keyboard (Windows 10 or 11). VPA64
-  is operated with the keyboard; the mouse helps on the map.
-- VPA64 does not run on a **phone or an Android/iPad tablet**. There the
-  web client remains your app on the go; you make the main turn on the PC.
-  A Windows tablet with an attached keyboard works.
+- A **PC or laptop with a keyboard**: Windows 10 or 11, or Linux (64 bit, x86). VPA is operated with the keyboard; the
+  mouse helps on the map.
+- There is no version for **phones, iPad, Android, Mac and Steam** yet; it is possible if there is demand. On the go
+  the web client remains your app; you make the main turn on the PC.
 - Your **planets.nu user name and password**, and the **number** of the
   game.
 
 ### How to use the suite
 
-You use the suite with the mouse. VPA64 itself works with keyboard and mouse as ever. `Alt+Enter` switches between
-window and full screen. What the programs report is shown at the bottom. If you close the suite while VPA64 is
+You use the suite with the mouse. VPA itself works with keyboard and mouse as ever. `Alt+Enter` switches between
+window and full screen. What the programs report is shown at the bottom. If you close the suite while VPA is
 running, it stays open and tells you.
 
-### Web client and VPA64 compared
+### Web client and VPA compared
 
-| In the web client | In VPA64 |
+| In the web client | In VPA |
 |---|---|
 | Click a planet | click it, or `F7`, number, Enter |
 | Click a ship | click it, or `F8`, number, Enter |
@@ -120,31 +138,31 @@ running, it stays open and tells you.
 | Starbase order | `o` (`?` explains each order) |
 | Messages | `F3`; diplomacy and chat: `Alt+D` |
 | Score | `F10` |
-| Save | `F2`; `Alt+X` quits VPA64 and saves |
+| Save | `F2`; `Alt+X` quits VPA and saves |
 | Help | `F1` |
 | Window / full screen | `F11` or `Alt+Enter` |
 | Zoom | `Tab` / `Shift+Tab`, or the mouse wheel |
 
-### What VPA64 can do in addition
+### What VPA can do in addition
 
-- **Prediction:** VPA64 calculates where your ships will be after the turn,
+- **Prediction:** VPA calculates where your ships will be after the turn,
   how much fuel they need and what your planets produce.
 - **Plan into the future:** `+` on the real turn asks every time whether to play through
   the next turn as a trial (simulation, `Y`); in it `+` goes one turn on, `-` back, `=` back to the real
   turn. None of this is sent.
-- **Sweeping mines (planets.nu):** select the ship, draw the distance line
+- **Sweeping mines (all hosts):** select the ship, draw the distance line
   with Space, put the mouse pointer into a foreign web and press `Alt+E`:
-  VPA64 shows the points at the edge from which the ship sweeps without being
+  VPA shows the points at the edge from which the ship sweeps without being
   hit – as the web will be when the ship arrives. In a normal mine field
   `Alt+E` shows the safe sweep ring in light blue. What your ships already sweep this turn is
-  taken off; the dashed white circle is the field after that. Works with every host.
+  taken off; the dashed white circle is the field after that.
 - **Common mistakes:** `Shift+F11` lists forgotten things – ships
   without a destination, empty freighters, planets without taxes.
-- **Planet manager:** `Alt-R` in VPA64 plans taxes, buildings and friendly codes
+- **Planet manager:** `Alt-R` in VPA plans taxes, buildings and friendly codes
   of all planets by your rules and says why.
   In automatic mode this happens at the start of every new turn.
-- **Combat simulator:** `F5` in VPA64; in the suite **Combat simulator**, if Kecupo's Planets
-  VCR Sim is placed next to it. In PHost games `F5` uses the PHost rules and
+- **Combat simulator:** `F5` in VPA; in the suite **Combat simulator**, if Kecupo's Planets
+  VCR Sim (Windows) is in the folder of GodPlanets. In PHost games `F5` uses the PHost rules and
   `pconfig.src`: planets with damage, torpedo tubes and base torpedoes,
   Lizards up to 150% damage, Fed bonus, ExtraFighterBays and engine shield
   bonus per player; `X` sets the experience level (PHost 4).
@@ -170,16 +188,23 @@ running, it stays open and tells you.
 
 ### 1. Unpack
 
-1. Unpack `GodPlanets-…-Windows.zip` into a folder of its own. For a new version close GodPlanets completely and unpack
-   `GodPlanets-…-Windows-Update.zip` over the folder. The update holds only what changed since the version
-   before; if you skipped one, take the big ZIP.
-2. Windows may warn at the first start (“Windows protected your PC”) because the program is not signed. Choose “More
-   info” and “Run anyway”. If a virus scanner reports something, better ask than switch it off.
+**Windows:** unpack `GodPlanets-…-Windows.zip` into a folder of its own. Windows may warn at the first start (“Windows
+protected your PC”) because the program is not signed. Choose “More info” and “Run anyway”. If a virus scanner reports
+something, better ask than switch it off.
+
+**Linux:** unpack `GodPlanets-…-Linux.tar.gz` into a folder of its own.
+
+**New version:** close GodPlanets completely, then unpack `GodPlanets-…-Windows-Update.zip` over the folder; on Linux
+take the `tar.gz` again. The update holds only what changed since the release before; if you skipped one, take the big
+ZIP. Games and settings are kept. If you changed `vpa64/FCODES.TXT` yourself, save it first, it is replaced.
+
+**Games from VPA64 already?** Work with a copy of the game folders first. GodPlanets uses the same files and also an
+existing `VPA64SUITE.INI`.
 
 ### 2. Start and choose the language
 
-Double-click `GodPlanets.exe`. At the very first start the suite asks for the language; then this guide appears. You
-can switch the language at any time. **Check** shows whether all parts are found.
+Start `GodPlanets.exe`, on Linux `GodPlanets.x86_64`. At the very first start the suite asks for the language; then
+this guide appears. You can switch the language at any time. **Check** shows whether all parts are found.
 
 ### 3. Add a game
 
@@ -196,7 +221,7 @@ Right after that comes the access (step 4).
 ### 4. Log in (once per game)
 
 If another planets.nu game is already in the list, the suite offers to take
-over its access – enter its number, done. Otherwise it asks for your
+over its access – choose it, done. Otherwise it asks for your
 planets.nu (or PlanetsCentral) user name and password right away. The
 password is not shown while typing and is not stored. Afterwards the suite
 only keeps an access key in the game folder (`c2nu.ini` or `c2connect.ini`) –
@@ -208,17 +233,18 @@ there. If the login fails, the old access is kept.
 
 ### 5. Fetch the turn
 
-**All in a row** fetches the turn, starts VPA64 and uploads afterwards. For the first turn it is worth taking the
+**All in a row** fetches the turn, starts VPA and uploads afterwards. For the first turn it is worth taking the
 steps one by one: **1 · Fetch turn**. The suite makes a backup first and tells which turn it fetched.
 
 ### 6. Planets
 
-VPA64 itself sets taxes, buildings and friendly codes at the start of every new turn. `Alt-R` shows what was set
-and why, and holds the rules; `K` sets values of your own. Everything can be changed by hand afterwards.
+VPA itself sets taxes, buildings and friendly codes at the start of every new turn. `Alt-R` shows what was set
+and why, and holds the rules. `K` sets values of your own for a planet or leaves it to you, `T` gives it tax rules of
+its own, `A` switches the whole game to manual. Everything can be changed by hand afterwards.
 
 ### 7. Play
 
-`V` starts VPA64. At the beginning you see the map. The most important keys
+**2 · Play and upload** starts VPA. At the beginning you see the map. The most important keys
 are in the comparison table above; `F1` shows the help on every screen.
 
 A good first turn:
@@ -233,7 +259,7 @@ A good first turn:
    with `b`, build orders. Configure a ship with the arrow keys and build it (`s`).
 4. Common mistakes are shown with `Shift+F11`.
 5. Read and write messages with `F3` or in the diplomacy centre `Alt+D`.
-6. `Alt+X` – quit VPA64, the turn is saved.
+6. `Alt+X` – quit VPA, the turn is saved.
 7. Tip: all keys you can use are shown bright. The context is mostly clear by
    itself; `F1` has more help for each screen.
 
@@ -250,7 +276,7 @@ fighters), it may report something the host allows.
 
 ### 9. The next turn
 
-Just leave the suite open: as soon as planets.nu has run the next turn, the game turns **green** and a sound plays.
+Just leave the suite open: as soon as planets.nu has run the next turn, the game turns **white**, says “NEW”, and a sound plays.
 Then **All in a row** again.
 
 ---
@@ -263,7 +289,7 @@ You change all settings in the suite, without a text editor:
 |---|---|---|
 | **Settings** | bottom left | settings of the suite (folders, programs, full screen, language) |
 | **Game settings** | next to the game | the details of this game |
-| **VPA64 settings** | next to the game | VPA64: colors, controls, add-ons, list of common mistakes |
+| **VPA64 settings** | next to the game | VPA: colors, controls, add-ons, list of common mistakes |
 
 In the editor you choose a setting with ↑↓; next to it or below it you see
 what it does and what changes in the game. `Enter` changes the value (on/off
@@ -277,10 +303,10 @@ comments stay in place. Before saving for the first time it makes a copy of the
 old file (`….suite-bak`).
 
 `VPA64CM<player>.INI` and `VPA64ADDON.INI` only exist once they were saved –
-VPA64 writes them only when you save in Shift-F11 / Configure (for planets.nu
+VPA writes them only when you save in Shift-F11 / Configure (for planets.nu
 the suite also writes `VPA64ADDON.INI` when fetching). If one is missing, the
-editor shows VPA64's defaults (list of common mistakes: all checks on, add-ons:
-all off) and creates the file on saving exactly as VPA64 writes it. VPA64 never
+editor shows VPA's defaults (list of common mistakes: all checks on, add-ons:
+all off) and creates the file on saving exactly as VPA writes it. VPA never
 creates `VPA64.INI` itself; if it is missing the defaults apply, and the editor
 creates it with the changed entries.
 
@@ -314,8 +340,10 @@ entries (including those of `VPA64HELP.INI` or `VPAHELP.INI`).
 - **Something is missing:** **Check** names missing files.
 - **Login fails:** **Log in / switch account** once more; user name as on planets.nu or PlanetsCentral, mind upper and
   lower case.
-- **Changed something in the web client:** fetch the turn again before you go on in VPA64.
+- **Changed something in the web client:** fetch the turn again before you go on in VPA.
 - **A turn went wrong:** the game folder has a ZIP backup from before every fetch, under `ARCH`.
+- **Old turns are missing:** **Catch up on missing turns** fetches planets.nu turns that were hosted but never fetched.
+- **Found an error?** Please report it: <https://github.com/quapla/GodPlanets/issues>
 
 ---
 
@@ -324,25 +352,26 @@ entries (including those of `VPA64HELP.INI` or `VPAHELP.INI`).
 ### Package contents
 
 ```
-GodPlanets.exe            the runtime (Godot), rarely changes
-GodPlanets.pck            the program: suite, game program, planets.nu and PlanetsCentral, guide
-libgodplanet….dll         the core of VPA
+GodPlanets.exe            the runtime (Godot), rarely changes; Linux: GodPlanets.x86_64
+GodPlanets.pck            the program: suite, planets.nu and PlanetsCentral, guide
+libgodplanet….dll         VPA itself and the turn checker c2check; Linux: libgodplanet….so
 vpa64\                    help, messages, pictures and font of VPA
-vpa64\FCODES.TXT          list of special friendly codes (from PCC2, replaceable)
+vpa64\FCODES.TXT          list of the special friendly codes (from PCC2, replaceable)
 vpa64\VPA64.INI.vorlage   template of the VPA settings
-licenses\                 licences
+licenses\                 licenses
+LIESMICH.txt, README.txt  short version, German and English
 ```
 
-An existing `VPA64SUITE.INI` of the VPA64 Suite still works; paths to Perl, c2nu and VPA64 in it no longer count,
+An existing `VPA64SUITE.INI` of the VPA64 Suite still works; paths to Perl, c2nu and VPA in it no longer count,
 because everything is built in.
 
 ### Other servers
 
-| Host | Fetch | Upload | Tool |
-|---|---|---|---|
-| planets.nu (`NU`) | `c2nu.pl unpack <game number>` | `c2nu.pl maketurn` | built in |
-| PlanetsCentral (`PCC`) | `c2connect.pl rst <path> <player>` | `c2connect.pl trn <player>` | built in |
-| Result file (`FILE`) | RST from an inbox folder | TRN into an outbox folder | – |
+| Host | Fetch | Upload |
+|---|---|---|
+| planets.nu (`NU`) | by the game number | built in (c2nu) |
+| PlanetsCentral (`PCC`) | by the path of the game | built in (c2connect) |
+| Result file (`FILE`) | RST from an inbox folder | TRN into an outbox folder |
 
 With PlanetsCentral the "game number" is the game's path on the server, e.g.
 `u/quapla/northstar20` (as "Game list from server" shows it). If only the number
@@ -351,15 +380,15 @@ it. For result files, `Up-Down` in the main folder is the default in and out
 folder; it is created when needed.
 
 
-### Where VPA64 looks for files
+### Where VPA looks for files
 
-Since 4.0.16, VPA64 looks for shared files (`PLANET.NM`, `RACE.NM`, `STORM.NM`,
+VPA looks for shared files (`PLANET.NM`, `RACE.NM`, `STORM.NM`,
 `BEAMSPEC.DAT`, `TORPSPEC.DAT`, `ENGSPEC.DAT`, `HULLSPEC.DAT`, `TRUEHULL.DAT`,
 `PICTURES.GP`) in this order: game directory, current directory, `vpa64\`,
 main folder of the suite. So the standard files from the old VGA Planets main
 folder can be copied once into the suite's main folder and then apply to all
-games that don't have their own. For planets.nu, `c2nu.pl` writes the files
-into the game directory itself on every fetch.
+games that don't have their own. For planets.nu the files
+come into the game directory by themselves on every fetch.
 
 ### The original for DOS
 
@@ -368,10 +397,9 @@ DOS original can still be registered.
 
 ### Templates and backups
 
-`VPA64SUITE.INI.example` is the template with a comment on every line
-(meaning and possible values). On the first start `VPA64SUITE.INI` is created from it.
-After that the suite only changes individual values in it (status, count, new games,
-the language); all other lines and your own comments stay unchanged.
+At the first start the suite makes `VPA64SUITE.INI` from a built-in template, with a comment on every line. After that it
+only changes individual values in it (status, count, new games, the language); all other lines and your own comments stay
+unchanged.
 
 The ZIP backups in `<game>\ARCH` are complete, i.e. including `c2nu.ini` or
 `c2connect.ini` (access data). They are meant for your own computer; with
@@ -696,7 +724,7 @@ Field of the Interdictor, after the tests of Darian_Sturmfels (PlanetsCon LIVE 2
 ### VPA64 4.1.85 and before
 
 What changed in VPA64 itself, newest first. All details are in
-`vpa64\README.txt`.
+the guide of [VPA64](https://github.com/quapla/VPA64).
 
 ### 4.1.85 · c2nu 0.4.45
 

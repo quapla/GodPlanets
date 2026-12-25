@@ -31,7 +31,7 @@
 | planets.nu, PlanetsCentral | `c2nu/` |
 | Hilfe in VPA (F1) | Quelle `vpa/help/vpa.hhh` und `vpa_rus.hhh`, danach `python3 tools/help.py` |
 | Bilder | `python3 tools/pics.py KLON_VON_PLANETS_VCR_SIM` erzeugt `vpa64/PICTURES.GP` |
-| Anleitung mit Historie | `suite/guide/LIESMICH.md`, `README.md`, von Hand; Neues unter „Was neu ist“ |
+| Anleitung mit Historie | `suite/guide/LIESMICH.md`, `README.md`, von Hand; Neues unter „Was neu ist“. Danach `python3 tools/readme.py`: setzt sie in die Startseiten `README.md` und `LIESMICH.md` |
 | Version | nur `config/version` in `project.godot` |
 
 ## Bauen und prüfen

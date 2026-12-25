@@ -39,6 +39,494 @@ GodPlanets continues [VPA64](https://github.com/quapla/VPA64). Its version 4.1.8
 to C++ and compared with the original; since V1.0.2 development goes on here in the C++ code. c2nu
 by Stefan Reuther (with changes) runs as GDScript. Screens, keys and file formats are those of VPA64.
 
+---
+
+The whole guide follows here; it is also in the program (button **Guide** or `F1`).
+
+<!-- guide -->
+
+## What is this?
+
+**GodPlanets** manages your VGA Planets games: it fetches your turn from **planets.nu** or PlanetsCentral to your PC,
+starts **VPA** for playing and sends the finished turn back. It also works with result files of THost and PHost.
+Everything is in one program, you need no Perl and no `c2nu.pl`.
+
+| Part | What for |
+|---|---|
+| **the suite** | the manager: game list, fetching, uploading, marking done, settings |
+| **VPA** | the actual game program: map, ships, planets |
+
+File names and some buttons still say “VPA64”; it is the same thing.
+
+---
+
+## The suite at a glance
+
+- Your games are on the left (with your race, e.g. “(FED)”); a click selects one. New turns and messages
+  show up there by themselves.
+- On the right, the four steps as buttons: **1 · Fetch turn**, **2 · Play and
+  upload**, **3 · Upload**, **4 · Mark turn done** – or **All in a row**. A bar shows
+  that work is going on; below it you see what the programs report.
+- **New game** asks for the access right away: either user name and
+  password (the password is not shown and not stored) or “access of …” –
+  all planets.nu games of the same account share the same access.
+- **Log in / switch account** (always there for planets.nu and PlanetsCentral
+  games) logs a game in again or switches the account at any time: user name
+  and password, for planets.nu also “access of …”. If the login fails, the
+  old access stays.
+- **Help files …** (bottom left) opens your collection of help files – see
+  “Help files” under Settings.
+- **Remove from list** asks: **Archive** (a ZIP to `old games` in the games
+  folder or to `OldGamesDir`, then the game folder is deleted), **Delete**
+  (without a backup, asked twice), **Only off the list** or **Cancel**.
+- More buttons of a game: **Read messages**, **Backup now**, **Catch up on missing turns** and **Fetch player
+  profiles** (planets.nu), **Open folder**. Bottom left: **Statistics** (who you have played with before) and **Check**.
+- **Settings**, **Game settings** and **VPA64 settings**
+  open the settings editor with help for every value, **Guide** (or `F1`)
+  this guide.
+- `Ctrl` + `+`/`-` (or `Ctrl` + mouse wheel) makes everything bigger or
+  smaller.
+
+The suite saves energy: it keeps neither the PC nor the screen awake,
+only redraws when something changes and never wakes the PC. While the PC sleeps
+it asks no server; afterwards it makes the due check at once.
+
+### Colours and envelopes in the game list
+
+| Colour | Meaning |
+|---|---|
+| white | a new turn is ready to be fetched |
+| grey-blue | fetched, not played yet |
+| yellow | played, but not sent yet |
+| red | not sent yet, and the host runs within 2 hours |
+| green | played and sent |
+| grey | the game is finished |
+
+On planets.nu a turn counts as sent only when it is **marked done**.
+
+The **envelope** blinks for a new message, is open when you have read but not answered it, and green with an arrow when
+you have answered. The last private message of each player counts; messages to all and of the host need no answer.
+Playing counts as reading, as VPA shows the messages.
+
+---
+
+## From planets.nu to VPA: what changes
+
+If you have only played in the browser or on your phone so far, a lot is new.
+Don't worry – you can't break anything, and everything important is here.
+
+### Your game stays on planets.nu
+
+- The game itself keeps running on planets.nu. The suite only **fetches** your
+  current turn to your PC, you play it in VPA, and the suite **uploads** it
+  again. Nothing changes for the other players.
+- You can switch between the web client and VPA at any time. **But:** When
+  uploading, the suite sends your turn as it stands in VPA. If you changed
+  something in the web client or on your phone after fetching, that can get
+  lost.
+  So: if you change something in the browser, fetch the turn again afterwards.
+- You can still read and write messages on your phone. The suite even shows
+  new messages from your fellow players right in the list.
+
+### What you need
+
+- A **PC or laptop with a keyboard**: Windows 10 or 11, or Linux (64 bit, x86). VPA is operated with the keyboard; the
+  mouse helps on the map.
+- There is no version for **phones, iPad, Android, Mac and Steam** yet; it is possible if there is demand. On the go
+  the web client remains your app; you make the main turn on the PC.
+- Your **planets.nu user name and password**, and the **number** of the
+  game.
+
+### How to use the suite
+
+You use the suite with the mouse. VPA itself works with keyboard and mouse as ever. `Alt+Enter` switches between
+window and full screen. What the programs report is shown at the bottom. If you close the suite while VPA is
+running, it stays open and tells you.
+
+### Web client and VPA compared
+
+| In the web client | In VPA |
+|---|---|
+| Click a planet | click it, or `F7`, number, Enter |
+| Click a ship | click it, or `F8`, number, Enter |
+| Click the destination on the map | `Space`, move the mouse to the destination, `Ctrl+Enter` or a double click |
+| Warp slider | `w` |
+| Choose mission | `m` (at the ship) |
+| Primary enemy | `e` |
+| Cargo between two ships | `t` (at the ship) |
+| Unload cargo onto the planet | `u` everything, `c` choose (at the ship) |
+| Set taxes | `t` (at the planet), `Ctrl+T` calculates ahead |
+| Build factories, mines, defense | `a`, `m`, `d` (at the planet) |
+| Friendly code | `f` (ship or planet) |
+| Open starbase, build ship | `b`, then `b` again |
+| Starbase order | `o` (`?` explains each order) |
+| Messages | `F3`; diplomacy and chat: `Alt+D` |
+| Score | `F10` |
+| Save | `F2`; `Alt+X` quits VPA and saves |
+| Help | `F1` |
+| Window / full screen | `F11` or `Alt+Enter` |
+| Zoom | `Tab` / `Shift+Tab`, or the mouse wheel |
+
+### What VPA can do in addition
+
+- **Prediction:** VPA calculates where your ships will be after the turn,
+  how much fuel they need and what your planets produce.
+- **Plan into the future:** `+` on the real turn asks every time whether to play through
+  the next turn as a trial (simulation, `Y`); in it `+` goes one turn on, `-` back, `=` back to the real
+  turn. None of this is sent.
+- **Sweeping mines (all hosts):** select the ship, draw the distance line
+  with Space, put the mouse pointer into a foreign web and press `Alt+E`:
+  VPA shows the points at the edge from which the ship sweeps without being
+  hit – as the web will be when the ship arrives. In a normal mine field
+  `Alt+E` shows the safe sweep ring in light blue. What your ships already sweep this turn is
+  taken off; the dashed white circle is the field after that.
+- **Common mistakes:** `Shift+F11` lists forgotten things – ships
+  without a destination, empty freighters, planets without taxes.
+- **Planet manager:** `Alt-R` in VPA plans taxes, buildings and friendly codes
+  of all planets by your rules and says why.
+  In automatic mode this happens at the start of every new turn.
+- **Combat simulator:** `F5` in VPA; in the suite **Combat simulator**, if Kecupo's Planets
+  VCR Sim (Windows) is in the folder of GodPlanets. In PHost games `F5` uses the PHost rules and
+  `pconfig.src`: planets with damage, torpedo tubes and base torpedoes,
+  Lizards up to 150% damage, Fed bonus, ExtraFighterBays and engine shield
+  bonus per player; `X` sets the experience level (PHost 4).
+- **Friendly codes:** `?` and Enter at `f` lists the special codes (from
+  PCC2, file `vpa64\FCODES.TXT`); random codes (`R`, `Ctrl+Q`) are never
+  special.
+- **Also for THost and PHost:** there `Alt+D` shows the alliances like on
+  planets.nu (PHost: ally, ships, planets, minefields, combat, vision,
+  conditional offers, enemies – changes go as PHost commands with the turn;
+  THost: ffX/FFX/eeX via your first ship). `C` in `F3` or `Alt+D` manages the
+  PHost command messages with templates. PHost data from `UTIL.DAT` shows up
+  on the map (explosions, mine hits with `X`, wormholes, Ufos), on the score
+  screen (`U`: build points/PAL, minefield quota) and at ships and planets
+  (experience, level, "next level in about N turns"); `Ctrl+F1` explains a
+  wormhole or the experience levels.
+- **All games at a glance:** The game list reports new turns and
+  messages by itself, with a sound.
+- **Backups:** Before every fetch the suite packs the game away as a ZIP.
+
+---
+
+## Your first turn – step by step
+
+### 1. Unpack
+
+**Windows:** unpack `GodPlanets-…-Windows.zip` into a folder of its own. Windows may warn at the first start (“Windows
+protected your PC”) because the program is not signed. Choose “More info” and “Run anyway”. If a virus scanner reports
+something, better ask than switch it off.
+
+**Linux:** unpack `GodPlanets-…-Linux.tar.gz` into a folder of its own.
+
+**New version:** close GodPlanets completely, then unpack `GodPlanets-…-Windows-Update.zip` over the folder; on Linux
+take the `tar.gz` again. The update holds only what changed since the release before; if you skipped one, take the big
+ZIP. Games and settings are kept. If you changed `vpa64/FCODES.TXT` yourself, save it first, it is replaced.
+
+**Games from VPA64 already?** Work with a copy of the game folders first. GodPlanets uses the same files and also an
+existing `VPA64SUITE.INI`.
+
+### 2. Start and choose the language
+
+Start `GodPlanets.exe`, on Linux `GodPlanets.x86_64`. At the very first start the suite asks for the language; then
+this guide appears. You can switch the language at any time. **Check** shows whether all parts are found.
+
+### 3. Add a game
+
+**New game** asks for:
+
+- **Folder:** a short name for the folder of the game, e.g. `HS541612`.
+- **Host:** planets.nu, PlanetsCentral or result file.
+- **Game number:** the number of your game. In the web client you find it in the address bar of the browser while the
+  game is open (the long number, e.g. `541612`), and in your game list.
+- **Player number:** your slot in the game, 1 to 11. The web client shows it next to your name.
+
+Right after that comes the access (step 4).
+
+### 4. Log in (once per game)
+
+If another planets.nu game is already in the list, the suite offers to take
+over its access – choose it, done. Otherwise it asks for your
+planets.nu (or PlanetsCentral) user name and password right away. The
+password is not shown while typing and is not stored. Afterwards the suite
+only keeps an access key in the game folder (`c2nu.ini` or `c2connect.ini`) –
+never give this file to anyone.
+
+To log in again or switch the account, use **Log in / switch account**
+at any time. For planets.nu you can also take over the access of another game
+there. If the login fails, the old access is kept.
+
+### 5. Fetch the turn
+
+**All in a row** fetches the turn, starts VPA and uploads afterwards. For the first turn it is worth taking the
+steps one by one: **1 · Fetch turn**. The suite makes a backup first and tells which turn it fetched.
+
+### 6. Planets
+
+VPA itself sets taxes, buildings and friendly codes at the start of every new turn. `Alt-R` shows what was set
+and why, and holds the rules. `K` sets values of your own for a planet or leaves it to you, `T` gives it tax rules of
+its own, `A` switches the whole game to manual. Everything can be changed by hand afterwards.
+
+### 7. Play
+
+**2 · Play and upload** starts VPA. At the beginning you see the map. The most important keys
+are in the comparison table above; `F1` shows the help on every screen.
+
+A good first turn:
+
+1. Give orders to all ships: mission (`m`), warp (`w`) and destination (`Space` →
+   choose the target with mouse or keyboard → `Ctrl+Enter` or double click). Next
+   ship with an arrow key, or `Shift+O` (`ü` on a German keyboard) for “mark as
+   done” → as above.
+2. Go through all planets: change taxes (`t`, `n`) and structures (`a`, `m`, `d`),
+   continue as with the ships.
+3. On planets with a base, `b` lets you give orders to the base (`o`, `f`, `d`) or,
+   with `b`, build orders. Configure a ship with the arrow keys and build it (`s`).
+4. Common mistakes are shown with `Shift+F11`.
+5. Read and write messages with `F3` or in the diplomacy centre `Alt+D`.
+6. `Alt+X` – quit VPA, the turn is saved.
+7. Tip: all keys you can use are shown bright. The context is mostly clear by
+   itself; `F1` has more help for each screen.
+
+### 8. Submit
+
+Back in the suite, it uploads the turn at once (**3 · Upload** does it on its own as well). The turn is then stored on
+planets.nu but **not marked done** yet – you can still change it. When you are finished: **4 · Mark turn done** (like
+the button in the web client).
+
+For games with THost, PHost and PlanetsCentral the suite first checks the turn with the built-in turn checker c2check by
+Stefan Reuther. If it finds errors, it asks whether to upload anyway. The report is also in `check.log` in the game
+folder. The checker uses the usual costs and limits; if a PHost game differs (e.g. a dearer starbase, more than 60
+fighters), it may report something the host allows.
+
+### 9. The next turn
+
+Just leave the suite open: as soon as planets.nu has run the next turn, the game turns **white**, says “NEW”, and a sound plays.
+Then **All in a row** again.
+
+---
+
+## Settings
+
+You change all settings in the suite, without a text editor:
+
+| Button | Where | What |
+|---|---|---|
+| **Settings** | bottom left | settings of the suite (folders, programs, full screen, language) |
+| **Game settings** | next to the game | the details of this game |
+| **VPA64 settings** | next to the game | VPA: colors, controls, add-ons, list of common mistakes |
+
+In the editor you choose a setting with ↑↓; next to it or below it you see
+what it does and what changes in the game. `Enter` changes the value (on/off
+toggles directly, for choices a list appears), `Del` restores the
+default, `F1` shows the full help, `F2` explains the file, `S` saves,
+`Esc` exits (asking first if something was changed). `X` opens the file in a
+normal text editor. `+` and `-` make the text bigger or smaller.
+
+The editor always changes only that one value in the file; your own
+comments stay in place. Before saving for the first time it makes a copy of the
+old file (`….suite-bak`).
+
+`VPA64CM<player>.INI` and `VPA64ADDON.INI` only exist once they were saved –
+VPA writes them only when you save in Shift-F11 / Configure (for planets.nu
+the suite also writes `VPA64ADDON.INI` when fetching). If one is missing, the
+editor shows VPA's defaults (list of common mistakes: all checks on, add-ons:
+all off) and creates the file on saving exactly as VPA writes it. VPA never
+creates `VPA64.INI` itself; if it is missing the defaults apply, and the editor
+creates it with the changed entries.
+
+### Help files (formerly Alt-F1 in VPA)
+
+**Help files …** shows your
+collection of help files and web pages; a number or a click opens one.
+**Tips and tricks** is always at the top. **Add a help file** and
+**Edit help files** ask for two fields: 1. name, 2. target – a file or a
+web address. **×** deletes an entry. In `VPA64SUITE.INI` it looks like this:
+
+```
+[Helps]
+Defaults=1
+Count=2
+Help1=Friendly-Codes|https://www.donovansvgap.com/help/friendlycodes.htm
+Help2=Rules|D:\VGAP\Help\rules.htm
+```
+
+Paths are relative to the suite's folder. Web addresses open in the browser,
+files with the Windows default program or with `HelpViewer=` in `[Global]`. The
+suite sets `Defaults=1` as soon as you change the list; it then applies exactly
+as it stands. Without this line the suite shows its six defaults and your own
+entries (including those of `VPA64HELP.INI` or `VPAHELP.INI`).
+
+---
+
+## Help with problems
+
+- **The window is too small or the text too big:** `Alt+Enter` for full screen, `Ctrl` + `+`/`-` for the text.
+- **Something is missing:** **Check** names missing files.
+- **Login fails:** **Log in / switch account** once more; user name as on planets.nu or PlanetsCentral, mind upper and
+  lower case.
+- **Changed something in the web client:** fetch the turn again before you go on in VPA.
+- **A turn went wrong:** the game folder has a ZIP backup from before every fetch, under `ARCH`.
+- **Old turns are missing:** **Catch up on missing turns** fetches planets.nu turns that were hosted but never fetched.
+- **Found an error?** Please report it: <https://github.com/quapla/GodPlanets/issues>
+
+---
+
+## For advanced users
+
+### Package contents
+
+```
+GodPlanets.exe            the runtime (Godot), rarely changes; Linux: GodPlanets.x86_64
+GodPlanets.pck            the program: suite, planets.nu and PlanetsCentral, guide
+libgodplanet….dll         VPA itself and the turn checker c2check; Linux: libgodplanet….so
+vpa64\                    help, messages, pictures and font of VPA
+vpa64\FCODES.TXT          list of the special friendly codes (from PCC2, replaceable)
+vpa64\VPA64.INI.vorlage   template of the VPA settings
+licenses\                 licenses
+LIESMICH.txt, README.txt  short version, German and English
+```
+
+An existing `VPA64SUITE.INI` of the VPA64 Suite still works; paths to Perl, c2nu and VPA in it no longer count,
+because everything is built in.
+
+### Other servers
+
+| Host | Fetch | Upload |
+|---|---|---|
+| planets.nu (`NU`) | by the game number | built in (c2nu) |
+| PlanetsCentral (`PCC`) | by the path of the game | built in (c2connect) |
+| Result file (`FILE`) | RST from an inbox folder | TRN into an outbox folder |
+
+With PlanetsCentral the "game number" is the game's path on the server, e.g.
+`u/quapla/northstar20` (as "Game list from server" shows it). If only the number
+or the name is there, the suite looks the path up at the first fetch and stores
+it. For result files, `Up-Down` in the main folder is the default in and out
+folder; it is created when needed.
+
+
+### Where VPA looks for files
+
+VPA looks for shared files (`PLANET.NM`, `RACE.NM`, `STORM.NM`,
+`BEAMSPEC.DAT`, `TORPSPEC.DAT`, `ENGSPEC.DAT`, `HULLSPEC.DAT`, `TRUEHULL.DAT`,
+`PICTURES.GP`) in this order: game directory, current directory, `vpa64\`,
+main folder of the suite. So the standard files from the old VGA Planets main
+folder can be copied once into the suite's main folder and then apply to all
+games that don't have their own. For planets.nu the files
+come into the game directory by themselves on every fetch.
+
+### The original for DOS
+
+GodPlanets does not contain VGA Planets itself. According to a post in the PlanetsCentral forum (thread 686), Tim Wisseman's
+DOS original can still be registered.
+
+### Templates and backups
+
+At the first start the suite makes `VPA64SUITE.INI` from a built-in template, with a comment on every line. After that it
+only changes individual values in it (status, count, new games, the language); all other lines and your own comments stay
+unchanged.
+
+The ZIP backups in `<game>\ARCH` are complete, i.e. including `c2nu.ini` or
+`c2connect.ini` (access data). They are meant for your own computer; with
+`BackupKeyFiles=0` these files are left out.
+
+---
+
+## What is new
+
+### GodPlanets V1.0.26
+
+- List of codes (`?` in the code field): the `FCODES.TXT` that comes with the program is now up to date with it. With
+  V1.0.25 `mda` and `EDF` were missing there, and `con` and `LFM` still showed for planets.nu.
+
+### GodPlanets V1.0.25
+
+**Ion storm**
+
+- **Drag only from 150 MeV on:** until now a growing storm counted as dragging from 143 MeV on. But it only drags when it
+  really reaches 150; ships that had aimed against it then stood in open space. Now only 150 MeV and more is counted and
+  warned about. At 140 to 149 MeV and growing it says "ION 147 MeV, may drag" in yellow and `S-MayDrag`.
+- **`Alt+I`:** the course line begins where the drag ends, "Dest" and "ETA" show the real target. The warp stays. When the
+  ship does not get there, it says "ION AIMED, NO WARP", "NO FUEL" or "2 TURNS" in red. A new waypoint ends the
+  compensation. The text at the top is gone.
+- **`Alt+E`:** sweep points and escape points count the drag; a point that is set is already compensated.
+- For sweeping the place after the drag counts (planets.nu and THost) or the one before it (PHost), in the mine simulation
+  as well.
+
+**Other**
+
+- **`F12`:** only shows the friendly codes that the host of the game knows, now for planets.nu, too. On a ship it opens the
+  page for ships, on a planet the one for planets; `F12` goes on.
+- List of codes (`?` in the code field): `mda` and `EDF` new for planets.nu; `con` and `LFM` no longer show there.
+- PHost, mine simulation: the decay was taken off a second time when drawing.
+- Suite: finished games are grey in the list.
+
+### GodPlanets V1.0.24
+
+**Sweeping mines, `Alt+E` and the mine simulation (`Shift+F10`)**
+
+- **Range corrected:** V1.0.23 still counted ships that stood just too far away, so `Alt+E` could offer points inside the
+  field. Now the rule of the host counts: planets.nu less than 5 ly from the edge (webs less than 1), THost and PHost the
+  value from the settings of the game (5 and 0 if not given, with PHost 10 and 5).
+- Under each field that is swept, the mine simulation names the units left and the ships in their order, for example
+  "1443 units: S12". "storm" means an ion storm over the centre of the field prevents the sweeping.
+- Ion storm over a field now by host: with planets.nu and THost it stops the beams, fighters of the Colonies go on
+  sweeping. With PHost it only counts with `IonStormsHideMines` and when the storm is larger than the field.
+- planets.nu: carriers of the Colonies also sweep without beam weapons in the simulation.
+
+**All hosts**
+
+- **Super Refit and warp:** the refit comes before the move. When the warp set costs turns although the engine is faster
+  after the refit, the ship screen says "refit: W9" and the common mistakes `S-RefitWp`.
+- **`F12`:** help for the friendly codes of THost and PHost on three pages; `F12` goes to the next one. A first draft after
+  VPA-Linux by Pablo Romano Gómez. For planets.nu the list with `?` in the code field stays.
+- **Pillage:** the forecast no longer counts money and supplies on board twice and rounds the losses correctly. Dead
+  natives were computed from the colonists.
+- PHost: a Rebel Ground Attack raises the happiness of the natives by 40 (otherwise 30). Ion storms with 0 MeV are no
+  longer read.
+
+All earlier versions: [suite/guide/README.md](suite/guide/README.md)
+
+---
+
+## Authors
+
+- **Rewrite (C) 2026 by Steffen Frey (Quapla)** – VPA64, VPA64
+  Suite, extension for planets.nu. Steffen Frey (Quapla) has maintained and
+  developed VPA since [VPA 3.64 beta1](https://sourceforge.net/projects/vpa/files/VPA/VPA%203.64%20beta1/) of 2011-03-20.
+- VPA: (c) 1993-98 Alex V. Ivlev, 2002-23 VPA Team.
+- Randmax: Steffen Pietsch and Thomas Voigt; V3.4 for planets.nu: Quapla.
+- Randgen: Thomas Voigt, V1.4.11 Hantig Dacian.
+- The planet manager follows the idea of Randmax and Randgen, without their code.
+- Pictures of ships, planets and the starbase: Planets VCR Sim by Kecupo, with his permission; colours of the planets adapted.
+- Small font: Little Character, (c) 2025 S M Astrid Bin, SIL OFL 1.1.
+- c2nu.pl, c2connect.pl: Stefan Reuther.
+- PHost combat, c2check and the other PHost parts (PCC2/PCC2ng): Stefan Reuther
+  & contributors; VPA-Linux: Pablo Romano Gómez.
+
+## Licenses
+
+The package is under the **Mozilla Public License 2.0** (`licenses/MPL-2.0.txt`);
+some parts keep their authors' license. All texts: folder `licenses`.
+
+- VPA64, VPA64 Suite: MPL 2.0. VPA 3.83a was under the MPL 1.1,
+  which allows use under a later version.
+- PHost combat in VPA64 (`pvcralg.pas`): PCC II License Terms (BSD-style),
+  (c) Stefan Reuther & contributors, from PCC2ng through VPA-Linux
+  (`licenses/LICENSE-PCC2.txt`).
+- Parts of VPA64 4.1.73 derived from PCC2/PCC2ng (friendly code list
+  `FCODES.TXT`, diplomacy, turn signature, `UTIL.DAT` records, PHost rules for
+  simulator, movement and chunnel): also PCC II License Terms.
+- Turn checker c2check: PCC II License Terms, (c) Stefan Reuther & contributors, from PCC2ng, adapted for GodPlanets
+  (`licenses/LICENSE-PCC2.txt`).
+- Taken from VPA-Linux (fixes, ion storm rules, repair reports, Cyrillic help
+  font): (c) 2026 Pablo Romano Gómez, MPL 2.0; every place is marked with the
+  commit in the source.
+- c2nu.pl, c2connect.pl: MIT license, (c) Stefan Reuther (`licenses/LICENSE-c2nu.txt`).
+
+<!-- /guide -->
+
+---
+
 ## Known problems
 
 No open errors are known at the moment. Please report what you find under [Issues](https://github.com/quapla/GodPlanets/issues).
@@ -47,11 +535,4 @@ No open errors are known at the moment. Please report what you find under [Issue
 
 See [documentation/BUILD.md](documentation/BUILD.md) (German). The technical documents are in German.
 
-## Authors and licenses
-
-Rewrite (C) 2026 by Steffen Frey (Quapla). VPA (c) 1993-98 Alex V. Ivlev, 2002-23 VPA Team. c2nu, c2connect and the
-PHost parts from PCC2: Stefan Reuther & contributors. Fixes from VPA-Linux: Pablo Romano Gómez. Small font: Little
-Character by S M Astrid Bin. Pictures: Planets VCR Sim by Kecupo, with his permission.
-
-Mozilla Public License 2.0, some parts under the licenses of their authors: [LICENSES.md](LICENSES.md). VGA Planets is
-by Tim Wisseman and not included.
+Licenses of all parts: [LICENSES.md](LICENSES.md). VGA Planets is by Tim Wisseman and not included.

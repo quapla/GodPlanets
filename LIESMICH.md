@@ -40,6 +40,504 @@ GodPlanets setzt [VPA64](https://github.com/quapla/VPA64) fort. Fassung 4.1.85 w
 Pascal nach C++ übersetzt und mit dem Original verglichen; seit V1.0.2 geht es hier im C++-Code weiter. c2nu von
 Stefan Reuther (mit Änderungen) läuft als GDScript. Bildschirme, Tasten und Dateiformate sind die von VPA64.
 
+---
+
+Die ganze Anleitung folgt hier; sie steckt auch im Programm (Knopf **Anleitung** oder `F1`).
+
+<!-- guide -->
+
+## Was ist das?
+
+**GodPlanets** verwaltet deine VGA-Planets-Spiele: Es holt deinen Zug von **planets.nu** oder PlanetsCentral auf den
+PC, startet **VPA** zum Spielen und schickt den fertigen Zug zurück. Es arbeitet auch mit Ergebnisdateien von THost und
+PHost. Alles steckt in einem Programm, Perl und `c2nu.pl` brauchst du nicht.
+
+| Teil | Wozu |
+|---|---|
+| **die Suite** | die Verwaltung: Spieleliste, Holen, Hochladen, Fertigmelden, Einstellungen |
+| **VPA** | das eigentliche Spielprogramm: Karte, Schiffe, Planeten |
+
+In Dateinamen und auf einigen Knöpfen steht noch „VPA64“; gemeint ist dasselbe.
+
+---
+
+## Die Suite im Überblick
+
+- Links stehen deine Spiele (mit deiner Rasse, z. B. „(FED)“), ein Klick wählt eines. Neue Züge und Nachrichten
+  erscheinen dort von selbst.
+- Rechts die vier Schritte als Knöpfe: **1 · Zug holen**, **2 · Spielen und
+  hochladen**, **3 · Hochladen**, **4 · Zug fertig melden** – oder **Alles der Reihe nach**.
+  Ein Balken zeigt, dass gearbeitet wird; darunter steht, was die Programme
+  melden.
+- **Neues Spiel** fragt gleich nach dem Zugang: entweder Benutzername und
+  Passwort (das Passwort ist nicht zu sehen und wird nicht gespeichert) oder
+  „Zugang aus … übernehmen“ – alle planets.nu-Spiele desselben Kontos haben
+  denselben Zugang.
+- **An-/Ummelden** (bei planets.nu- und PlanetsCentral-Spielen immer da)
+  meldet ein Spiel jederzeit neu an oder wechselt das Konto: Benutzername und
+  Passwort, bei planets.nu auch „Zugang aus … übernehmen“. Klappt die
+  Anmeldung nicht, bleibt der alte Zugang.
+- **Hilfen …** (links unten) öffnet deine Sammlung von Hilfedateien – siehe
+  „Hilfen“ unter Einstellungen.
+- **Aus der Liste nehmen** fragt: **Archivieren** (ZIP nach `old games` im
+  Spieleordner bzw. nach `OldGamesDir`, dann wird der Spielordner gelöscht),
+  **Löschen** (ohne Sicherung, mit zweiter Rückfrage), **Nur aus der Liste**
+  oder **Abbrechen**.
+- Weitere Knöpfe beim Spiel: **Nachrichten lesen**, **Sicherung jetzt**, **Fehlende Züge nachholen** und
+  **Spielerprofile holen** (planets.nu), **Ordner öffnen**. Links unten: **Statistik** (mit wem du schon gespielt
+  hast) und **Prüfen**.
+- **Einstellungen**, **Spiel-Einstellungen** und
+  **VPA64-Einstellungen** öffnen den Einstellungs-Editor mit Hilfe zu jedem
+  Wert, **Anleitung** (oder `F1`) diese Anleitung.
+- `Strg` + `+`/`-` (oder `Strg` + Mausrad) macht alles größer oder kleiner.
+
+Die Suite spart Strom: Sie hält weder den PC noch den Bildschirm wach,
+zeichnet nur neu, wenn sich etwas ändert, und weckt den PC nicht auf. Im
+Ruhezustand fragt sie keine Server; danach holt sie die fällige Abfrage sofort
+nach.
+
+### Farben und Umschläge in der Spieleliste
+
+| Farbe | Bedeutung |
+|---|---|
+| weiß | ein neuer Zug liegt zum Abholen bereit |
+| graublau | geholt, noch nicht gespielt |
+| gelb | gespielt, aber noch nicht abgegeben |
+| rot | noch nicht abgegeben, und der Host läuft in höchstens 2 Stunden |
+| grün | gespielt und abgegeben |
+| grau | das Spiel ist beendet |
+
+Bei planets.nu gilt ein Zug erst als abgegeben, wenn er **fertig gemeldet** ist.
+
+Der **Umschlag** blinkt bei einer neuen Nachricht, ist offen, wenn du sie gelesen, aber noch nicht beantwortet hast, und
+grün mit Pfeil, wenn du geantwortet hast. Es zählt je Mitspieler seine letzte private Nachricht; Meldungen an alle und
+des Hosts brauchen keine Antwort. Spielen zählt als gelesen, weil VPA die Nachrichten zeigt.
+
+---
+
+## Von planets.nu zu VPA: was sich ändert
+
+Wenn du bisher nur im Browser oder auf dem Handy gespielt hast, ist vieles neu.
+Keine Sorge – du kannst nichts kaputt machen, und alles Wichtige steht hier.
+
+### Dein Spiel bleibt auf planets.nu
+
+- Das Spiel selbst läuft weiter auf planets.nu. Die Suite **holt** nur deinen
+  aktuellen Zug auf den PC, du spielst ihn in VPA, und die Suite **lädt** ihn
+  wieder hoch. Für die anderen Spieler ändert sich nichts.
+- Du kannst jederzeit zwischen Webclient und VPA wechseln. **Aber:** Beim
+  Hochladen schickt die Suite deinen Zug, wie er in VPA steht. Hast du nach
+  dem Holen noch im Webclient oder auf dem Handy etwas geändert, kann das
+  dabei verloren gehen.
+  Darum: Wer im Browser etwas ändert, holt den Zug danach neu.
+- Nachrichten kannst du weiterhin auch auf dem Handy lesen und schreiben. Die
+  Suite zeigt neue Nachrichten deiner Mitspieler sogar direkt in der Liste an.
+
+### Was du brauchst
+
+- Einen **PC oder Laptop mit Tastatur**: Windows 10 oder 11, oder Linux (64 Bit, x86). VPA wird mit der Tastatur
+  bedient, die Maus hilft auf der Karte.
+- Für **Handy, iPad, Android, Mac und Steam** gibt es noch keine Fassung; bei Nachfrage ist das möglich. Unterwegs
+  bleibt der Webclient deine App, den Hauptzug machst du am PC.
+- Dein **Benutzername und Passwort von planets.nu**, und die **Nummer** des
+  Spiels.
+
+### So bedienst du die Suite
+
+Die Suite bedienst du mit der Maus. VPA selbst läuft mit Tastatur und Maus wie immer. `Alt+Enter` schaltet
+zwischen Fenster und Vollbild um. Was die Programme melden, steht unten im Bericht. Schließt du die Suite, während
+VPA läuft, bleibt sie offen und sagt Bescheid.
+
+### Webclient und VPA im Vergleich
+
+| Im Webclient | In VPA |
+|---|---|
+| Planet anklicken | anklicken, oder `F7`, Nummer, Enter |
+| Schiff anklicken | anklicken, oder `F8`, Nummer, Enter |
+| Ziel auf der Karte anklicken | `Leertaste`, mit der Maus zum Ziel, `Strg+Enter` oder Maus-Doppelklick |
+| Warp-Regler | `w` |
+| Mission wählen | `m` (beim Schiff) |
+| Primärfeind | `e` |
+| Fracht zwischen zwei Schiffen | `t` (beim Schiff) |
+| Ladung auf den Planeten abladen | `u` alles, `c` Auswahl (beim Schiff) |
+| Steuern einstellen | `t` (beim Planeten), `Strg+T` rechnet vor |
+| Fabriken, Minen, Abwehr bauen | `a`, `m`, `d` (beim Planeten) |
+| Friendly Code | `f` (Schiff oder Planet) |
+| Sternenbasis öffnen, Schiff bauen | `b`, dann noch einmal `b` |
+| Befehl der Sternenbasis | `o` (`?` erklärt jeden Befehl) |
+| Nachrichten | `F3`; Diplomatie und Chat: `Alt+D` |
+| Punktestand | `F10` |
+| Speichern | `F2`; `Alt+X` beendet VPA und speichert |
+| Hilfe | `F1` |
+| Fenster / Vollbild | `F11` oder `Alt+Enter` |
+| Zoomen | `Tab` / `Umschalt+Tab`, oder das Mausrad |
+
+### Was VPA zusätzlich kann
+
+- **Vorhersage:** VPA rechnet vor, wo deine Schiffe nach dem Zug stehen,
+  wie viel Treibstoff sie brauchen und was deine Planeten produzieren.
+- **In die Zukunft planen:** `+` im echten Zug fragt jedes Mal, ob der nächste Zug
+  probeweise durchgespielt werden soll (Simulation, `Y`); darin geht `+` einen Zug weiter, `-` zurück, `=` wieder zum
+  echten Zug. Nichts davon wird gesendet.
+- **Minen räumen (alle Hosts):** Schiff wählen, mit der Leertaste die
+  Entfernungslinie ziehen, den Mauszeiger in ein fremdes Netz stellen und
+  `Alt+E` drücken: VPA zeigt die Punkte am Rand, von denen aus das Schiff
+  räumt, ohne getroffen zu werden – so, wie das Netz bei seiner Ankunft sein
+  wird. In einem normalen Minenfeld zeigt `Alt+E` den gefahrlosen Räumring
+  hellblau. Was deine Schiffe in diesem Zug schon räumen, ist abgezogen; der weiß gestrichelte Kreis ist das Feld danach.
+- **Häufige Fehler:** `Umschalt+F11` listet vergessene Dinge auf – Schiffe
+  ohne Ziel, leere Frachter, Planeten ohne Steuern.
+- **Planetenverwaltung:** `Alt+R` in VPA plant Steuern, Gebäude und Friendly
+  Codes aller Planeten nach deinen Regeln und sagt, warum.
+  Als Automatik läuft das in jedem neuen Zug beim Start.
+- **Kampfsimulator:** `F5` in VPA; in der Suite **Kampfsimulator**, wenn Kecupos Planets
+  VCR Sim (Windows) im Ordner von GodPlanets liegt. Bei PHost-Spielen rechnet `F5` mit den PHost-Regeln
+  und `pconfig.src`: Planeten mit Schaden, Torpedorohren und Basistorpedos,
+  Lizard bis 150 % Schaden, Fed-Bonus, ExtraFighterBays und Triebwerks-
+  Schildbonus je Spieler; `X` setzt die Erfahrungsstufe (PHost 4).
+- **Friendly Codes:** `?` und Enter bei `f` zeigt die Liste der besonderen
+  Codes (aus PCC2, Datei `vpa64\FCODES.TXT`); zufällige Codes (`R`, `Strg+Q`)
+  sind nie besonders.
+- **Auch für THost und PHost:** `Alt+D` zeigt dort die Bündnisse wie bei
+  planets.nu (PHost: Bündnis, Schiffe, Planeten, Minenfelder, Kampf, Sicht,
+  bedingte Angebote, Feinde – Änderungen gehen als PHost-Befehle mit dem Zug;
+  THost: ffX/FFX/eeX über dein erstes Schiff). `C` in `F3` oder `Alt+D`
+  verwaltet die PHost-Befehlsnachrichten mit Vorlagen. PHost-Daten aus
+  `UTIL.DAT` erscheinen auf der Karte (Explosionen, Minentreffer mit `X`,
+  Wurmlöcher, Ufos), im Punktestand (`U`: Baupunkte/PAL, Minenfeldquote) und
+  bei Schiffen und Planeten (Erfahrung, Stufe, „nächste Stufe in etwa N
+  Zügen“); `Strg+F1` erklärt ein Wurmloch oder die Erfahrungsstufen.
+- **Alle Spiele auf einen Blick:** Die Spieleliste meldet neue Züge und
+  Nachrichten von selbst, mit Ton.
+- **Sicherungen:** Vor jedem Holen packt die Suite das Spiel als ZIP weg.
+
+---
+
+## Dein erster Zug – Schritt für Schritt
+
+### 1. Auspacken
+
+**Windows:** `GodPlanets-…-Windows.zip` in einen eigenen Ordner auspacken. Windows kann beim ersten Start warnen („Der
+Computer wurde durch Windows geschützt“), weil das Programm nicht signiert ist. Dann „Weitere Informationen“ und
+„Trotzdem ausführen“ wählen. Meldet ein Virenscanner etwas, frag lieber nach, als ihn abzuschalten.
+
+**Linux:** `GodPlanets-…-Linux.tar.gz` in einen eigenen Ordner auspacken.
+
+**Neue Fassung:** GodPlanets ganz schließen und unter Windows `GodPlanets-…-Windows-Update.zip` über den Ordner
+auspacken, unter Linux wieder die `tar.gz`. Das Update enthält nur, was sich seit der vorigen Veröffentlichung geändert
+hat; hast du eine ausgelassen, nimm die große ZIP. Spiele und Einstellungen bleiben erhalten. Hast du `vpa64/FCODES.TXT`
+selbst geändert, hebe sie vorher auf, sie wird ersetzt.
+
+**Schon Spiele von VPA64?** Arbeite zuerst mit einer Kopie der Spielordner. GodPlanets benutzt dieselben Dateien und
+auch eine vorhandene `VPA64SUITE.INI`.
+
+### 2. Starten und Sprache wählen
+
+`GodPlanets.exe` starten, unter Linux `GodPlanets.x86_64`. Beim allerersten Start fragt die Suite nach der Sprache;
+danach erscheint diese Anleitung. Die Sprache lässt sich später jederzeit umschalten. **Prüfen** zeigt, ob alle Teile
+gefunden werden.
+
+### 3. Spiel anlegen
+
+**Neues Spiel** fragt:
+
+- **Verzeichnis:** ein kurzer Name für den Ordner des Spiels, z. B. `HS541612`.
+- **Host:** planets.nu, PlanetsCentral oder Ergebnisdatei.
+- **Spielnummer:** die Nummer deines Spiels. Du findest sie im Webclient in der Adresszeile des Browsers, wenn das
+  Spiel offen ist (die lange Zahl, z. B. `541612`), und in deiner Spieleliste.
+- **Spielernummer:** dein Platz (Slot) im Spiel, 1 bis 11. Er steht im Webclient bei den Spielern neben deinem Namen.
+
+Gleich danach geht es um den Zugang (Schritt 4).
+
+### 4. Anmelden (einmal pro Spiel)
+
+Hast du schon ein anderes planets.nu-Spiel in der Liste, bietet die Suite an,
+dessen Zugang zu übernehmen – auswählen, fertig. Sonst fragt sie gleich
+nach Benutzername und Passwort von planets.nu (bzw. PlanetsCentral). Das
+Passwort ist beim Tippen nicht zu sehen und wird nicht gespeichert. Die Suite
+merkt sich danach nur einen Zugangsschlüssel im Spielordner (`c2nu.ini` bzw.
+`c2connect.ini`) – diese Datei gibst du nie weiter.
+
+Neu anmelden oder das Konto wechseln geht jederzeit mit **An-/Ummelden**. Bei planets.nu kann
+man dort auch den Zugang eines anderen Spiels übernehmen. Schlägt die
+Anmeldung fehl, bleibt der alte Zugang erhalten.
+
+### 5. Zug holen
+
+**Alles der Reihe nach** holt den Zug, startet VPA und lädt danach hoch. Für den ersten Zug lohnt es sich, die
+Schritte einzeln zu gehen: **1 · Zug holen**. Die Suite legt vorher eine Sicherung an und meldet, welcher Zug geholt
+wurde.
+
+### 6. Planeten
+
+Steuern, Gebäude und Friendly Codes stellt VPA in jedem neuen Zug beim Start selbst ein. `Alt+R` zeigt, was
+eingestellt wurde und warum, und enthält die Regeln. `K` setzt für einen Planeten eigene Werte oder lässt ihn ganz
+in deiner Hand, `T` gibt ihm eigene Steuerregeln, `A` schaltet das ganze Spiel auf manuell. Alles lässt sich danach von
+Hand ändern.
+
+### 7. Spielen
+
+**2 · Spielen und hochladen** startet VPA. Am Anfang siehst du die Karte. Die wichtigsten Tasten stehen
+oben in der Vergleichstabelle; `F1` zeigt in jedem Bildschirm die Hilfe.
+
+Ein guter erster Zug:
+
+1. Allen Schiffen Befehle erteilen: Mission (`m`), Warp (`w`) und Ziel festlegen
+   (`Leertaste` → Ziel per Maus oder Tastatur wählen → `Strg+Enter` oder
+   Doppelklick). Nächstes Schiff mit Pfeiltaste oder `ü` für „als erledigt
+   markieren“ → wie oben.
+2. Alle Planeten durchgehen: Steuern (`t`, `n`) und Strukturen (`a`, `m`, `d`)
+   verändern, weiter wie bei den Schiffen.
+3. Auf Planeten mit Basis können mit `b` der Basis Befehle (`o`, `f`, `d`) oder mit
+   `b` Bauaufträge erteilt werden. Dazu mit den Pfeiltasten ein Schiff
+   konfigurieren und bauen (`s`).
+4. Häufige Fehler werden mit `Umschalt+F11` angezeigt.
+5. Nachrichten werden mit `F3` oder im Diplomatiezentrum `Alt+D` gelesen und
+   geschrieben.
+6. `Alt+X` – VPA beenden, der Zug wird gespeichert.
+7. Tipp: Alle wählbaren Tasten werden hell dargestellt. Der Kontext ergibt sich
+   meist von selbst, weitere Infos zum jeweiligen Schirm mit der `F1`-Hilfe.
+
+### 8. Abgeben
+
+Zurück in der Suite lädt sie den Zug sofort hoch (**3 · Hochladen** macht es auch einzeln). Er ist damit auf
+planets.nu gespeichert, aber noch **nicht fertig gemeldet** – du kannst ihn weiter ändern. Wenn du fertig bist:
+**4 · Zug fertig melden** (wie der Knopf im Webclient).
+
+Bei Spielen mit THost, PHost und PlanetsCentral prüft die Suite den Zug vorher mit dem eingebauten Zugprüfer c2check
+von Stefan Reuther. Findet er Fehler, fragt sie, ob trotzdem hochgeladen werden soll. Der Bericht steht auch in
+`check.log` im Spielordner. Der Prüfer rechnet mit den üblichen Baukosten und Grenzen; weicht ein PHost-Spiel davon ab
+(z. B. teurere Basis, mehr als 60 Jäger), kann er etwas melden, das der Host erlaubt.
+
+### 9. Der nächste Zug
+
+Lass die Suite einfach offen: Sobald planets.nu den nächsten Zug gerechnet hat, wird das Spiel **weiß** und zeigt „NEU“,
+und ein Ton erklingt. Dann wieder **Alles der Reihe nach**.
+
+---
+
+## Einstellungen
+
+Alle Einstellungen änderst du in der Suite, ohne Texteditor:
+
+| Knopf | Wo | Was |
+|---|---|---|
+| **Einstellungen** | links unten | Einstellungen der Suite (Ordner, Programme, Vollbild, Sprache) |
+| **Spiel-Einstellungen** | beim Spiel | die Angaben dieses Spiels |
+| **VPA64-Einstellungen** | beim Spiel | VPA: Farben, Bedienung, Zusätze, Liste der häufigen Fehler |
+
+Im Editor wählst du mit ↑↓ eine Einstellung; daneben oder darunter steht, was
+sie bewirkt und was sich im Spiel ändert. `Enter` ändert den Wert (Ein/Aus
+schaltet direkt um, bei Auswahlen erscheint eine Liste), `Entf` setzt die
+Vorgabe, `F1` zeigt die ganze Hilfe, `F2` erklärt die Datei, `S` speichert,
+`Esc` beendet (mit Rückfrage, wenn etwas geändert ist). `X` öffnet die Datei im
+normalen Texteditor. `+` und `-` vergrößern oder verkleinern die Schrift.
+
+Der Editor ändert in der Datei immer nur den einen Wert; deine eigenen
+Bemerkungen bleiben stehen. Vor dem ersten Speichern legt er eine Kopie der
+alten Datei an (`….suite-bak`).
+
+`VPA64CM<Spieler>.INI` und `VPA64ADDON.INI` gibt es erst, wenn sie gespeichert
+wurden – VPA schreibt sie nur beim Speichern in Umschalt-F11 / Configure
+(`VPA64ADDON.INI` bei planets.nu auch die Suite beim Holen). Fehlt eine, zeigt
+der Editor die Vorgaben von VPA (Liste der häufigen Fehler: alle Prüfungen an,
+Zusätze: alle aus) und legt die Datei beim Speichern genau so an, wie VPA sie
+schreibt. `VPA64.INI` legt VPA nie selbst an; fehlt sie, gelten die Vorgaben,
+und der Editor legt sie mit den geänderten Einträgen an.
+
+### Hilfen (früher Alt-F1 in VPA)
+
+**Hilfen …** zeigt deine
+Sammlung von Hilfedateien und Webseiten; eine Nummer bzw. ein Klick öffnet sie.
+Oben steht fest **Tipps und Tricks**. **Hilfe hinzufügen** und
+**Hilfen bearbeiten** fragen zwei Felder ab: 1. Name, 2. Ziel – eine
+Datei oder eine Internetadresse. Gelöscht wird mit **×**.
+In `VPA64SUITE.INI` sieht das so aus:
+
+```
+[Helps]
+Defaults=1
+Count=2
+Help1=Friendly-Codes|https://www.donovansvgap.com/help/friendlycodes.htm
+Help2=Regeln|D:\VGAP\Hilfe\regeln.htm
+```
+
+Pfade gelten relativ zum Ordner der Suite. Internetadressen öffnen sich im
+Browser, Dateien mit dem Windows-Standardprogramm oder mit `HelpViewer=` im
+Abschnitt `[Global]`. `Defaults=1` setzt die Suite, sobald du die Liste änderst;
+dann gilt sie genau so. Ohne diese Zeile zeigt die Suite ihre sechs Vorgaben und
+deine eigenen Einträge (auch die aus `VPA64HELP.INI` bzw. `VPAHELP.INI`).
+
+---
+
+## Hilfe bei Problemen
+
+- **Das Fenster ist zu klein oder die Schrift zu groß:** `Alt+Enter` für Vollbild, `Strg` + `+`/`-` für die Schrift.
+- **Etwas fehlt:** **Prüfen** nennt fehlende Dateien.
+- **Anmeldung klappt nicht:** **An-/Ummelden** noch einmal; Benutzername wie auf planets.nu bzw. PlanetsCentral,
+  Groß- und Kleinschreibung beachten.
+- **Im Webclient etwas geändert:** Zug neu holen, bevor du in VPA weiterspielst.
+- **Ein Zug ist schiefgegangen:** Im Spielordner unter `ARCH` liegt von jedem Holen eine ZIP-Sicherung.
+- **Alte Züge fehlen:** **Fehlende Züge nachholen** holt bei planets.nu Züge, die gerechnet, aber nie geholt wurden.
+- **Fehler gefunden?** Bitte melden: <https://github.com/quapla/GodPlanets/issues>
+
+---
+
+## Für Fortgeschrittene
+
+### Inhalt des Pakets
+
+```
+GodPlanets.exe            die Laufzeit (Godot), ändert sich selten; Linux: GodPlanets.x86_64
+GodPlanets.pck            das Programm: Suite, planets.nu und PlanetsCentral, Anleitung
+libgodplanet….dll         VPA selbst und der Zugprüfer c2check; Linux: libgodplanet….so
+vpa64\                    Hilfe, Nachrichten, Bilder und Schrift von VPA
+vpa64\FCODES.TXT          Liste der besonderen Friendly Codes (aus PCC2, ersetzbar)
+vpa64\VPA64.INI.vorlage   Vorlage der VPA-Einstellungen
+licenses\                 Lizenzen
+LIESMICH.txt, README.txt  Kurzfassung, deutsch und englisch
+```
+
+Eine vorhandene `VPA64SUITE.INI` der VPA64 Suite lässt sich weiter benutzen; Pfade zu Perl, c2nu und VPA darin
+zählen nicht mehr, weil alles eingebaut ist.
+
+### Andere Server
+
+| Host | Holen | Hochladen |
+|---|---|---|
+| planets.nu (`NU`) | mit der Spielnummer | eingebaut (c2nu) |
+| PlanetsCentral (`PCC`) | mit dem Pfad des Spiels | eingebaut (c2connect) |
+| Ergebnisdatei (`FILE`) | RST aus einem Eingangsordner | TRN in einen Ausgangsordner |
+
+Bei PlanetsCentral ist die „Spielnummer“ der Pfad des Spiels auf dem Server,
+z. B. `u/quapla/northstar20` (so zeigt ihn „Spieleliste vom Server“). Steht dort
+nur die Nummer oder der Name, sucht die Suite den Pfad beim ersten Holen selbst
+und speichert ihn. Bei Ergebnisdateien ist `Up-Down` im Hauptordner der
+voreingestellte Ein- und Ausgangsordner; er wird bei Bedarf angelegt.
+
+
+### Wo VPA Dateien sucht
+
+Gemeinsame Dateien (`PLANET.NM`, `RACE.NM`, `STORM.NM`, `BEAMSPEC.DAT`,
+`TORPSPEC.DAT`, `ENGSPEC.DAT`, `HULLSPEC.DAT`, `TRUEHULL.DAT`, `PICTURES.GP`)
+sucht VPA in dieser Reihenfolge: Spielverzeichnis, aktuelles
+Verzeichnis, `vpa64\`, Hauptordner der Suite. Die Standarddateien aus dem alten
+VGA-Planets-Hauptordner können also einmal in den Hauptordner der Suite kopiert
+werden und gelten dann für alle Spiele, die keine eigenen haben. Bei planets.nu
+kommen die Dateien bei jedem Holen von selbst ins Spielverzeichnis.
+
+### Das Original für DOS
+
+GodPlanets enthält VGA Planets selbst nicht. Nach einem Beitrag im Forum von PlanetsCentral (Thema 686) lässt sich das
+DOS-Original von Tim Wisseman noch registrieren.
+
+### Vorlagen und Sicherungen
+
+Beim ersten Start legt die Suite `VPA64SUITE.INI` aus einer eingebauten Vorlage an, mit einer Bemerkung zu jeder Zeile.
+Danach ändert sie darin nur einzelne Werte (Status, Count, neue Spiele, die Sprache); alle anderen Zeilen und eigene
+Bemerkungen bleiben unverändert.
+
+Die ZIP-Sicherungen in `<Spiel>\ARCH` sind vollständig, also mit `c2nu.ini` bzw.
+`c2connect.ini` (Zugangsdaten). Sie sind für den eigenen Rechner gedacht; mit
+`BackupKeyFiles=0` bleiben diese Dateien draußen.
+
+---
+
+## Was neu ist
+
+### GodPlanets V1.0.26
+
+- Codeliste (`?` im Codefeld): Die mitgelieferte `FCODES.TXT` hat jetzt denselben Stand wie das Programm. Mit V1.0.25
+  fehlten dort `mda` und `EDF`, und `con` und `LFM` erschienen noch bei planets.nu.
+
+### GodPlanets V1.0.25
+
+**Ionensturm**
+
+- **Drift erst ab 150 MeV:** Bisher zählte ein wachsender Sturm schon ab 143 MeV als ziehend. Er zieht aber nur, wenn er
+  150 wirklich erreicht; Schiffe, die dagegen angeflogen sind, standen danach im freien Raum. Jetzt wird nur ab 150 MeV
+  gerechnet und gewarnt. Bei 140 bis 149 MeV und wachsend steht gelb „ION 147 MeV, may drag“ und `S-MayDrag`.
+- **`Alt+I`:** Die Fluglinie beginnt dort, wo die Drift endet, „Dest“ und „ETA“ zeigen das echte Ziel. Der Warp bleibt.
+  Kommt das Schiff nicht an, steht rot „ION AIMED, NO WARP“, „NO FUEL“ oder „2 TURNS“. Ein neuer Wegpunkt hebt den
+  Ausgleich auf. Den Text am oberen Rand gibt es nicht mehr.
+- **`Alt+E`:** Räumpunkte und Fluchtpunkte rechnen die Drift ein; ein gesetzter Punkt ist schon ausgeglichen.
+- Beim Räumen zählt die Lage nach der Drift (planets.nu und THost) oder davor (PHost), auch in der Minensimulation.
+
+**Sonst**
+
+- **`F12`:** zeigt nur noch die Freundcodes, die der Host des Spiels kennt, jetzt auch für planets.nu. Am Schiff öffnet
+  sich die Seite für Schiffe, am Planeten die für Planeten; `F12` blättert weiter.
+- Codeliste (`?` im Codefeld): `mda` und `EDF` für planets.nu neu; `con` und `LFM` erscheinen dort nicht mehr.
+- PHost, Minensimulation: Der Zerfall wurde beim Zeichnen ein zweites Mal abgezogen.
+- Suite: beendete Spiele stehen grau in der Liste.
+
+### GodPlanets V1.0.24
+
+**Minen räumen, `Alt+E` und Minensimulation (`Umschalt+F10`)**
+
+- **Reichweite berichtigt:** V1.0.23 ließ Schiffe noch mitrechnen, die knapp zu weit weg standen; `Alt+E` konnte dadurch
+  Punkte mitten im Feld anbieten. Jetzt gilt die Regel des Hosts: planets.nu unter 5 Lj vom Rand (Netze unter 1), THost
+  und PHost der Wert aus der Einstellung des Spiels (ohne Angabe 5 und 0, bei PHost 10 und 5).
+- Die Minensimulation nennt unter jedem Feld, das du oder andere räumen, die übrigen Einheiten und die Schiffe in ihrer
+  Reihenfolge, zum Beispiel „1443 units: S12“. „storm“ heißt: Ein Ionensturm über der Feldmitte verhindert das Räumen.
+- Ionensturm über dem Feld jetzt nach Host: planets.nu und THost sperren die Strahlen, Jäger der Colonies räumen weiter.
+  Bei PHost zählt das nur mit `IonStormsHideMines` und wenn der Sturm größer ist als das Feld.
+- planets.nu: Träger der Colonies räumen in der Simulation auch ohne Strahlenwaffen.
+
+**Alle Hosts**
+
+- **Super Refit und Warp:** Der Umbau kommt vor dem Flug. Kostet der eingestellte Warp Züge, obwohl der Antrieb nach dem
+  Umbau schneller ist, steht im Schiffsschirm „refit: W9“ und in den häufigen Fehlern `S-RefitWp`.
+- **`F12`:** Hilfe zu den Freundcodes von THost und PHost auf drei Seiten; `F12` blättert weiter. Erster Entwurf nach
+  VPA-Linux von Pablo Romano Gómez. Für planets.nu bleibt die Liste mit `?` im Codefeld.
+- **Plündern:** Die Vorschau zählt Geld und Vorräte, die schon an Bord sind, nicht mehr doppelt, und rundet die Verluste
+  richtig. Tote Eingeborene wurden aus den Kolonisten berechnet.
+- PHost: Ein Rebel Ground Attack hebt die Zufriedenheit der Eingeborenen um 40 (sonst 30). Ionenstürme mit 0 MeV
+  werden nicht mehr eingelesen.
+
+Alle früheren Versionen: [suite/guide/LIESMICH.md](suite/guide/LIESMICH.md)
+
+---
+
+## Autoren
+
+- **Rewrite (C) 2026 by Steffen Frey (Quapla)** – VPA64, VPA64
+  Suite, Erweiterung für planets.nu. Steffen Frey (Quapla) betreut und
+  entwickelt VPA seit [VPA 3.64 beta1](https://sourceforge.net/projects/vpa/files/VPA/VPA%203.64%20beta1/) vom 20.03.2011.
+- VPA: (c) 1993-98 Alex V. Ivlev, 2002-23 VPA Team.
+- Randmax: Steffen Pietsch und Thomas Voigt; V3.4 für planets.nu: Quapla.
+- Randgen: Thomas Voigt, V1.4.11 Hantig Dacian.
+- Die Planetenverwaltung folgt der Idee von Randmax und Randgen, ohne deren Code.
+- Bilder der Schiffe, Planeten und Basis: Planets VCR Sim von Kecupo, mit seiner Erlaubnis; Farben der Planeten angepasst.
+- Kleine Schrift: Little Character, (c) 2025 S M Astrid Bin, SIL OFL 1.1.
+- c2nu.pl, c2connect.pl: Stefan Reuther.
+- PHost-Kampf, c2check und die weiteren PHost-Teile (PCC2/PCC2ng): Stefan
+  Reuther & Mitwirkende; VPA-Linux: Pablo Romano Gómez.
+
+## Lizenzen
+
+Das Paket steht unter der **Mozilla Public License 2.0** (`licenses/MPL-2.0.txt`);
+einige Teile behalten die Lizenz ihrer Autoren. Alle Texte: Ordner `licenses` (Knopf **Lizenzen** unter **Über …**).
+
+- VPA64, VPA64 Suite: MPL 2.0. VPA 3.83a stand unter der MPL 1.1,
+  die die Nutzung unter einer späteren Fassung erlaubt.
+- PHost-Kampf in VPA64 (`pvcralg.pas`): PCC II License Terms (BSD-artig),
+  (c) Stefan Reuther & Mitwirkende, aus PCC2ng über VPA-Linux
+  (`licenses/LICENSE-PCC2.txt`).
+- Aus PCC2/PCC2ng abgeleitete Teile von VPA64 4.1.73 (Liste der Friendly
+  Codes `FCODES.TXT`, Diplomatie, Zugsignatur, `UTIL.DAT`-Sätze, PHost-Regeln
+  für Simulator, Bewegung und Chunnel): ebenfalls PCC II License Terms.
+- Zugprüfer c2check: PCC II License Terms, (c) Stefan Reuther & Mitwirkende, aus PCC2ng, für GodPlanets angepasst
+  (`licenses/LICENSE-PCC2.txt`).
+- Übernahmen aus VPA-Linux (Fehlerkorrekturen, Ionensturm-Regeln,
+  Reparaturberichte, kyrillische Hilfeschrift): (c) 2026 Pablo Romano Gómez,
+  MPL 2.0; jede Stelle ist im Quellcode mit dem Commit gekennzeichnet.
+- c2nu.pl, c2connect.pl: MIT-Lizenz, (c) Stefan Reuther (`licenses/LICENSE-c2nu.txt`).
+
+<!-- /guide -->
+
+---
+
 ## Bekannte Fehler
 
 Zurzeit sind keine offenen Fehler bekannt. Was dir auffällt, bitte unter [Issues](https://github.com/quapla/GodPlanets/issues) melden.
@@ -48,11 +546,4 @@ Zurzeit sind keine offenen Fehler bekannt. Was dir auffällt, bitte unter [Issue
 
 Siehe [documentation/BUILD.md](documentation/BUILD.md).
 
-## Autoren und Lizenzen
-
-Rewrite (C) 2026 by Steffen Frey (Quapla). VPA (c) 1993-98 Alex V. Ivlev, 2002-23 VPA Team. c2nu, c2connect und die
-PHost-Teile aus PCC2: Stefan Reuther & Mitwirkende. Korrekturen aus VPA-Linux: Pablo Romano Gómez. Kleine Schrift:
-Little Character von S M Astrid Bin. Bilder: Planets VCR Sim von Kecupo, mit seiner Erlaubnis.
-
-Mozilla Public License 2.0, einige Teile unter den Lizenzen ihrer Autoren: [LICENSES.md](LICENSES.md). VGA Planets ist
-von Tim Wisseman und nicht enthalten.
+Lizenzen aller Teile: [LICENSES.md](LICENSES.md). VGA Planets ist von Tim Wisseman und nicht enthalten.
