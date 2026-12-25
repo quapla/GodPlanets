@@ -19,7 +19,7 @@ Spalte Status: **getestet** = automatischer Test in `tests/suite/`; **Referenz**
 | [H] Fetch, PccPath, [I] FetchPlayers, [T] RunHost, CheckAllGames | `main.gd` | implementiert, nicht im Ablauf geprüft (braucht Server) |
 | [L] Login, TakeAccess, CopyAccess | `main.gd _login_dialog`, `_do_login`, `_copy_access` | Login mit Ersatzskript getestet (Passwort nie im Protokoll), Server nicht |
 | [U] Upload | `main.gd do_upload` | NU mit Ersatzskript getestet; PCC/FILE implementiert |
-| CheckTurn (c2check) | `main.gd check_turn` | getestet mit Ersatzprogramm |
+| CheckTurn (c2check) | `main.gd check_turn` | eingebaut, `core/c2check.cpp`; getestet |
 | [R] Randgen, Randmax | – | entfallen (Suite 0.60); Planetenverwaltung in VPA |
 | [V]/[G] Play, RunVpa | `main.gd do_play`, `ui/vpa_screen.gd` | getestet mit Ersatzkern |
 | [E]/[P]/[O] SuiteEdit | `settings_editor.gd`, `settings_file.gd`, `catalog.gd` | getestet |

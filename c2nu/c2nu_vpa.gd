@@ -1,6 +1,6 @@
 # c2nu_vpa.gd - VPA files (MAP.INI, VPA64ADDON.INI, VPA64NU.INI), player messages, activity
 #
-# Port of c2nu.pl 0.4.45 to GDScript (Godot 4.5) for GodPlanet. Function names are
+# Port of c2nu.pl 0.4.46 to GDScript (Godot 4.5) for GodPlanet. Function names are
 # those of the original in snake_case, in the original order within each section.
 # Behaviour, texts and files are those of the original, including its faults
 # (see PORTING.md).
@@ -591,7 +591,7 @@ func make_vpa64_nu_file(parsed_reply: Variant) -> void:
 	o.p("Turn = " + S(G(sett, "turn")) + NL)
 	o.p("Player = " + S(G2(rst, "player", "id")) + NL)
 	o.p("Race = " + S(G2(rst, "player", "raceid")) + NL)
-	o.p("NuIniFormat = 32" + NL)        # 0.4.31: the VPA64 Suite writes the file again when this is missing or older; 0.4.39: 32
+	o.p("NuIniFormat = 34" + NL)        # 0.4.31: the VPA64 Suite writes the file again when this is missing or older; GodPlanets 1.0.21: 34
 	o.p("RaceHulls = " + S(G(asearch(G(rst, "races"), "id", G2(rst, "player", "raceid")), "hulls")) + NL)
 	# 0.4.40: buildable hulls (rst.racehulls) - how many, how many cut off at 48 (0.4.41: 255)
 	var hs := hull_slot_ids(G(rst, "racehulls"))
@@ -797,6 +797,49 @@ func make_vpa64_nu_file(parsed_reply: Variant) -> void:
 				v.append(_num(x["torpmisspercent"]) if S(x.get("torpmisspercent")) != "" else 35)
 				v.append(_num(x.get("crewdefensepercent")))
 			o.p(str(n) + " = " + join_(",", v) + NL)
+	# 0.4.46: for abilities of the enemy's hull (Disruption Field)
+	o.p(NL + "; recorded fights: number = planets.nu hull number left,right (0 = planet)" + NL)
+	o.p("[VCRHULLS]" + NL)
+	if is_array(G(rst, "vcrs")):
+		var n := 0
+		for vcr: Variant in rst["vcrs"]:
+			n += 1
+			if not is_hash(vcr):
+				continue
+			var h := []
+			for side: String in ["left", "right"]:
+				h.append(_num(vcr[side].get("hullid")) if is_hash(vcr.get(side)) else 0)
+			if N(O(vcr.get("battletype"), 0)) == 1:
+				h[1] = 0
+			o.p(str(n) + " = " + join_(",", h) + NL)
+	# 0.4.46: codes of foreign minefields, see nu_mine_codes
+	o.p(NL + "; minefield = ship,its friendly code as three numbers ; code   (planets.nu granted the ship safe passage)" + NL)
+	o.p("[MINECODES]" + NL)
+	for x: Array in nu_mine_codes(parsed_reply):
+		o.p("%s = %s," % [S(x[0]), S(x[1])] + join_(",", Array(to_bytes(x[2]))) + NL)
+
+	# GodPlanets 1.0.4: the ship files have only 20 letters
+	o.p(NL + "; ship = whole name, if it is longer than 20 letters" + NL)
+	o.p("[SHIPNAMES]" + NL)
+	if is_array(G(rst, "ships")):
+		for x: Variant in sort_by(rst["ships"], "id"):
+			var t := rs(S(G(x, "name")), "[^ -:<>-~]", "?")
+			if t.length() > 20:
+				o.p(S(G(x, "id")) + " = " + t.substr(0, 40) + NL)
+
+	# GodPlanets 1.0.20: educator ships raise the tax value of the natives by 5 each turn, the government has steps of 20
+	o.p(NL + "; planet = tax value of the natives in percent (between two levels of government, too)" + NL)
+	o.p("[NATIVETAX]" + NL)
+	for x: Variant in sort_by(L(O(G(rst, "planets"), [])), "id"):
+		if is_hash(x) and N(O(x.get("nativetype"), 0)) > 0 and N(O(x.get("nativetaxvalue"), 0)) > 0:
+			o.p(S(x["id"]) + " = " + str(I(x["nativetaxvalue"])) + NL)
+
+	# GodPlanets 1.0.21: how old the known code of a foreign planet is (Covert Data Link)
+	o.p(NL + "; foreign planet with a known friendly code = turn of this information" + NL)
+	o.p("[INFOTURN]" + NL)
+	for x: Variant in sort_by(L(O(G(rst, "planets"), [])), "id"):
+		if is_hash(x) and N(O(x.get("ownerid"), 0)) > 0 and N(x["ownerid"]) != N(G2(rst, "player", "id")) and N(O(x.get("infoturn"), 0)) > 0 and not S(x.get("friendlycode")) in ["", "???"]:
+			o.p(S(x["id"]) + " = " + str(I(x["infoturn"])) + NL)
 
 	o.p(NL + "; starbases: planet = kind (0 normal, 1 radiation shielded, 2 mining station, 3 command center)" + NL)
 	o.p("[BASETYPES]" + NL)

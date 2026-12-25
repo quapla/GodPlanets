@@ -9,7 +9,8 @@ config_version=5
 [application]
 
 config/name="GodPlanets"
-config/version="1.0.0"
+config/version="1.0.26"
+config/core_version="1.0.25"
 config/description="VGA Planets games with VPA64 - planets.nu, PlanetsCentral, result files"
 run/main_scene="res://ui/start.tscn"
 run/low_processor_mode=true

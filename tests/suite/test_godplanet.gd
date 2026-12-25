@@ -88,6 +88,14 @@ func _run() -> void:
 	await frames(5)
 	ok(done[0] == true and suite.games[0]["status"] == "geaendert", "played: status changed")
 	ok(main.vpa_screen == null and text().contains("starting"), "console text in the report")
+	# a library of another version (update not complete): said clearly, VPA is not started
+	core = Fake.new()
+	core.lib_version = "0.3.2"
+	ok(B.old_core() == "0.3.2" and not await main.do_play(suite.games[0]) and core.log.is_empty() and text().contains("belongs to 0.3.2"), "old library: not started, clear message")
+	ok(main.check_setup_text().contains("ERROR   VPA64"), "old library in the check")
+	for d in main.get_children():
+		if d is AcceptDialog:
+			d.queue_free()
 	# a crash: nothing is uploaded
 	core = Fake.new()
 	core.script_lines = "Runtime error 201\r\n"
@@ -111,9 +119,9 @@ func _run() -> void:
 		ok(not await main.do_play(suite.games[0]) and text().contains("GodPlanetCore"), "missing program: clear message")
 	B.core_factory = func(): return core
 	# version: title, heading, About read the same project setting
-	ok(main.app_version == ProjectSettings.get_setting("application/config/version") and main.get_window().title == "GodPlanets " + main.app_version, "version " + main.app_version)
+	ok(main.app_version == ProjectSettings.get_setting("application/config/version") and main.get_window().title == "GodPlanets V" + main.app_version, "version " + main.app_version)
 	# checks, licences
-	ok(main.check_setup_text().contains("VPA64: built in") and main.check_setup_text().contains("MISSING RESOURCE.PLN"), "check of the settings")
+	ok(main.check_setup_text().contains("VPA64: built in") and main.check_setup_text().contains("MISSING PICTURES.GP"), "check of the settings")
 	ok(main.license_files().has("MPL-2.0.txt") and not main.license_files().has("GPL-randgen.txt"), "licence texts")
 	# startup.zip
 	var lines := "\n".join(suite.unpack_startup(base + "games/ALPHA"))

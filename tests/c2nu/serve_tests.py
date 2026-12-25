@@ -1,4 +1,4 @@
-# command "serve" and https (executed by compare.py)
+# command "serve" and https (executed by check.py)
 import signal
 import socket
 import ssl
@@ -31,39 +31,28 @@ def serve_test():
     if opt.k not in "serve":
         return
     print("== serve")
-    A.reset()
-    A.reset()
     B.reset()
     s = socket.socket()
     s.bind(("127.0.0.1", 0))
     port = s.getsockname()[1]
     s.close()
     files = {"a.txt": b"// comment\n\nvar rst = " + dumps(gen(41)).replace(b"true", b'"true"'), "b.txt": dumps(gen(42, turn=9)), "acc.txt": b'{"account":{"id":1,"n":"\xc3\xbc"},"x":[1,"-2",3.5]}', "bad.txt": b'{"a":1}'}
-    for d in (A, B):
+    for d in (B,):
         for n, b in files.items():
             open(os.path.join(d.dir, n), "wb").write(b)
     post = lambda p, b: b"POST %s HTTP/1.0\r\nContent-Length: %d\r\nX: y\r\n\r\n%s" % (p, len(b), b)
     reqs = [b"GET / HTTP/1.0\r\n\r\n", post(b"/account/login", b"u=1"), b"get /account/load?x=1 HTTP/1.1\r\nHost: x\r\n\r\n", post(b"/account/mygames", b""), post(b"/game/loadturn", b"gameid=12345"),
             post(b"/game/loadturn", b"gameid=12345&turn=9"), post(b"/game/loadturn", b"gameid=12345&turn=8"), b"GET /game/loadturn?gameid=1 HTTP/1.0\r\n\r\n", b"GET /nothing?a HTTP/1.0\n\n", b"\r\n"]
-    res = []
-    for side in (A, B):
-        args = ["serve", "--port=%d" % port, "a.txt", "b.txt", "acc.txt"]
-        o, e = TMP + "/so", TMP + "/se"
-        if side.perl:
-            p = subprocess.Popen(["perl", PL + "/c2nu.pl"] + args, cwd=side.dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        else:
-            p = subprocess.Popen([GODOT, "--headless", "--path", PROJ, "-s", "c2nu/c2nu_cli.gd", "--", "--cwd=" + side.dir] + args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=dict(os.environ, C2NU_STDOUT=o, C2NU_STDERR=e))
-        res.append([ask(port, r) for r in reqs])
-        p.terminate()
-        p.wait()
-    st = STAT.setdefault("c2nu serve", [0, 0])
-    for r, x, y in zip(reqs, *res):
-        st[x != y] += 1
-        if x != y:
-            FAIL.append("serve")
-            show("serve " + repr(r[:40]), x, y)
-        elif opt.v:
-            print("ok   serve %r: %d bytes" % (r[:40], len(x)))
+    p = subprocess.Popen([GODOT, "--headless", "--path", PROJ, "-s", "c2nu/c2nu_cli.gd", "--", "--cwd=" + B.dir, "serve", "--port=%d" % port, "a.txt", "b.txt", "acc.txt"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    res = [ask(port, r) for r in reqs]
+    p.terminate()
+    p.wait()
+    NEW["serve"] = [hashlib.sha256(x).hexdigest()[:20] for x in res]
+    good = OLD.get("serve") == NEW["serve"]
+    STAT.setdefault("c2nu serve", [0, 0])[not good] += 1
+    if not good:
+        FAIL.append("serve")
+        print("   DIFF serve:", [x[:80] for x in res])
     scenario("serve errors", [("put", n, b) for n, b in files.items()] + [(C, "serve", "bad.txt"), (C, "serve", "b.txt", "b.txt"), (C, "serve", "none.txt")])
 
 
@@ -83,7 +72,6 @@ def https_test():
     sh("openssl", "x509", "-req", "-in", c + "s.csr", "-CA", c + "ca.crt", "-CAkey", c + "ca.key", "-CAcreateserial", "-out", c + "s.crt", "-days", "30", "-extfile", c + "ext")
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(c + "s.crt", c + "s.key")
-    A.reset()
     B.reset()
     web = [B.web]
     _, port = mock_server.serve(web, 0, ctx)
@@ -97,23 +85,18 @@ def https_test():
         FAIL.append("https")
     if not good or opt.v:
         print(out, p.stderr.decode()[-1500:])
-    # c2nu: https is the default; both programs, same checks
-    shutil.copytree(B.web, A.web, dirs_exist_ok=True)
+    # c2nu: https is the default
     open(B.web + "/account_mygames", "wb").write(b'{"success":true,"games":[]}')
     for host, ca, want in (("localhost", c + "ca.crt", True), ("127.0.0.1", c + "ca.crt", False), ("localhost", None, False)):
         web[0] = B.web
         api = "--api=https://%s:%d" % (host, port)
-        env = dict(os.environ)
-        if ca:
-            env["SSL_CERT_FILE"] = ca
-        a = subprocess.run(["perl", PL + "/c2nu.pl", api, "list"], cwd=A.dir, capture_output=True, env=env, timeout=60)
         g = subprocess.run([GODOT, "--headless", "--path", PROJ, "-s", os.path.join(HERE, "https_c2nu.gd"), "--", api, ca or "", B.dir], capture_output=True, timeout=60)
-        ea, eg = b"no secure connection (https)" in a.stderr, b"no secure connection (https)" in g.stdout
-        good = (ea, eg) == (not want, not want) and (not want or (a.returncode == 0 and b"RESULT 0" in g.stdout))
+        eg = b"no secure connection (https)" in g.stdout
+        good = eg == (not want) and (not want or b"RESULT 0" in g.stdout)
         STAT.setdefault("c2nu https", [0, 0])[not good] += 1
         if not good:
             FAIL.append("c2nu https")
-            print("https", host, ca, a.returncode, a.stdout, a.stderr, g.stdout)
+            print("https", host, ca, g.stdout)
 
 
 https_test()
@@ -160,6 +143,61 @@ def transfer_test():
 
 
 transfer_test()
+
+
+def gp101_test():
+    """0.4.46: megacredits taken back on board, then Tow (once, not twice); codes of minefields from "safe passage" reports."""
+    if opt.k not in "gp101":
+        return
+    d = gen(65, players=5, races=[3, 5, 8, 7, 1], me=3)
+    rst = d["rst"]
+    for i, sh in enumerate(rst["ships"]):
+        sh.update(id=i + 1, ownerid=3, mission=3, transfertargettype=0, transfermegacredits=0, transferammo=0, megacredits=1000, friendlycode="a%02d" % i, x=2000, y=2000)
+    for i in range(4):
+        rst["ships"][i].update(transfertargettype=2, transfertargetid=20, transfermegacredits=100)
+    rst["ships"][10].update(friendlycode="x;=")
+    rst["ships"][11].update(friendlycode="???")
+    rst["relations"] = [dict(id=1, playerid=3, playertoid=4, relationto=2, relationfrom=2, conflictlevel=0)]
+    f = lambda i, o, x, r=50: dict(id=i, x=x, y=2000, ownerid=o, units=1000, isweb=False, infoturn=17, friendlycode="", radius=r)
+    rst["minefields"] = [f(7, 1, 1000), f(8, 1, 2000), f(9, 5, 2010), f(12, 5, 2600), f(13, 4, 2700), f(14, 2, 2900), f(15, 3, 3100)]
+    rst["races"][1].update(name="The Feds", shortname="Feds", adjective="Fed")
+    rst["races"][3].update(name="The Birds", shortname="Birds", adjective="Bird")
+    n = [900]
+
+    def msg(ship, body, x=0, turn=17, kind=19):
+        n[0] += 1
+        return dict(id=n[0], turn=turn, headline="Ship %d ID#%d" % (ship, ship), body=body, messagetype=kind, target=ship, ownerid=3, x=x, y=2000 if x else 0)
+    rst["messages"] = [msg(9, "The Birds has granted us safe passage through minefield ID#7", 2000), msg(10, "The Feds has granted us safe passage"), msg(11, "They have granted us Safe Passage", 2620),
+                       msg(12, "granted us safe passage", 2900), msg(5, "granted us safe passage", 2700), msg(6, "granted us safe passage", 2900, 16), msg(6, "granted us safe passage", 2900, 17, 4),
+                       msg(6, "granted us safe passage", 3100), msg(14, "granted us safe passage", 2000)]
+    race = race_of(d)
+
+    def order(p):
+        fn = "%s/ship%d.dat" % (p, race)
+        b = bytearray(open(fn, "rb").read())
+        for i, tow in ((0, 1), (1, 0), (2, 1)):       # taken back + Tow, taken back only, Tow with cargo still going there
+            o = 2 + 107 * i
+            struct.pack_into("<HHH", b, o + 33, 7 if tow else 4, 0, 30 if tow else 0)
+            struct.pack_into("<H", b, o + 105, u16(b, o + 105) + 100)
+            if i == 2:
+                struct.pack_into("<H", b, o + 89, 5)
+        open(fn, "wb").write(b)
+    scenario("gp101", [("put", "c2nu.ini", ini()), ("put", "c2rst.txt", dumps(d)), (C, "unpack2"), ("edit", order), ("web", "game_save", b'{"success":true}'), (C, "maketurn")])
+    log = open(B.web + "/requests.log", "rb").read().decode("latin1")
+    ships = {int(m[1]): dict(kv.split(":::", 1) for kv in m[2].split("|||") if ":::" in kv) for m in re.finditer(r"Ship(\d+)=([^&]*)", log)}
+    got = [(ships[i]["TransferMegaCredits"], ships[i]["MegaCredits"], ships[i]["Mission"]) for i in (1, 2, 3, 4)]
+    want = [("0", "1100", "6"), ("0", "1100", "3"), ("0", "1100", "6"), ("100", "1000", "3")]
+    nu = open(B.dir + "/VPA64NU.INI", "rb").read().decode("latin1").replace("\r", "")
+    codes = [x for x in nu.split("[MINECODES]\n")[1].split("\n[")[0].split("\n") if "=" in x and x[0] != ";"]
+    wantc = ["7 = 9,97,48,56", "9 = 10,97,48,57", "12 = 11,120,59,61"]
+    good = got == want and codes == wantc
+    STAT.setdefault("gp101 values", [0, 0])[not good] += 1
+    if not good:
+        FAIL.append("gp101")
+        print("   got", got, codes)
+
+
+gp101_test()
 
 
 def rules44_test():

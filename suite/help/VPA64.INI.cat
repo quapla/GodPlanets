@@ -632,8 +632,8 @@ type:      path
 default:   RESOURCE.PLN
 short.de:  Bilddatei (Planeten, Schiffe)
 short.en:  Picture file (planets, ships)
-de:        Datei mit den Bildern von Planeten und Schiffen aus dem Original-VGA-Planets. Ohne diese Datei startet VPA64 nicht.
-en:        File with the planet and ship pictures from the original VGA Planets. VPA64 does not start without it.
+de:        Alte Bilddatei von VPA. GodPlanets nimmt seit V1.0.2 die Bilder aus PICTURES.GP; diese Datei zählt nur, wenn PICTURES.GP fehlt.
+en:        Old picture file of VPA. Since V1.0.2 GodPlanets takes the pictures from PICTURES.GP; this file only counts if PICTURES.GP is missing.
 effect.de: Nur ändern, wenn die Datei anders heißt oder woanders liegt.
 effect.en: Change only if the file has another name or lives elsewhere.
 

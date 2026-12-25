@@ -78,7 +78,7 @@ Die Taste kommt aus `ForceKey` oder `ReadKey` (vpa2.pas:6529-6533). Danach läuf
 | I | 73 | Ionenstürme ein/aus | vpa2.pas:6654 |
 | U | 85 | UFOs und Wurmlöcher ein/aus | vpa2.pas:6679 |
 | A | 65 | Markierungen ein/aus | vpa2.pas:6647 |
-| Alt+A | $1E00 | nächste Markierungsmaske (wenn Markierungen eingeblendet) | vpa2.pas:6649 |
+| Alt+A | $1E00 | eigener Interdictor gewählt: Tabelle des Störfelds; sonst nächste Markierungsmaske (wenn Markierungen eingeblendet) | vpa2.pas:6649 |
 | P | 80 | Planetennamen ein/aus | vpa2.pas:6674 |
 | N | 78 | Eingeborenenanzeige ein/aus | vpa2.pas:6676 |
 | G | 71 | Schwerkraftfelder ein/aus | vpa2.pas:6681 |
@@ -159,7 +159,7 @@ Die Taste kommt aus `ForceKey` oder `ReadKey` (vpa2.pas:6529-6533). Danach läuf
 | b | 98 | Basisansicht; ohne Basis: bauen bzw. Bau zurücknehmen; in der Basisansicht: Bauschirm (über vpa.pas:81) | vpa2.pas:6709 |
 | n | 110 | geplante Basis: Vorschau des Bauschirms | vpa2.pas:6834 |
 | c | 99 | eigener Planet: Verteidigung simulieren, fremder: Bodenangriff simulieren; Basis mit Klonauftrag: Klonbau | vpa2.pas:6725 |
-| k | 107 | Planet von Hand oder automatisch (seit 4.1.83; vorher Randmax-Zeile) | vpa2.pas:6896 |
+| k | 107 | Fabriken, Minen, Verteidigung, Steuern: selbst oder automatisch (seit 1.0.3) | vpa2.pas:6896 |
 | Alt+U | $1600 | alle Schiffe am Planeten entladen | vpa2.pas:6897 |
 | o / O, ü | 111 / 79, 129 | als erledigt markieren und weiter | vpa2.pas:6837 |
 | p | 112 | zurück zur Planetenansicht; dort mit Addon Teleport: Teleportcode wählen | vpa2.pas:6847 |
@@ -233,12 +233,12 @@ Während dieser Schleifen meldet ein Linksklick den Code $FD00 (`ClickKeys`, mou
 | Esc | 27 | zurück | vpa2.pas:812 |
 | Fluchtpunkte: dieselben Tasten ohne Bild auf/ab | wie oben | Klick wählt nur, Enter/Strg+Enter setzt | extfeat.pas:4458 |
 
-### Störfelder (`InterdictTable`)
+### Störfelder (`InterdictTable`, `Alt+A`)
 
 | Taste | Code | Wirkung | Quelle |
 |---|---|---|---|
-| Links, Auf / Rechts, Ab | $4B00 $4800 / $4D00 $5000 | Zeile, mit Anschlag | vpa2.pas:885 |
-| Enter / Esc | 13 / 27 | zum Feld / zurück | vpa2.pas:888 |
+| Links, Auf / Rechts, Ab | $4B00 $4800 / $4D00 $5000 | Warp, mit Anschlag | vpa2.pas:885 |
+| Enter / Esc | 13 / 27 | Warp und Auftrag Interdict setzen / zurück | vpa2.pas:888 |
 
 ### Heimatwelt des Sektors (`SecChooseHW`)
 

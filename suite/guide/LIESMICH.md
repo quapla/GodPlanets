@@ -64,6 +64,12 @@ nach.
 
 ---
 
+**Farben der Spiele:** weiß = neuer Zug liegt zum Abholen bereit · gelb = gespielt, aber noch nicht abgegeben ·
+rot = noch nicht abgegeben und Hostlauf in höchstens 2 Stunden · grün = gespielt und abgegeben · graublau = geholt,
+noch nicht gespielt. Bei planets.nu gilt ein Zug erst als abgegeben, wenn er **fertig gemeldet** ist. **Umschlag:** blinkend = neue Nachricht, ungelesen · offen = gelesen, noch nicht beantwortet ·
+grün mit Pfeil = beantwortet. Es zählt je Mitspieler seine letzte private Nachricht; Meldungen an alle und des Hosts brauchen
+keine Antwort. Spielen zählt als gelesen, weil VPA die Nachrichten zeigt.
+
 ## Von planets.nu zu VPA64: was sich ändert
 
 Wenn du bisher nur im Browser oder auf dem Handy gespielt hast, ist vieles neu.
@@ -129,12 +135,12 @@ VPA64 läuft, bleibt sie offen und sagt Bescheid.
 - **In die Zukunft planen:** `+` im echten Zug fragt jedes Mal, ob der nächste Zug
   probeweise durchgespielt werden soll (Simulation, `Y`); darin geht `+` einen Zug weiter, `-` zurück, `=` wieder zum
   echten Zug. Nichts davon wird gesendet.
-- **Minen räumen (planets.nu):** Schiff wählen, mit der Leertaste die
+- **Minen räumen (alle Hosts):** Schiff wählen, mit der Leertaste die
   Entfernungslinie ziehen, den Mauszeiger in ein fremdes Netz stellen und
   `Alt+E` drücken: VPA64 zeigt die Punkte am Rand, von denen aus das Schiff
   räumt, ohne getroffen zu werden – so, wie das Netz bei seiner Ankunft sein
   wird. In einem normalen Minenfeld zeigt `Alt+E` den gefahrlosen Räumring
-  hellblau.
+  hellblau. Was deine Schiffe in diesem Zug schon räumen, ist abgezogen; der weiß gestrichelte Kreis ist das Feld danach.
 - **Häufige Fehler:** `Umschalt+F11` listet vergessene Dinge auf – Schiffe
   ohne Ziel, leere Frachter, Planeten ohne Steuern.
 - **Planetenverwaltung:** `Alt+R` in VPA64 plant Steuern, Gebäude und Friendly
@@ -167,8 +173,9 @@ VPA64 läuft, bleibt sie offen und sagt Bescheid.
 
 ### 1. Auspacken
 
-1. Beide ZIPs (Laufzeit und Programm) in denselben Ordner auspacken, zum Beispiel `C:\GodPlanets`. Bei einer neuen
-   Fassung genügt meist das Programm-ZIP.
+1. `GodPlanets-…-Windows.zip` in einen eigenen Ordner auspacken. Für eine neue Fassung GodPlanets ganz schließen und
+   `GodPlanets-…-Windows-Update.zip` über den Ordner auspacken. Das Update enthält nur, was sich seit der vorigen Fassung geändert
+   hat; hast du eine ausgelassen, nimm die große ZIP.
 2. Windows kann beim ersten Start warnen („Der Computer wurde durch Windows geschützt“), weil das Programm nicht
    signiert ist. Dann „Weitere Informationen“ und „Trotzdem ausführen“ wählen. Meldet ein Virenscanner etwas, frag
    lieber nach, als ihn abzuschalten.
@@ -212,7 +219,7 @@ wurde.
 ### 6. Planeten
 
 Steuern, Gebäude und Friendly Codes stellt VPA64 in jedem neuen Zug beim Start selbst ein. `Alt+R` zeigt, was
-eingestellt wurde und warum, und enthält die Regeln; `K` nimmt einen Planeten aus. Alles lässt sich danach von
+eingestellt wurde und warum, und enthält die Regeln; mit `K` setzt du eigene Werte. Alles lässt sich danach von
 Hand ändern.
 
 ### 7. Spielen
@@ -244,8 +251,10 @@ Zurück in der Suite lädt sie den Zug sofort hoch (**3 · Hochladen** macht es 
 planets.nu gespeichert, aber noch **nicht fertig gemeldet** – du kannst ihn weiter ändern. Wenn du fertig bist:
 **4 · Zug fertig melden** (wie der Knopf im Webclient).
 
-Der Zugprüfer c2check (Spiele mit THost, PHost, PlanetsCentral) gehört noch nicht zu GodPlanets. Liegt
-`tools\c2check.exe` aus PCC2ng im Ordner, benutzt die Suite ihn vor dem Hochladen; sonst lädt sie ungeprüft hoch.
+Bei Spielen mit THost, PHost und PlanetsCentral prüft die Suite den Zug vorher mit dem eingebauten Zugprüfer c2check
+von Stefan Reuther. Findet er Fehler, fragt sie, ob trotzdem hochgeladen werden soll. Der Bericht steht auch in
+`check.log` im Spielordner. Der Prüfer rechnet mit den üblichen Baukosten und Grenzen; weicht ein PHost-Spiel davon ab
+(z. B. teurere Basis, mehr als 60 Jäger), kann er etwas melden, das der Host erlaubt.
 
 ### 9. Der nächste Zug
 
@@ -354,12 +363,17 @@ voreingestellte Ein- und Ausgangsordner; er wird bei Bedarf angelegt.
 ### Wo VPA64 Dateien sucht
 
 Gemeinsame Dateien (`PLANET.NM`, `RACE.NM`, `STORM.NM`, `BEAMSPEC.DAT`,
-`TORPSPEC.DAT`, `ENGSPEC.DAT`, `HULLSPEC.DAT`, `TRUEHULL.DAT`, `RESOURCE.PLN`)
+`TORPSPEC.DAT`, `ENGSPEC.DAT`, `HULLSPEC.DAT`, `TRUEHULL.DAT`, `PICTURES.GP`)
 sucht VPA64 ab 4.0.16 in dieser Reihenfolge: Spielverzeichnis, aktuelles
 Verzeichnis, `vpa64\`, Hauptordner der Suite. Die Standarddateien aus dem alten
 VGA-Planets-Hauptordner können also einmal in den Hauptordner der Suite kopiert
 werden und gelten dann für alle Spiele, die keine eigenen haben. Bei planets.nu
 schreibt `c2nu.pl` die Dateien bei jedem Holen selbst ins Spielverzeichnis.
+
+### Das Original für DOS
+
+GodPlanets enthält VGA Planets selbst nicht. Nach einem Beitrag im Forum von PlanetsCentral (Thema 686) lässt sich das
+DOS-Original von Tim Wisseman noch registrieren.
 
 ### Vorlagen und Sicherungen
 
@@ -374,7 +388,329 @@ Die ZIP-Sicherungen in `<Spiel>\ARCH` sind vollständig, also mit `c2nu.ini` bzw
 
 ---
 
-## Was in VPA64 neu ist
+## Was neu ist
+
+Das Neueste zuerst. Ab V1.0.0 zählt GodPlanets eigene Versionen; darunter folgt die Geschichte von VPA64, 4.1.85 bis
+4.0.0.
+
+### GodPlanets V1.0.26
+
+- Codeliste (`?` im Codefeld): Die mitgelieferte `FCODES.TXT` hat jetzt denselben Stand wie das Programm. Mit V1.0.25
+  fehlten dort `mda` und `EDF`, und `con` und `LFM` erschienen noch bei planets.nu.
+
+### GodPlanets V1.0.25
+
+**Ionensturm**
+
+- **Drift erst ab 150 MeV:** Bisher zählte ein wachsender Sturm schon ab 143 MeV als ziehend. Er zieht aber nur, wenn er
+  150 wirklich erreicht; Schiffe, die dagegen angeflogen sind, standen danach im freien Raum. Jetzt wird nur ab 150 MeV
+  gerechnet und gewarnt. Bei 140 bis 149 MeV und wachsend steht gelb „ION 147 MeV, may drag“ und `S-MayDrag`.
+- **`Alt+I`:** Die Fluglinie beginnt dort, wo die Drift endet, „Dest“ und „ETA“ zeigen das echte Ziel. Der Warp bleibt.
+  Kommt das Schiff nicht an, steht rot „ION AIMED, NO WARP“, „NO FUEL“ oder „2 TURNS“. Ein neuer Wegpunkt hebt den
+  Ausgleich auf. Den Text am oberen Rand gibt es nicht mehr.
+- **`Alt+E`:** Räumpunkte und Fluchtpunkte rechnen die Drift ein; ein gesetzter Punkt ist schon ausgeglichen.
+- Beim Räumen zählt die Lage nach der Drift (planets.nu und THost) oder davor (PHost), auch in der Minensimulation.
+
+**Sonst**
+
+- **`F12`:** zeigt nur noch die Freundcodes, die der Host des Spiels kennt, jetzt auch für planets.nu. Am Schiff öffnet
+  sich die Seite für Schiffe, am Planeten die für Planeten; `F12` blättert weiter.
+- Codeliste (`?` im Codefeld): `mda` und `EDF` für planets.nu neu; `con` und `LFM` erscheinen dort nicht mehr.
+- PHost, Minensimulation: Der Zerfall wurde beim Zeichnen ein zweites Mal abgezogen.
+- Suite: beendete Spiele stehen grau in der Liste.
+
+### GodPlanets V1.0.24
+
+**Minen räumen, `Alt+E` und Minensimulation (`Umschalt+F10`)**
+
+- **Reichweite berichtigt:** V1.0.23 ließ Schiffe noch mitrechnen, die knapp zu weit weg standen; `Alt+E` konnte dadurch
+  Punkte mitten im Feld anbieten. Jetzt gilt die Regel des Hosts: planets.nu unter 5 Lj vom Rand (Netze unter 1), THost
+  und PHost der Wert aus der Einstellung des Spiels (ohne Angabe 5 und 0, bei PHost 10 und 5).
+- Die Minensimulation nennt unter jedem Feld, das du oder andere räumen, die übrigen Einheiten und die Schiffe in ihrer
+  Reihenfolge, zum Beispiel „1443 units: S12“. „storm“ heißt: Ein Ionensturm über der Feldmitte verhindert das Räumen.
+- Ionensturm über dem Feld jetzt nach Host: planets.nu und THost sperren die Strahlen, Jäger der Colonies räumen weiter.
+  Bei PHost zählt das nur mit `IonStormsHideMines` und wenn der Sturm größer ist als das Feld.
+- planets.nu: Träger der Colonies räumen in der Simulation auch ohne Strahlenwaffen.
+
+**Alle Hosts**
+
+- **Super Refit und Warp:** Der Umbau kommt vor dem Flug. Kostet der eingestellte Warp Züge, obwohl der Antrieb nach dem
+  Umbau schneller ist, steht im Schiffsschirm „refit: W9“ und in den häufigen Fehlern `S-RefitWp`.
+- **`F12`:** Hilfe zu den Freundcodes von THost und PHost auf drei Seiten; `F12` blättert weiter. Erster Entwurf nach
+  VPA-Linux von Pablo Romano Gómez. Für planets.nu bleibt die Liste mit `?` im Codefeld.
+- **Plündern:** Die Vorschau zählt Geld und Vorräte, die schon an Bord sind, nicht mehr doppelt, und rundet die Verluste
+  richtig. Tote Eingeborene wurden aus den Kolonisten berechnet.
+- PHost: Ein Rebel Ground Attack hebt die Zufriedenheit der Eingeborenen um 40 (sonst 30). Ionenstürme mit 0 MeV
+  werden nicht mehr eingelesen.
+
+### GodPlanets V1.0.23
+
+- **`Alt+E`, Minen räumen:** geht jetzt bei allen Hosts (THost, PHost, planets.nu). Die Reichweiten kommen aus der
+  Einstellung des Spiels, bei PHost zählt der Zerfall vor dem Räumen, bei den anderen danach.
+- **Eigenes Räumen zählt mit:** Schiffe mit Auftrag Mine Sweep räumen, bevor sich etwas bewegt. Die Punkte liegen jetzt
+  um das Feld, das danach noch da ist. Der weiß gestrichelte Kreis zeigt es, rechts steht zum Beispiel
+  „M3: R68 > R30, swept by S12 S56 (5.4 ly)“. Es zählt nur, wer das Feld wirklich erreicht: Die Schiffe räumen nach ihrer Nummer, und
+  jedes macht das Feld kleiner, genau wie in der Minensimulation. Eine Entfernung in Klammern heißt: Das Schiff steht
+  gerade noch in Reichweite, dort lieber etwas Abstand lassen. Ab dem zweiten Zug zählen nur Schiffe, die stehen bleiben.
+- Ist das Feld nach diesem Zug weg, sagt `Alt+E` das. Die rote Warnung „the ship stands in …“ kommt nur noch, wenn das
+  Schiff auch nach dem Räumen noch im Feld steht.
+- Liegt die Feldmitte in einem Ionensturm, räumen Strahlen dort nicht; auch das ist eingerechnet.
+
+### GodPlanets V1.0.22
+
+**Für alle Hosts**
+
+- **Alt+R, Steuern:** neuer Weg `growth+`, `growth` rechnet jetzt wie Randmax: 0 %, bis die Zufriedenheit im nächsten Zug
+  100 erreichen würde, dann einmal so hoch, dass sie auf 70 fällt. `growth+` geht dabei etwas tiefer, so weit, wie sie in
+  einem Zug wieder steigt, nie unter 40. Wächst nichts mehr, gilt von selbst `max money`. `growth+` ist die Vorgabe in
+  neuen Spielen; laufende Spiele und deine mit `D` gespeicherte Vorgabe bleiben.
+- **Alt+R, Regeln je Planet:** Taste `T` öffnet Steuerweg, Zufriedenheit und höchste Steuer nur für diesen Planeten,
+  getrennt für Natives und Kolonisten. Solche Planeten haben einen gelben Stern, `R` setzt alles zurück. `randmax.ini`:
+  `n40`, `c70`, `t`, `a`, `ntn`, `ntc` je Planet werden übernommen.
+- **Rechner (Alt+C):** hinter jedem Torpedo steht der Preis. Bei planets.nu mit Quantum als elfte Zeile.
+- **Terraforming:** die Vorschau rechnet die Temperatur, die Schiffe im Orbit ändern (fehlte bisher).
+- **Bauschirm:** beim Wechsel von den Rohren zu Rümpfen, Antrieben oder Strahlen bleibt nichts mehr stehen.
+
+**Nur planets.nu**
+
+- **Sondercodes** wirken in jeder Schreibweise (`Hyp`, `mKt`, `Dmp`). Zum Vermeiden von Kampf zählt sie weiter genau.
+- **Code `dmp`:** Rümpfe bleiben im Lager, die Teile bringen ihr ganzes Mineral. Torpedos nur, wenn das Spiel es so
+  einstellt.
+- **Torpedonamen:** ganze Namen im Lager („Heavy Proton+“, „Quantum“), sonst `LProton`, `HProton`, `Quantum`.
+- **Hisssss:** die Höchstzahl des Spiels je Planet und „nur eigene Rümpfe“ gelten überall.
+- **Federation, Super Refit:** Warnung an der Basis und in Common Mistakes, wenn Teile durch `dmp` oder einen Neubau
+  weggehen, die ein Schiff noch braucht, und wenn ein Satz unvollständig ist.
+- **Common Mistakes, neu:** mehrere `mf?`-Codes, bedrohte Heimatwelt mit drohenden Aufständen, Abfangen neben einer
+  Moscow, Räumen bei Sturm über der Feldmitte. Erklärung: `Umschalt+F11` in der Hilfe, dann `N`.
+- **Räumen im Sturm:** liegt die Mitte des Minenfelds im Sturm, räumen Strahlen nicht, Jäger der Colonies schon.
+- **Chunnel:** kein Mindestabstand und Start aus der Fahrt, wo das Spiel es erlaubt; Hives bleiben zurück, wenn das Spiel
+  sie sperrt.
+- **Covert Data Link:** Zug und Chance stehen nur noch bei Codes, die dein eigener Super Spy geholt hat.
+- **Spielerauskunft:** Taste `W` zeigt, wer von allen Spielern wen aus früheren Spielen kennt. Dazu die Spieler in der
+  Suite neu abrufen.
+- **Neutronen-Sternhaufen:** Hinweise am Sternhaufen. Die Reichweite wird nicht gerechnet, die Formel ist nicht
+  veröffentlicht.
+
+**Nur in Campaign-Spielen und nur mit aktivem Vorteil**
+
+- **Gerechnet:** zusätzliche freie Jäger, Plündern mal 2,5, Wachstum der Robots wie bei 50 Grad, Klone aus Vorräten und
+  Mineral, Geld zwischen Basen und über Trade Stations, Bodenkampf 5:1, Treibstoff für das Energy Defense Field, Ruf zum
+  Hive, Sunburst, Furcht, 20 % weniger Treibstoff im eigenen Minenfeld, versteckte und dichte Minenfelder, Basen legen und
+  räumen Minen, Ionenschutz der Basen, gleicher Code im Kampf nimmt dem Gegner die Schilde.
+- **Gewarnt:** Web Cloak außerhalb der Netze, Blink Cloak im zweiten Zug, Stack Ships, Call to Hive, EDF ohne Wirkung.
+- Mit keinem echten Campaign-Spiel geprüft, nur mit umgestellten Testspielen.
+
+### GodPlanets V1.0.21
+
+Alles nur planets.nu:
+
+- **Störfeld (Interdictor):** Steht ein fremdes Störfeld auf dem Weg eines Hypersprungs und ist dein Schiff leichter als
+  die Stärke des Felds, zeigt der Schiffsschirm rot `HYP STOPPED? field N`. Chunnel, die in einem fremden Feld beginnen
+  oder enden, melden `NO CHUNNEL? field N`. Wo ein gestopptes Schiff landet, ist nicht bekannt und wird nicht gerechnet.
+- **Aggregator Class Interdictor:** eigenes, neu gezeichnetes Bild.
+- **Botanical (Natives):** Name steht da, Kolonisten wachsen dort doppelt so schnell, die Höchstzahl ist um die Hälfte
+  höher. Der Anstieg der Regierungsstufe ist nicht gerechnet.
+- **Valiant Wind, Auftrag „Build Ftrs“:** Vorschau und Simulation rechnen bis zu 3 Jäger, dazu bis zu 2 je Red Wind am
+  selben Planeten, solange Tritanium, Molybdän und Frachtraum reichen.
+- **Freundcodes fremder Planeten:** Bekannte Codes stehen jetzt am Planeten (sie fehlten bisher oft). Hat das Spiel den
+  Vorteil Covert Data Link, steht daneben, aus welchem Zug der Code ist und mit welcher Chance er noch gilt, etwa
+  `T11 70%`.
+- **Common Mistakes:** `S-NoLayM.` meldet auch Schiffe, die im Namen der Robots Minen legen sollen, wenn das Spiel
+  „Hardened Mines“ hat.
+
+### GodPlanets V1.0.20
+
+- **Lehrschiffe (z. B. Enlighten, nur planets.nu):** Planet, Schiff und Karte zeigen den echten Steuerwert der Natives,
+  auch zwischen zwei Regierungsstufen (`G:85%`, `G:90%` …). F'cast und T+1 zeigen den nächsten Schritt. Einkommen,
+  Vorschau, Planetenverwaltung und Simulation rechnen mit diesem Wert.
+- **Intercept:** Die Liste der Schiffe erscheint auch bei nur einem Schiff, `Enter` bestätigt. Eigene Schiffe werden
+  auch gefunden, wenn die Ebene `S` ausgeschaltet ist.
+- **Schiffslisten** (Intercept, Schleppen, Umladen) zeigen ganze Namen.
+- **Diplomatie:** Der Umschlag hat eine eigene Spalte, die Spielernamen stehen ganz da. Die Seite ist so breit, wie sie
+  es braucht.
+- **Nachrichten:** Oben steht der aktuelle Zug, an jeder Nachricht, wie lange sie her ist.
+
+### GodPlanets V1.0.19
+
+- Unbewohnte Planeten zeigen die Vorschau jetzt wie die eigenen in den Spalten F'cast und T+1, auch mit dem, was ein
+  Schiff dort ablädt. Die alten Vorschau-Zeilen auf der Karte sind entfernt.
+- `Umschalt+F` hinterlässt unten auf der Karte keinen schwarzen Streifen mehr. Die Schiffe der nächsten Runde stehen
+  weiter dort, aber nur, wenn welche da sind.
+
+### GodPlanets V1.0.18
+
+- **Klonen:** Minerale und Geld für den Klon sind gesperrt, sobald der Auftrag steht: Planet und Basis zeigen nur noch,
+  was übrig bleibt, und mehr lässt sich nicht verladen oder ausgeben. In der Zugdatei bleibt alles liegen, denn der Host
+  holt es sich selbst. Mit einem anderen Friendly Code als `cln` ist es wieder frei.
+- **Hyperantrieb:** Liegt das Ziel 340 bis 360 Lichtjahre weg, setzt VPA den Friendly Code selbst auf `HYP`. Passt der
+  Planet selbst nicht, nimmt es den nächsten Punkt, von dem ihn der Warpwell noch hineinzieht. Ein Ziel, das kein Sprung
+  ist, gibt den alten Code zurück.
+- Am Schiff steht „JUMP (HYP)“ mit der Entfernung oder warum es nicht springt: „NO JUMP“ (Entfernung, Treibstoff unter
+  50 kt, Code).
+- Kosten für Torpedorohre beim Klonen in Vorschau und Warnung `S-NoCln` berichtigt.
+- **Suite:** Keine Einblendung mehr über den Spielen.
+
+### GodPlanets V1.0.17
+
+- **Diplomatie (`Alt+D`):** Der Umschlag bleibt nach dem Lesen stehen. Gelb geschlossen = neu, gelb **offen** = gelesen,
+  aber noch nicht beantwortet, grün mit Pfeil = beantwortet, grau offen = nur an alle. Meldungen des Diplomatic Council
+  zählen nicht.
+- **Suite:** Der Umschlag eines Spiels bleibt gelb offen, solange noch ein Mitspieler auf Antwort wartet. Bisher galten beantwortete Nachrichten oft als unbeantwortet.
+- **Nachrichten:** Alle Zeiten in Ortszeit. Bisher standen gesendete in Ortszeit und empfangene in Weltzeit, dadurch
+  konnte eine Antwort hinter einer Nachricht stehen, die erst danach kam.
+
+### GodPlanets V1.0.16
+
+- **Suite, planets.nu:** Ein hochgeladener, aber noch nicht fertig gemeldeter Zug ist gelb (rot ab 2 Stunden vor dem
+  Hostlauf), nicht mehr grün. Ein Hinweis nennt den fehlenden Schritt „4 · Zug fertig melden“.
+
+### GodPlanets V1.0.15
+
+Störfeld des Interdictors, nach den Versuchen von Darian_Sturmfels (PlanetsCon LIVE 2026):
+
+- Ein leichteres Schiff fliegt im Feld weiter, solange es näher kommt, und bleibt am mittennächsten Punkt seines Kurses
+  stehen. Das gilt auch für Schiffe, die erst hineinfliegen. Simulation und Warnung rechnen jetzt so.
+- Ein Schleppzug, der in ein Feld fliegt, reißt am Rand: Das geschleppte Schiff bleibt dort, der Schlepper fliegt weiter
+  („TOW BREAKS at field“). Das gilt auch in eigenen Feldern.
+- `Alt+E` meldet kein Festhalten mehr in Feldern von Freunden.
+
+### GodPlanets V1.0.14
+
+- **Suite:** Die Spiele haben Farben (weiß, gelb, rot, grün) und einen Umschlag für Nachrichten, siehe
+  „Die Suite im Überblick“.
+- **Interdictor, `Alt+A`** statt `Alt+E`: Die Tabelle erscheint erst auf Tastendruck, in zwei Hälften (Warp 1–5 und
+  6–9). Unter dem Schiff ist damit mehr Platz für die fremden Schiffe, auch für solche, die zuletzt vor bis zu drei
+  Zügen gesehen wurden („seen T12“). `Alt+E` ist wieder für die Fluchtpunkte da.
+- **Warnungen beim Interdictor:** Wegpunkt gesetzt, aber das Feld hält das Schiff fest; kein Treibstoff; weniger
+  Treibstoff, als ein Zug mit vollem Warp braucht.
+- **Wegpunkt setzen** schaltet beim Interdictor des Empire auf Dark Sense, bei anderen Rassen auf Sensor Sweep, wenn
+  Interdict, Exploration oder Sensor Sweep eingestellt war. Andere Aufträge bleiben.
+- **Aufträge von planets.nu** stehen direkt in der Auftragsliste (`M`), ohne „NU-Ext.Misn.“.
+
+### GodPlanets V1.0.13
+
+- **Aggregator Class Interdictor (planets.nu):** Unter der Schiffsliste steht, ob das Feld an ist, in Rot auch, was fehlt.
+  Die Tabelle zeigt je Warp den Radius (ly), die Massengrenze (kt) und wie viele fremde Schiffe das Feld hält; der
+  eingestellte Warp ist hinterlegt, der günstigste grün. Darunter stehen die Schiffe: gehalten, aufgehalten
+  („STOPPED“, sein Kurs führt weg), bei welchem Warp es ginge, oder zu schwer.
+- **Auf der Karte:** rote Ringe um gehaltene Schiffe, gelbe um Schiffe, die das Feld halten könnte, graue um zu schwere.
+  Ist das Feld aus, ist es gelb gestrichelt.
+- **`Alt+E`** zeigt zu jedem Warp alle Schiffe; `Enter` setzt jetzt Warp und Auftrag Interdict zusammen.
+- **Warnung `S-IntrOff`** in `Umschalt+F11`, wenn das Feld aus ist, obwohl Schiffe in Reichweite sind. Mit eingeschaltetem
+  Feld bleibt das Schiff auch in Vorschau und Simulation stehen. Spieler mit Safe Passage werden nicht gehalten.
+- **Suite:** Gibt es auf planets.nu einen neuen Zug, steht beim Spiel nicht mehr „fertig“, sondern „neuer Zug“.
+
+### GodPlanets V1.0.12
+
+- **Zugprüfer eingebaut:** c2check von Stefan Reuther prüft Züge für THost, PHost und PlanetsCentral vor dem Hochladen;
+  ein eigenes Programm ist dafür nicht mehr nötig. Er arbeitet auch, wenn VPA die Ergebnisdatei nach dem Auspacken
+  gelöscht hat (Voreinstellung) – bisher wurde die Prüfung dann übersprungen.
+
+### GodPlanets V1.0.11
+
+- **Simulation, „PLANNED“:** Befehle aus einer früheren Planung werden bei jeder Simulation wieder ausgeführt. Unter den
+  Schiffen steht jetzt bei Planet, Basis und Schiff, was dort geplant ist, zum Beispiel „To ship 105: 1507 MC, 70 Du“.
+- **Planung verwerfen:** In der Simulation löscht `Entf` nach Rückfrage alle geplanten Befehle. Ist eine alte Planung
+  gespeichert, weist die Frage nach `+` darauf hin; `D` verwirft sie und beginnt neu. Die echten Befehle bleiben.
+
+### GodPlanets V1.0.10
+
+- **`Umschalt+F` aus:** Mit der Spalte „F'cast“ verschwindet auch der Doppelstrich davor.
+
+### GodPlanets V1.0.9
+
+- **Sternenbasis:** Der Schirm ist aufgebaut wie Planet und Schiff: ausgerichtete Doppelpunkte, rechts „F'cast“ und der
+  nächste Zug für Verteidigung, Schaden und Jäger. Daneben stehen Mineralien, Vorräte und Geld des Planeten, jetzt und im
+  nächsten Zug. Die Werte laufen beim Einstellen von Verteidigung, Auftrag und Tech mit.
+- **Lager der Basis:** Rümpfe, Antriebe und Waffen stehen mit ganzem Namen da.
+- **Zukünftige Schiffe unten auf der Karte:** ganze Namen, jedes in der Farbe seiner Rasse. Reicht der Platz nicht, werden
+  die Namen gekürzt. Auf schmalen Bildschirmen läuft die Zeile nicht mehr in die Leiste.
+- **`Umschalt+F` bei der Basis** hebt die Auswahl nicht mehr auf.
+
+### GodPlanets V1.0.8
+
+- **`Umschalt+F` aus:** Von den beiden Spalten verschwindet nur „F'cast“. Der nächste Zug (zum Beispiel T14) bleibt immer
+  stehen, bei Planeten, Schiffen und beim Umladen.
+
+### GodPlanets V1.0.7
+
+- **`Umschalt+F` schaltet die ganze Vorschau:** „F'cast“ und der nächste Zug bei Planeten, Schiffen und beim Umladen,
+  dazu die Schiffe des nächsten Zuges unten auf der Karte. Aus: Die Spalten fehlen, die Zufriedenheit steht wieder in
+  `{}`. In neuen Spielen ist die Vorschau an. Bei einem Schiff unter PHost mit Fernsteuerung schaltet `Umschalt+F` die
+  Fernsteuerung, dort die Vorschau vorher auf der Karte umschalten.
+- **Entfernung:** Die Striche der Tabelle enden mit der Spalte Fuel.
+
+### GodPlanets V1.0.6
+
+- **Ladung verschieben:** „F'cast“ und der nächste Zug bleiben stehen und rechnen bei jeder Änderung mit. Sie zeigen die
+  Seite, die gerade unterstrichen ist, Schiff oder Planet; `Tab` wechselt. Links über den Spalten steht, wer gemeint ist.
+- Aus einem überladenen Schiff floss Ladung in die falsche Richtung; behoben.
+
+### GodPlanets V1.0.5
+
+- **Planetenschirm:** Ureinwohner und Kolonisten stehen in Clans, ohne die zwei Nullen am Ende. Die Zufriedenheit im
+  nächsten Zug steht nur noch in der letzten Spalte. Bei fremden Planeten ohne diese Spalte bleibt sie in `{}`.
+
+### GodPlanets V1.0.4
+
+- **Planeten- und Schiffsschirm:** zwei neue Spalten rechts. „F'cast“ zeigt, was sich bis zum nächsten Zug ändert, die
+  letzte Spalte (orange, zum Beispiel T14) den Stand danach. Beim Planeten zählt die Ladung eigener Schiffe im Orbit
+  mit, wie bisher in der Vorschau. Beim Ändern von Steuern, Minen, Fabriken und Verteidigung rechnen sie sofort mit.
+- Die Vorschau der Ebene `F` steht für Planeten und Schiffe nicht mehr auf der Sternenkarte. Die Schiffe des nächsten
+  Zuges bleiben unten auf der Karte.
+- Alle Doppelpunkte stehen untereinander. Neu beim Planeten: Megacredits und Supplies zusammen („MC + Sup“).
+- Die Buchstaben der Kartenebenen (`Umschalt` + Buchstabe) stehen alphabetisch in einer Reihe.
+- **Lange Namen:** Schiffsnamen und Rumpfnamen in voller Länge. Lange Schiffsnamen von planets.nu ab dem nächsten Holen.
+- **Vorschau genauer:** Die Änderung der Zufriedenheit zählte doppelt. Dadurch fehlten Wachstum oder Einnahmen, obwohl
+  die Zufriedenheit reicht. Planeten ohne Ureinwohner verloren in der Vorschau zu Unrecht Minen und Fabriken.
+
+### GodPlanets V1.0.3
+
+- **Breitbild:** VPA füllt immer den ganzen Bildschirm, ohne Einstellung. Die Leiste rechts ist breiter und überall gleich
+  breit, die Sternenkarte bekommt den Rest. Auf einem 4:3-Bildschirm ist die Karte dafür schmaler. Bauschirm, Punkte,
+  Diplomatie, Kampf und die anderen ganzen Seiten stehen vorerst in der Mitte.
+- **`K` am eigenen Planeten und in der Planetenverwaltung (`Alt+R`):** ein Fenster für Fabriken, Minen, Verteidigung und
+  Steuern. Jeder Wert ist automatisch, eine eigene Zahl, „alles“ (`M`) oder bleibt, wie er ist (`S`). Was du nicht
+  selbst setzt, rechnet die Automatik weiter jeden Zug aus. Eigene Werte gelten für alle Züge und stehen gelb neben dem
+  `K`. Am Planeten wirkt `Enter` sofort. `K` im Fenster stellt den ganzen Planeten auf Handbetrieb oder zurück.
+- **randmax.ini:** Beim Einlesen werden aus Zeilen mit „keep“ eigene Werte für Fabriken, Minen und Verteidigung.
+
+### GodPlanets V1.0.2
+
+- **planets.nu, Ionensturm enttarnt:** Schiffe mit Tarn-Mission in einem Sturm, auch einem schwachen, zeigen rot
+  „ION DECLOAK“. Fliegt ein Schiff getarnt in einen Sturm hinein, steht dort „INTO ION: DECLOAK“ (enttarnt im Zug danach).
+  In Common Mistakes (`Umschalt+F11`) heißen die Zeilen „S-Decloak“ und „S-IntoIon“, mit Voltage. Schiffe mit Advanced
+  Cloak sind ausgenommen.
+- **Einstellungen:** Die Zeilen für vpa64.exe, Perl, c2nu, Randmax und Randgen sind weg, weil alles eingebaut ist. In
+  einer vorhandenen VPA64SUITE.INI stören sie nicht.
+- **Neue Bilder:** Schiffe, Planeten und Sternenbasis kommen aus Planets VCR Sim von Kecupo, mit seiner Erlaubnis.
+  Sie erscheinen in voller Auflösung im Bauschirm, in der Flottenliste, im Simulator und im Kampf.
+- **Größen:** Im Bauschirm und in der Flottenliste füllt jedes Schiff den Rahmen fast aus. Im Kampf und im Simulator sind
+  kleine Schiffe kleiner als große. Die Schiffe sehen sich an.
+- **planets.nu:** Schiffe über Nummer 105, die ein eigenes Bild haben, zeigen es; andere das ihres Grundmodells.
+- **Kampf:** Eine Basis erscheint als Basis. Von einem zerstörten Schiff bleibt nur die Explosion. Strahlen verteilen
+  sich auch bei flachen Schiffen über die ganze Höhe.
+- Eine alte `RESOURCE.PLN` im Ordner `vpa64` wird nicht mehr gebraucht.
+
+### GodPlanets V1.0.1
+
+- **Alt-B** zeigt unter „Tech needed“ die Techstufen, die Rumpf, Triebwerk, Strahler und Rohre wirklich brauchen.
+- **planets.nu, Tow:** Megacredits, die im Browser für ein Schiff vorgesehen und in VPA64 zurückgenommen wurden, zählen nicht
+  mehr doppelt, wenn das Schiff danach auf Tow gestellt wird.
+- **planets.nu, Bloodfang Corruptor:** Der Gegner (außer Federation) beginnt den Kampf mit entladenen Strahlern und Rohren,
+  im Simulator und beim Abspielen. Im Simulator fehlen ihm zwei Jägerbuchten.
+- **planets.nu, Cyborg:** Eine geänderte Obergrenze der Native-Steuer wird beachtet.
+- **planets.nu, eine Rasse spielt mehrfach mit:** Sensor Sweep, Distress Call und Übergaben ordnen den Planeten dem
+  richtigen Spieler zu, wenn er schon bekannt ist.
+- **planets.nu, Mine Info:** „Safe with FC“ zeigt den Friendly Code eines fremden Feldes, wenn ein eigenes Schiff damit freie
+  Fahrt gemeldet bekam. Gilt ab dem nächsten geholten Zug.
+- **Nach einem Update:** Liegt noch der alte Rechenkern im Ordner, sagt GodPlanets das und startet VPA64 nicht damit.
+
+### GodPlanets V1.0.0
+
+- VPA64 4.1.85 und die Suite in einem Programm für Windows und Linux, ohne Perl und ohne eigenes `vpa64.exe`.
+
+### VPA64 4.1.85 und früher
 
 Was sich in VPA64 selbst geändert hat, das Neueste zuerst. Ausführlich steht
 alles in `vpa64\LIESMICH.txt`.
@@ -1250,6 +1586,7 @@ alles in `vpa64\LIESMICH.txt`.
 - Randmax: Steffen Pietsch und Thomas Voigt; V3.4 für planets.nu: Quapla.
 - Randgen: Thomas Voigt, V1.4.11 Hantig Dacian.
 - Die Planetenverwaltung folgt der Idee von Randmax und Randgen, ohne deren Code.
+- Bilder der Schiffe, Planeten und Basis: Planets VCR Sim von Kecupo, mit seiner Erlaubnis; Farben der Planeten angepasst.
 - Kleine Schrift: Little Character, (c) 2025 S M Astrid Bin, SIL OFL 1.1.
 - c2nu.pl, c2connect.pl: Stefan Reuther.
 - PHost-Kampf, c2check und die weiteren PHost-Teile (PCC2/PCC2ng): Stefan
@@ -1268,8 +1605,7 @@ einige Teile behalten die Lizenz ihrer Autoren. Alle Texte: Ordner `licenses` (K
 - Aus PCC2/PCC2ng abgeleitete Teile von VPA64 4.1.73 (Liste der Friendly
   Codes `FCODES.TXT`, Diplomatie, Zugsignatur, `UTIL.DAT`-Sätze, PHost-Regeln
   für Simulator, Bewegung und Chunnel): ebenfalls PCC II License Terms.
-- Zugprüfer c2check (nicht enthalten, `src\c2check` baut ihn): PCC II License Terms, (c) Stefan
-  Reuther & Mitwirkende, aus PCC2ng/afl
+- Zugprüfer c2check: PCC II License Terms, (c) Stefan Reuther & Mitwirkende, aus PCC2ng, für GodPlanets angepasst
   (`licenses/LICENSE-PCC2.txt`).
 - Übernahmen aus VPA-Linux (Fehlerkorrekturen, Ionensturm-Regeln,
   Reparaturberichte, kyrillische Hilfeschrift): (c) 2026 Pablo Romano Gómez,

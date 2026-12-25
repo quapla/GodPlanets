@@ -1,19 +1,16 @@
 # Bauen
 
-Ubuntu 24.04. Die Skripte erwarten das Projekt unter `/opt/godplanets/GodPlanet` (`git clone https://github.com/quapla/GodPlanets /opt/godplanets/GodPlanet`). Einmalig `bash tools/setup.sh` (Compiler, Godot 4.5.1, godot-cpp, Originale).
+Ubuntu 24.04. Projekt nach `/opt/godplanets/GodPlanet` holen (`git clone https://github.com/quapla/GodPlanets /opt/godplanets/GodPlanet`), dort einmalig `bash tools/setup.sh` (Compiler, Godot 4.5.1, godot-cpp).
 
-| Schritt | Befehl | Ergebnis |
-|---|---|---|
-| Übersetzerkonfiguration | `python3 tools/mkconfig.py` | `/opt/godplanets/build/*.json` |
-| VPA übersetzen, kompilieren, Testprogramm | `bash tools/build/vpa.sh` | `vpa/src/*.cpp`, `/opt/godplanets/build/vpa_script` |
-| Godot-Erweiterung | `bash tools/build/ext.sh linux` / `… windows` | `bin/libgodplanet.*` |
-| Windows-Programm | `godot --headless --path . --export-release "Windows Desktop" ZIEL/GodPlanets.exe` | EXE + DLL; Ordner `vpa64/` danebenlegen |
+| Schritt | Befehl |
+|---|---|
+| VPA und Testprogramm | `bash tools/build/vpa.sh` |
+| Godot-Erweiterung | `bash tools/build/ext.sh linux`, `… windows` |
+| Prüfen | `python3 tests/check.py`, vollständig mit `--all` |
+| Pakete (Windows, Windows-Update, Linux) | `bash tools/build/package.sh` |
+| Update seit einer bestimmten Fassung, oder alles außer der EXE | `BASE=1.0.x` oder `FULL=1` vor `bash tools/build/package.sh` |
 
-`vpa/src`, `compatibility/fpcreal`, `compatibility/fpgraph` sind erzeugt: nie von Hand ändern.
-Änderungen gehören in die Pascal-Quelle, in `compatibility/` oder als Eintrag in `PT` von `tools/mkconfig.py`.
+Die Version steht nur in `project.godot` (`config/version`). Direktstart ohne Suite: `GodPlanets.exe -- vpa 1 spielordner /FI` (Ordner relativ zu `vpa64`).
+Ablauf, Testspiele und offene Punkte: [ABLAUF.md](ABLAUF.md). Bis 1.0.1 wurde `vpa/src` aus Pascal erzeugt; der Übersetzer liegt in der Versionsgeschichte.
 
-Direktstart ohne Suite: `GodPlanets.exe -- vpa 1 spielordner /FI` (Ordner relativ zu `vpa64`).
-
-Version: `config/version` in `project.godot`.
-Weitergabe: `bash tools/build/package.sh 1.0.0` erzeugt das vollständige Windows-Paket, ein kleines Update-Paket (ohne GodPlanets.exe) und ein Linux-Archiv. Die Laufzeit ändert sich nur mit der Godot-Fassung, dem Icon oder dem Namen.
-Anleitung neu erzeugen: `python3 tools/guide.py /opt/godplanets/orig/src/suite-hilfe suite/guide`.
+`config/core_version` in `project.godot` ist die Fassung der letzten Änderung an der Bibliothek (DLL/so). Sie wird nur erhöht, wenn sich `vpa/src`, `core` oder `compatibility` ändern; `package.sh` prüft das. Sonst bleibt die DLL gleich und fehlt im Update.

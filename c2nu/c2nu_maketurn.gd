@@ -1,6 +1,6 @@
 # c2nu_maketurn.gd - command maketurn, runhost, ready
 #
-# Port of c2nu.pl 0.4.45 to GDScript (Godot 4.5) for GodPlanet. Function names are
+# Port of c2nu.pl 0.4.46 to GDScript (Godot 4.5) for GodPlanet. Function names are
 # those of the original in snake_case, in the original order within each section.
 # Behaviour, texts and files are those of the original, including its faults
 # (see PORTING.md).
@@ -472,7 +472,7 @@ func mkt_pack_ship(parsed_reply: Variant, s: Dictionary) -> String:
 			if T(orig_to_ship) and s["transferid"] == N(orig_to_ship):
 				# Not visible in VPA64: the original value.  But if it was visible
 				# (+900) and is not there any more, it was taken back on board.
-				var visible: bool = dtmc and N(G(os, "mission")) != 6 and mis != 6
+				var visible: bool = dtmc and N(G(os, "mission")) != 6      # 0.4.46: without and mis != 6 (VPA64 allows Tow only with the megacredits back on board)
 				if not visible:
 					ship_mc = orig_mc
 				if N(ship_mc) > 0 or N(tma) > 0:

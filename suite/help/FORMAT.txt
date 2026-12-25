@@ -52,6 +52,7 @@ type:      onoff              On / Off
            path               file or folder name
            choice A|B|C       one of the values (shown as given)
            color              0..15 (the editor shows the colour names)
+           hidden             known but not shown (kept in the file)
            days7              7 characters for Sun..Sat, "_" = no host
            time               hh:mm
            flag               randmax: setting without a value (on = line

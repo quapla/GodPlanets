@@ -10,7 +10,7 @@ extends RefCounted
 ## Each entry is a Dictionary:
 ##   sect, key          ini: section pattern and key; randmax: code ("part1"/"part2")
 ##   typ                onoff, yesno, int, text, path, choice, color, days7, time,
-##                      flag, flagint, flagtext, lines, secret, readonly
+##                      flag, flagint, flagtext, lines, secret, readonly, hidden
 ##   imin, imax         limits of int / flagint (NO_MIN / NO_MAX = none)
 ##   choices            PackedStringArray of choice
 ##   def                default value

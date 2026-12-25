@@ -31,11 +31,20 @@ func _ready() -> void:
 		OS.alert("libgodplanet fehlt / is missing", "GodPlanets")
 		get_tree().quit(1)
 		return
+	if load("res://suite/scripts/builtin.gd").old_core() != "":
+		OS.alert(load("res://suite/scripts/builtin.gd").old_core_text(), "GodPlanets")
+		get_tree().quit(1)
+		return
 	var core: Object = ClassDB.instantiate("GodPlanetCore")
 	var scr: Control = load("res://ui/vpa_screen.gd").new()
 	scr.read_switches(a)
 	scr.no_wait = a.any(func(x): return str(x).to_upper().begins_with("/B"))
 	get_window().title = "VPA64"
+	if DisplayServer.get_name() != "headless":
+		var wa := DisplayServer.screen_get_usable_rect(get_window().current_screen)
+		scr.lw = scr.logical_width(DisplayServer.screen_get_size(get_window().current_screen))
+		get_window().size = scr.window_size(wa.size - Vector2i(0, 32), scr.big_window, scr.lw)
+		get_window().position = wa.position + (wa.size - get_window().size) / 2
 	add_child(scr)
 	if shots != "":
 		_shoot(shots)

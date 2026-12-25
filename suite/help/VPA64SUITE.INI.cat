@@ -69,9 +69,9 @@ type:      text
 default:   /FI
 short.de:  Wie VPA64 startet: Fenster oder Vollbild
 short.en:  How VPA64 starts: window or full screen
-de:        Leer = großes Fenster, /W = kleines Fenster 640×480, /FF = Vollbild ohne Ränder (Bild in die Breite gezogen), /FS = Vollbild 4:3 mit schwarzen Rändern, /FI = Vollbild 4:3, ganzzahlig vergrößert (schärfstes Bild). Mehrere Schalter mit Leerzeichen trennen.
+de:        /FI = Vollbild (auch /FS und /FF), leer = großes Fenster, /W = kleines Fenster. VPA füllt immer den ganzen Bildschirm; auf breiten Bildschirmen wird die Sternenkarte breiter. Mehrere Schalter mit Leerzeichen trennen.
 de:        Im Spiel wechselt Alt+Enter jederzeit zwischen Fenster und Vollbild.
-en:        Empty = large window, /W = small window 640×480, /FF = full screen without borders (picture stretched to the width), /FS = full screen 4:3 with black borders, /FI = full screen 4:3, scaled by whole numbers (sharpest picture). Separate several switches with spaces.
+en:        /FI = full screen (also /FS and /FF), empty = large window, /W = small window. VPA always fills the whole screen; on wide screens the star map gets wider. Separate several switches with spaces.
 en:        In the game Alt+Enter switches between window and full screen at any time.
 effect.de: Gilt beim nächsten Start von VPA64 aus der Suite.
 effect.en: Applies the next time the suite starts VPA64.
@@ -116,60 +116,25 @@ en:        “Remove from list” – Archive puts a ZIP of the game folder here
 @group Programme | Programs
 
 == Global/BuiltIn
-type:      yesno
-default:   1
-short.de:  Eingebaute Programme benutzen (GodPlanets)
-short.en:  Use the built-in programs (GodPlanets)
-de:        1 = VPA64 und c2nu/c2connect sind in GodPlanets eingebaut und werden immer benutzt; die Pfade und Perl unten zählen dann nicht. 0 = stattdessen die Programme aus dieser Datei.
-en:        1 = VPA64 and c2nu/c2connect are built into GodPlanets and always used; the paths and Perl below do not count then. 0 = the programs of this file instead.
+type:      hidden
 
 == Global/Vpa64
-type:      path
-default:   vpa64\vpa64.exe
-short.de:  Das Spielprogramm VPA64
-short.en:  The game program VPA64
-de:        Pfad zu vpa64.exe. Nur ändern, wenn VPA64 woanders liegt.
-en:        Path of vpa64.exe. Change it only if VPA64 lives somewhere else.
+type:      hidden
 
 == Global/Randmax64
-type:      path
-default:   randmax64\randmax64.exe
-short.de:  Wird nicht mehr benutzt (Planetenverwaltung in VPA64: Alt+R)
-short.en:  Not used any more (planet manager in VPA64: Alt-R)
-de:        Seit Suite 0.46 / 0.60 ohne Wirkung. Die Zeile kann stehen bleiben oder gelöscht werden.
-en:        Without effect since suite 0.46 / 0.60. The line may stay or be deleted.
+type:      hidden
 
 == Global/Randgen64
-type:      path
-default:   randgen64\randgen64.exe
-short.de:  Wird nicht mehr benutzt (Planetenverwaltung in VPA64: Alt+R)
-short.en:  Not used any more (planet manager in VPA64: Alt-R)
-de:        Seit Suite 0.46 / 0.60 ohne Wirkung. Die Zeile kann stehen bleiben oder gelöscht werden.
-en:        Without effect since suite 0.46 / 0.60. The line may stay or be deleted.
+type:      hidden
 
 == Global/Perl
-type:      path
-default:   perl.exe
-short.de:  Perl für c2nu.pl und c2connect.pl
-short.en:  Perl for c2nu.pl and c2connect.pl
-de:        perl.exe = das mitgelieferte Perl im Ordner perl\ (sonst das aus dem Suchpfad). Ein eigenes Perl mit vollem Pfad angeben, z. B. C:\Strawberry\perl\bin\perl.exe.
-en:        perl.exe = the Perl that comes with the suite in the perl\ folder (otherwise the one on the search path). Give your own Perl with its full path, e.g. C:\Strawberry\perl\bin\perl.exe.
+type:      hidden
 
 == Global/C2nu
-type:      path
-default:   c2nu\c2nu.pl
-short.de:  Skript für planets.nu
-short.en:  Script for planets.nu
-de:        Holt Züge von planets.nu, lädt sie hoch und meldet sie fertig.
-en:        Fetches turns from planets.nu, uploads them and marks them ready.
+type:      hidden
 
 == Global/C2connect
-type:      path
-default:   c2nu\c2connect.pl
-short.de:  Skript für PlanetsCentral
-short.en:  Script for PlanetsCentral
-de:        Holt und sendet Züge bei PlanetsCentral.
-en:        Fetches and sends turns at PlanetsCentral.
+type:      hidden
 
 == Global/Editor
 type:      path
@@ -180,12 +145,7 @@ de:        Wird benutzt, wenn man im Einstellungs-Editor X drückt oder eine Dat
 en:        Used when you press X in the settings editor or open a file without a description. Examples: notepad.exe, notepad++.exe or a full path.
 
 == Global/Count
-type:      readonly
-default:   0
-short.de:  Anzahl der Spiele (pflegt die Suite)
-short.en:  Number of games (kept by the suite)
-de:        Es gelten die Abschnitte [Game1] bis [Game<Count>]. [N] zählt hoch, [D] in der Spieleliste nimmt ein Spiel heraus und zählt herunter.
-en:        The sections [Game1] to [Game<Count>] are used. [N] counts up; [D] in the game list removes a game and counts down.
+type:      hidden
 
 # ----------------------------------------------------------------- 0.53 / 0.40: help files
 
@@ -267,35 +227,16 @@ de:        Name des Verzeichnisses, in dem die Dateien dieses Spiels liegen.
 en:        Name of the folder holding this game's files.
 
 == Game*/Randmax
-type:      yesno
-default:   0
-short.de:  Wird nicht mehr benutzt (Planetenverwaltung in VPA64: Alt+R)
-short.en:  Not used any more (planet manager in VPA64: Alt-R)
-de:        Seit Suite 0.46 / 0.60 ohne Wirkung. Die Zeile kann stehen bleiben oder gelöscht werden.
-en:        Without effect since suite 0.46 / 0.60. The line may stay or be deleted.
+type:      hidden
 
 == Game*/RandmaxOptions
-type:      text
-short.de:  Wird nicht mehr benutzt (Planetenverwaltung in VPA64: Alt+R)
-short.en:  Not used any more (planet manager in VPA64: Alt-R)
-de:        Seit Suite 0.46 / 0.60 ohne Wirkung. Die Zeile kann stehen bleiben oder gelöscht werden.
-en:        Without effect since suite 0.46 / 0.60. The line may stay or be deleted.
+type:      hidden
 
 == Game*/Randgen
-type:      yesno
-default:   1
-short.de:  Wird nicht mehr benutzt (Planetenverwaltung in VPA64: Alt+R)
-short.en:  Not used any more (planet manager in VPA64: Alt-R)
-de:        Seit Suite 0.46 / 0.60 ohne Wirkung. Die Zeile kann stehen bleiben oder gelöscht werden.
-en:        Without effect since suite 0.46 / 0.60. The line may stay or be deleted.
+type:      hidden
 
 == Game*/RandgenOptions
-type:      text
-default:   -d21
-short.de:  Wird nicht mehr benutzt (Planetenverwaltung in VPA64: Alt+R)
-short.en:  Not used any more (planet manager in VPA64: Alt-R)
-de:        Seit Suite 0.46 / 0.60 ohne Wirkung. Die Zeile kann stehen bleiben oder gelöscht werden.
-en:        Without effect since suite 0.46 / 0.60. The line may stay or be deleted.
+type:      hidden
 
 == Game*/HostDays
 type:      days7

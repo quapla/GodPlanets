@@ -1,6 +1,6 @@
 # c2nu_state.gd - state file, HTTP, JSON, utilities (base of all c2nu modules)
 #
-# Port of c2nu.pl 0.4.45 to GDScript (Godot 4.5) for GodPlanet. Function names are
+# Port of c2nu.pl 0.4.46 to GDScript (Godot 4.5) for GodPlanet. Function names are
 # those of the original in snake_case, in the original order within each section.
 # Behaviour, texts and files are those of the original, including its faults
 # (see PORTING.md).
@@ -12,7 +12,7 @@
 # Port: GodPlanet project, 2026, same MIT licence (licenses/LICENSE-c2nu.txt).
 extends "res://c2nu/perl_compat.gd"
 
-const VERSION := "0.4.45"
+const VERSION := "0.4.46"
 const MAX_HULLSLOTS := 255           # 0.4.41: VPA64 4.1.75 builds up to 255 hulls of the own race
 const USE_HULLS := 255               # VPA64 4.0: 232 hull types; 0.4.41: VPA64 4.1.75 has 255
 const USE_PLANETS := 2047            # VPA64 4.0: reads as many planets as the file has (was 510)

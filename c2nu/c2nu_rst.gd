@@ -1,6 +1,6 @@
 # c2nu_rst.gd - RST creation, hull pictures and hull slots
 #
-# Port of c2nu.pl 0.4.45 to GDScript (Godot 4.5) for GodPlanet. Function names are
+# Port of c2nu.pl 0.4.46 to GDScript (Godot 4.5) for GodPlanet. Function names are
 # those of the original in snake_case, in the original order within each section.
 # Behaviour, texts and files are those of the original, including its faults
 # (see PORTING.md).
@@ -819,6 +819,61 @@ func rst_slots(parsed_reply: Variant) -> Dictionary:
 	parsed_reply["_slotLost"] = lost
 	parsed_reply["_slots"] = slot
 	return slot
+
+
+# 0.4.46: "... granted us safe passage" (message type 19) without diplomacy means that the
+# friendly code of the ship is the one of the minefield.  Returns [field, ship, code], ...
+func nu_mine_codes(parsed_reply: Variant) -> Array:
+	var rst: Variant = G(parsed_reply, "rst")
+	var me: Variant = N(O(G2(rst, "player", "id"), 0)) if is_hash(G(rst, "player")) else 0
+	var friend := {}
+	for r: Variant in L(O(G(rst, "relations"), [])):
+		if is_hash(r) and N(O(r.get("relationfrom"), 0)) >= 2:
+			friend[S(r.get("playertoid"))] = true
+	var fields := sort_by(L(O(G(rst, "minefields"), [])).filter(func(f: Variant) -> bool:
+		return is_hash(f) and N(O(f.get("id"), 0)) >= 1 and N(f["id"]) <= 500 and N(O(f.get("ownerid"), 0)) != me \
+			and not friend.has(S(O(f.get("ownerid"), 0)))), "id")
+	var code := {}
+	for x: Variant in L(O(G(rst, "messages"), [])):
+		if not (is_hash(x) and N(O(x.get("turn"), 0)) == N(G2(rst, "settings", "turn")) and N(O(x.get("messagetype"), 0)) == 19):
+			continue
+		var text := S(O(x.get("headline"), "")) + " " + S(O(x.get("body"), ""))
+		if not m(text, "(?i)safe passage"):
+			continue
+		var ship: Variant = asearch(G(rst, "ships"), "id", O(x.get("target"), 0))
+		if ship == null or N(G(ship, "ownerid")) != me:
+			continue
+		var fc := S(G(ship, "friendlycode"))
+		if fc.length() != 3 or fc == "???":
+			continue
+		var named := {}
+		for r: RegExMatch in rx("(?i)ID\\s*#?:?\\s*(\\d+)").search_all(text):
+			named[r.get_string(1)] = true
+		named.erase(S(ship["id"]))
+		var hit := fields.filter(func(f: Dictionary) -> bool: return named.has(S(f["id"])))
+		if hit.is_empty():
+			var at: Dictionary = x if T(x.get("x")) or T(x.get("y")) else ship
+			var ax: Variant = N(O(at.get("x"), 0))
+			var ay: Variant = N(O(at.get("y"), 0))
+			hit = fields.filter(func(f: Dictionary) -> bool:
+				var r: Variant = N(O(f.get("radius"), 0)) + 1
+				return (N(f["x"]) - ax) ** 2 + (N(f["y"]) - ay) ** 2 <= r * r)
+			if hit.size() > 1:                # several fields: the one whose owner is named
+				hit = hit.filter(func(f: Dictionary) -> bool:
+					var p: Variant = asearch(G(rst, "players"), "id", f["ownerid"], {})
+					var e: Variant = asearch(G(rst, "races"), "id", O(G(p, "raceid"), 0), {})
+					for k: String in ["name", "shortname", "adjective"]:
+						var nm := rs(S(G(e, k)), "^\\s+|\\s+$", "")
+						if nm != "" and text.to_lower().contains(nm.to_lower()):
+							return true
+					return false)
+			if hit.size() != 1:
+				hit = []
+		for f: Dictionary in hit:
+			code[int(N(f["id"]))] = [f["id"], ship["id"], fc]
+	var ids := code.keys()
+	ids.sort()
+	return ids.map(func(k: int) -> Array: return code[k])
 
 
 # The number of a player in VPA64 (0 = no such player)

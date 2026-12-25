@@ -1,4 +1,4 @@
-// GENERATED: unit initialisation in Free Pascal order
+// unit initialisation in Free Pascal order
 #include "SysUtils.h"
 #include "GPHost.h"
 #include "TPCompat.h"

@@ -1,6 +1,6 @@
 # Testergebnisse
 
-Stand 23.12.2026, GodPlanets 1.0.0. Original = unverändertes VPA64 aus der Übergabe, mit Free Pascal 3.2.2 für Win64 gebaut (feste Zufallsfolge), unter Wine 9.
+Stand 23.12.2026, GodPlanets 1.0.1. Original = unverändertes VPA64 aus der Übergabe, mit Free Pascal 3.2.2 für Win64 gebaut (feste Zufallsfolge), unter Wine 9.
 **Alle Spiele sind erfunden (Testdaten-Generator). Kein echtes Spiel, kein echter Host oder Server.** Unter echtem Windows läuft das Programm flüssig, dort lief aber kein Bildvergleich.
 
 ## VPA: gleiche Eingaben in Original und Port, Bilder Punkt für Punkt verglichen
@@ -46,14 +46,20 @@ Szenen, die ohne Speichern enden, zeigen „only port": Das Original wird dort v
 | Teil | Test | Ergebnis |
 |---|---|---|
 | Laufzeitschicht | `tests/rt/run.sh`: Arithmetik, Zeichenketten, Rechenfunktionen (3,2 Mio. Werte) gegen Free Pascal Win64 | gleich |
-| c2nu, c2connect | `tests/c2nu/run_compare.sh`, 445 Vergleiche mit Perl 0.4.45 (darunter 68 mit mehrfachen Rassen, 31 zu Schlepp mit MC, Pod-Feldern und Netzfehlern), dazu https (gültig, falscher Name, unbekannte Stelle) | 0 Unterschiede; kein echtes Konto |
+| c2nu, c2connect | `tests/c2nu/run_compare.sh`, 445 Vergleiche mit Perl 0.4.45 mit `tools/c2nu_fixes.py` (darunter 68 mit mehrfachen Rassen, 31 zu Schlepp mit MC, Pod-Feldern und Netzfehlern), dazu https (gültig, falscher Name, unbekannte Stelle) | 0 Unterschiede; kein echtes Konto |
 | Fenster-Suite | `tests/suite/run_tests.sh` samt 1285 Tastenprüfungen | alles bestanden |
 | Zufallstasten nur im Port | `tests/monkey.py`, Speicherprüfung | rund 20 Läufe ohne Absturz |
 | Windows-Export | Suite, VPA mit Alt-R, Alt-Umschalt-E und Alt-D unter Wine; dasselbe Paket für Linux | bestanden |
 
+## 1.0.1
+
+- Bildvergleich mit einem gleich geänderten Original (`tools/vpa64_fixes.py`), planets.nu, THost und PHost: 279 von 294 Bildern gleich. Reste: Blinkpfeile, Textmarke, laufende Kampfanimation.
+- c2nu 0.4.46 gegen das gleich geänderte Perl-Original: 0 Unterschiede. Suite-Tests: alles bestanden.
+- Paket unter Wine: Update über 1.0.0 entpackt, Alt-R und Alt-B richtig; mit alter DLL erscheint die Meldung und VPA startet nicht.
+
 ## Abdeckung
 
-Stand 0.1.0, seitdem nicht neu gemessen: 1175 von 1779 Routinen (66 %; 4.1.85 hat 1914) wurden in Szenen ausgeführt, die mit dem Original verglichen wurden. **604 Routinen sind übersetzt, liefen aber in keiner Vergleichsszene.** Einzeln: PORTING_MATRIX.md, FUNCTION_MATRIX.md.
+Gemessen mit 1.0.1 (`tests/coverage.py`): 1354 von 1915 Routinen (71 %) liefen in den Testszenen, kein Lauf brach ab. 561 Routinen sind übersetzt, aber in keiner Szene gelaufen, vor allem DOS-Reste, Hilfsroutinen und seltene Schirme. Einzeln: PORTING_MATRIX.md, FUNCTION_MATRIX.md.
 
 ## Gefundene Portierungsfehler
 

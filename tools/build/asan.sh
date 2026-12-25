@@ -1,0 +1,3 @@
+cd /opt/godplanets/GodPlanet; O=/opt/godplanets/build/asan; mkdir -p $O; F="-std=c++20 -O1 -g -fsanitize=address -fsanitize-recover=address -fno-omit-frame-pointer -w -fpermissive -fno-strict-aliasing -fwrapv -fno-aggressive-loop-optimizations -ftrivial-auto-var-init=zero -fno-delete-null-pointer-checks -DGODPLANET_VPA -Icompatibility -Ivpa/src"
+ls vpa/src/*.cpp compatibility/*.cpp compatibility/fpcreal/fpcreal.cpp compatibility/fpgraph/fpgraph.cpp | grep -v con_main | xargs -P2 -I{} sh -c "o=$O/\$(basename {} .cpp).o; [ \$o -nt {} ] || g++ $F -c {} -o \$o"
+g++ $F tests/vpa_script.cpp $O/*.o -o /opt/godplanets/build/vpa_asan -lpthread && echo built

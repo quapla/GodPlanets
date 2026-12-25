@@ -7,17 +7,6 @@
 ; Paths: relative to the folder of the Suite or absolute (D:\VGAP\...).
 
 [Global]
-; Perl program for c2nu.pl and c2connect.pl.
-;   perl.exe                        = the bundled Perl (perl\perl\bin), else search path
-;   perl\perl\bin\perl.exe          = the bundled Perl, fixed entry
-;   C:\Strawberry\perl\bin\perl.exe = your own Perl (full path)
-Perl=perl.exe
-; Script for planets.nu (Host=NU). Default: c2nu\c2nu.pl
-C2nu=c2nu\c2nu.pl
-; Script for PlanetsCentral (Host=PCC). Default: c2nu\c2connect.pl
-C2connect=c2nu\c2connect.pl
-; VPA64. Default: vpa64\vpa64.exe
-Vpa64=vpa64\vpa64.exe
 ; Editor for [P]. Examples: notepad.exe, notepad++.exe, or full path
 Editor=notepad.exe
 ; Folder with the game directories. Default: games   Example: D:\VGAP

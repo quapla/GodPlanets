@@ -297,6 +297,11 @@ func _build_ini() -> void:
 			continue
 		if sec_filter != "" and en.sect.nocasecmp_to(sec_filter) != 0:
 			continue
+		if en.typ == "hidden":		# V1.0.2: known, but nothing to set any more
+			for i in n:
+				if not kv[i].is_empty() and _Cat.match_pattern(en.key, kv[i].key) and ls[i].nocasecmp_to(en.sect) == 0:
+					used[i] = true
+			continue
 		var g := _l2(en.group_de, en.group_en)
 		if last_g == null or g != last_g:
 			last_g = g
@@ -332,8 +337,9 @@ func _build_ini() -> void:
 				if not kv[i].is_empty() and not used[i] and _Cat.match_pattern(en.key, kv[i].key) and ls[i].nocasecmp_to(s) == 0:
 					used[i] = true
 					any = true
-					_add_item(1, j, i, s, kv[i].key, "", 0)
-			if not any and en.key.find("*") < 0:
+					if en.typ != "hidden":
+						_add_item(1, j, i, s, kv[i].key, "", 0)
+			if not any and en.key.find("*") < 0 and en.typ != "hidden":
 				_add_item(1, j, -1, s, en.key, "", 0)
 	# 3. what the catalogue does not know
 	var any3 := false

@@ -17,13 +17,14 @@ func frames(n: int) -> void:
 
 func _run() -> void:
 	var S = load("res://ui/vpa_screen.gd")
-	ok(S.window_size(Vector2i(1920, 1050), true) == Vector2i(1280, 960), "window 2x on 1920x1080")
-	ok(S.window_size(Vector2i(3840, 2100), true) == Vector2i(2560, 1920), "window 4x on 3840x2160")
-	ok(S.window_size(Vector2i(1280, 770), true) == Vector2i(1026, 770) or S.window_size(Vector2i(1280, 770), true).y == 770, "largest 4:3 below 2x")
-	ok(S.window_size(Vector2i(1920, 1050), false) == Vector2i(640, 480), "/W")
-	ok(S.picture_rect(Vector2(1920, 1080), 1) == Rect2(240, 0, 1440, 1080), "/FS")
-	ok(S.picture_rect(Vector2(1920, 1080), 2) == Rect2(320, 60, 1280, 960), "/FI")
-	ok(S.picture_rect(Vector2(1920, 1080), 3) == Rect2(0, 0, 1920, 1080), "/FF")
+	for w in [[1920, 1080, 854], [1366, 768, 854], [1920, 1200, 768], [1024, 768, 640], [1280, 1024, 640], [3440, 1440, 1146], [5120, 1440, 1706]]:
+		ok(S.logical_width(Vector2i(w[0], w[1])) == w[2], "width of the picture on %dx%d" % [w[0], w[1]])
+	ok(S.window_size(Vector2i(1920, 1050), true, 854) == Vector2i(1868, 1050), "window on 1920x1080")
+	ok(S.window_size(Vector2i(800, 420), true, 640) == Vector2i(640, 480), "never below 480 lines")
+	ok(S.window_size(Vector2i(1920, 1050), false, 854) == Vector2i(854, 480), "/W")
+	ok(S.picture_rect(Vector2(1920, 1080), 854) == Rect2(0, 0, 1920, 1080), "full screen without a border")
+	ok(S.picture_rect(Vector2(1024, 768), 640) == Rect2(0, 0, 1024, 768), "4:3 without a border")
+	ok(S.picture_rect(Vector2(1280, 1024), 640) == Rect2(0, 32, 1280, 960), "5:4 with a small border")
 	var scr = load("res://ui/vpa_screen.tscn").instantiate()
 	scr.read_switches(["1", "game", "/w", "/fi"])
 	ok(not scr.big_window and scr.full_mode == 2, "switches")

@@ -3,7 +3,7 @@
 *.so
 *.dll
 __pycache__/
-build/
+/build/
 # game data and access keys do not belong here
 c2nu.ini
 c2connect.ini

@@ -24,29 +24,24 @@ back. It also works with result files of THost and PHost. Nothing else has to be
 3. Click **New game**. For planets.nu you need your user name, password and the number of the game. The password is not
    stored.
 
-For an update, `GodPlanets-…-Windows-Update.zip` is enough: unpack it over the folder.
+For an update, close GodPlanets, then unpack `GodPlanets-…-Windows-Update.zip` over the folder.
 
 **Good to know**
 - The planet manager is automatic by default: in every new turn it sets taxes, buildings and friendly codes when VPA
   starts. In Alt-R, `A` switches the game to manual and `K` leaves out one planet.
 - The program is not signed, so Windows may warn at the first start.
-- Version 1.0.0 was compared with VPA64 using made-up games, not with real hosts or servers. Please try it with copies
-  of your game folders first.
+- It has been used in real planets.nu games. THost and PHost were only tested with made-up games. Please try it with
+  copies of your game folders first.
 
 ## Where it comes from
 
-GodPlanets continues [VPA64](https://github.com/quapla/VPA64). The Pascal sources of VPA64 4.1.85 (`original/`) are
-translated to C++ statement by statement, and the result is compared with the original picture by picture. c2nu 0.4.45
+GodPlanets continues [VPA64](https://github.com/quapla/VPA64). Its version 4.1.85 was translated from Pascal
+to C++ and compared with the original; since V1.0.2 development goes on here in the C++ code. c2nu
 by Stefan Reuther (with changes) runs as GDScript. Screens, keys and file formats are those of VPA64.
 
 ## Known problems
 
-- Alt-B: the line "Tech levels" always shows 1.
-- planets.nu: a megacredit transfer set in the browser counts twice if the ship is switched to Tow in VPA.
-- planets.nu: the combat simulator does not know the special rules of the Bloodfang Corruptor.
-- planets.nu: the Cyborg setting for the highest native tax is not read.
-- planets.nu, a race that plays more than once: sensor sweep and distress call messages are assigned to the first
-  player of that race.
+No open errors are known at the moment. Please report what you find under [Issues](https://github.com/quapla/GodPlanets/issues).
 
 ## Building
 
@@ -56,7 +51,7 @@ See [documentation/BUILD.md](documentation/BUILD.md) (German). The technical doc
 
 Rewrite (C) 2026 by Steffen Frey (Quapla). VPA (c) 1993-98 Alex V. Ivlev, 2002-23 VPA Team. c2nu, c2connect and the
 PHost parts from PCC2: Stefan Reuther & contributors. Fixes from VPA-Linux: Pablo Romano Gómez. Small font: Little
-Character by S M Astrid Bin.
+Character by S M Astrid Bin. Pictures: Planets VCR Sim by Kecupo, with his permission.
 
 Mozilla Public License 2.0, some parts under the licenses of their authors: [LICENSES.md](LICENSES.md). VGA Planets is
 by Tim Wisseman and not included.

@@ -24,14 +24,16 @@ int inkey() { // console input: a line is typed with echo
 }
 namespace uGPHost { using namespace host;
 i32 HostKey() { chk(); if (stopping == 2) return 27; std::lock_guard<std::mutex> g(qm); if (keys.empty()) return -1; int k = keys.front(); keys.pop_front(); return k; }
-Bool HostMouse(i32& x, i32& y, i32& b, i32& w) { std::lock_guard<std::mutex> g(qm); if (mice.empty()) return false; Ev e = mice.front(); mice.pop_front(); x = e.x; y = e.y; b = e.b; w = e.w; return true; }
-u8 HostMods() { return (u8)modbits; } void HostWarp(i32 x, i32 y) { std::lock_guard<std::mutex> g(qm); wx = x; wy = y; } Bool HostGraph() { return scr::gopen; } void HostPresent() { scr::serial++; }
+Bool HostMouse(i32& x, i32& y, i32& b, i32& w) { std::lock_guard<std::mutex> g(qm); if (mice.empty()) return false; Ev e = mice.front(); mice.pop_front(); x = e.x - scr::PX; y = e.y; b = e.b; w = e.w; return true; }
+u8 HostMods() { return (u8)modbits; } void HostWarp(i32 x, i32 y) { std::lock_guard<std::mutex> g(qm); wx = x + scr::PX; wy = y; } Bool HostGraph() { return scr::gopen; } void HostPresent() { scr::serial++; }
 void HostLock(i32 n) { std::lock_guard<std::recursive_mutex> g(scr::mx); scr::lockdepth += n; } void HostTone(i32 h) { tonehz = h; } void HostSleep(double ms) { host::sleep(ms); }
 i64 HostMs() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 void init_() {} void fini_() {} void reset_() {} }
 }
 #ifdef GODPLANET_VPA
 #include "VPA2.h"
+#include "Mouse.h"
+namespace GodPlanet { namespace scr { void pagemoved(int dx) { uMouse::v.MouseX += dx; } } }
 // external 'user32' GetAsyncKeyState in vpa2.pas (Ctrl+J / Ctrl+Enter, Ctrl+H / Backspace)
 namespace GodPlanet { namespace uVPA2 { i16 SecAsyncKey(i32 vk) { return vk >= 0 && vk < 256 && host::down[vk] ? (i16)0x8000 : 0; } } }
 #endif

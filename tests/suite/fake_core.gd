@@ -17,6 +17,9 @@ var stopped := false
 var script_lines := ""            ## printed at start
 var ends_at_once := false
 
+var lib_version := str(ProjectSettings.get_setting("application/config/core_version"))
+func version() -> String: return lib_version
+
 func start(program: String, args: PackedStringArray, cwd: String, exe_dir: String) -> bool:
 	log = {"program": program, "args": args, "cwd": cwd, "exe_dir": exe_dir}
 	out = script_lines.to_ascii_buffer()
@@ -43,6 +46,8 @@ func frame_rgba() -> PackedByteArray:
 	img.fill(Color(0, 0, 0.5))
 	img.fill_rect(Rect2i(0, 0, 320 * factor, 240 * factor), Color.RED)
 	return img.get_data()
+func set_width(_w: int) -> void:
+	pass
 func set_scale(s: int) -> void: factor = s
 func push_key(k: int) -> void: keys.append(k)
 func set_mods(m: int) -> void: mods.append(m)

@@ -5,6 +5,9 @@ Applies to the native PHost combat of VPA64 (source port/files/pvcralg.pas and
 the parts of tcombat.pas derived from it), which is derived from PCC2ng
 (game/vcr/classic/pvcralgorithm.cpp) by Stefan Reuther & contributors and was
 taken from VPA-Linux (commit a2c358a, (c) 2026 Pablo Romano Gomez).
+Applies also to the turn checker c2check (core/c2check.cpp of GodPlanets),
+derived from PCC2ng (game/v3/check, turnfile, turnprocessor, structures;
+commit 1f213fc).
 Text below: COPYING.txt of PCC2ng (license part).
 
 Planets Command Center II Next Generation License Terms

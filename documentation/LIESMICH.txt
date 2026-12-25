@@ -1,7 +1,7 @@
-GodPlanets 1.0.0 vom 23.12.2026
+GodPlanets V@V@ vom @D@
 
-EINRICHTEN   GodPlanets-1.0.0-Windows.zip entpacken, GodPlanets.exe starten. Mehr ist nicht noetig.
-AKTUALISIEREN  Nur GodPlanets-1.0.0-Windows-Update.zip darueber entpacken. VPA64.INI und Spiele bleiben unberuehrt.
+EINRICHTEN   GodPlanets-@V@-Windows.zip entpacken, GodPlanets.exe starten. Mehr ist nicht noetig.
+AKTUALISIEREN  GodPlanets schliessen, dann nur GodPlanets-@V@-Windows-Update.zip darueber entpacken. VPA64.INI und Spiele bleiben unberuehrt.
              Von GodPlanet (0.3.1 und aelter) kommend: den alten Ordner in GodPlanets umbenennen und die
              Windows-ZIP darueber entpacken. GodPlanet.exe und GodPlanet.pck werden dann nicht mehr gebraucht.
 
@@ -15,10 +15,11 @@ NEU          Alt-R in VPA ist jetzt die Planetenverwaltung (ersetzt Randgen und 
 Bitte zuerst mit KOPIEN von Spielordnern testen. Geprueft mit erfundenen Spielen gegen VPA64 4.1.84/85 unter Wine,
 nicht mit echten Hosts oder Servern.
 
-planets.nu   c2nu 0.4.45 uebertraegt verschluesselt (https). Falls das nicht geht: Option --api=http://api.planets.nu
+planets.nu   c2nu 0.4.46 uebertraegt verschluesselt (https). Falls das nicht geht: Option --api=http://api.planets.nu
              (dann gehen Kennwort und Schluessel offen durchs Netz).
 
 SCHRIFT      Kleine Schrift nach "Little Character", (c) 2025 S M Astrid Bin, SIL Open Font License 1.1
              (licenses/OFL-LittleCharacter.txt).
-BILDER       vpa64/RESOURCE.PLN stammt aus VPA (VPA-Team).
+BILDER       vpa64/PICTURES.GP: Schiffe, Planeten und Basis aus Planets VCR Sim, mit Erlaubnis von Kecupo.
+             Eine alte vpa64/RESOURCE.PLN wird nicht mehr gebraucht.
 Uebrige Lizenzen: Ordner licenses. Quelltext: https://github.com/quapla/GodPlanets

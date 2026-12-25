@@ -17,7 +17,8 @@ signal console_output(text: String)      ## what the program wrote into its cons
 
 const QUICK_END := 254                    ## as Runner.QUICK_END
 const QUICK_MS := 6000
-const W := 640
+const W := 640                            ## the narrowest picture (4:3)
+const W_MAX := 1720
 const H := 480
 
 # pcspk.pas
@@ -26,7 +27,8 @@ const SPK_VOLUME := 28.0 / 128.0
 const SPK_IDLE_S := 2.0
 
 var core: Object = null
-var full_mode := 0                        ## 0 = off, 1 = /FS, 2 = /FI, 3 = /FF
+var full_mode := 0                        ## 0 = off, else full screen (/FS, /FI and /FF are the same today)
+var lw := W                               ## width of the picture in dots: as wide as the screen, the height is always 480
 var big_window := true                    ## false = /W
 var is_full := false
 var show_serial := -1
@@ -102,38 +104,35 @@ func read_switches(args: Array) -> void:
 			full_mode = {"S": 1, "I": 2, "F": 3}.get(p[2], full_mode)
 
 
-## SizeWindow of portwin.pas: the largest whole-number enlargement from 2x on,
-## else the largest 4:3 size that fits
-static func window_size(avail: Vector2i, big: bool) -> Vector2i:
+## the width in dots that fills a screen; the height is always 480
+static func logical_width(screen: Vector2i) -> int:
+	if screen.x <= 0 or screen.y <= 0:
+		return W
+	return clampi(roundi(float(H) * screen.x / screen.y / 2.0) * 2, W, W_MAX)
+
+
+## the largest window with the shape of the picture
+static func window_size(avail: Vector2i, big: bool, width: int) -> Vector2i:
 	if not big:
-		return Vector2i(W, H)
-	var f := mini(avail.x / W, avail.y / H)
-	if f >= 2:
-		return Vector2i(W, H) * f
-	var h2 := avail.y
-	var w2 := h2 * 4 / 3
-	if w2 > avail.x:
-		w2 = avail.x
-		h2 = w2 * 3 / 4
-	if w2 < W or h2 < H:
-		return Vector2i(W, H)
-	return Vector2i(w2, h2)
+		return Vector2i(width, H)
+	var s := picture_rect(Vector2(avail), width).size
+	return Vector2i(s) if s.y >= H else Vector2i(width, H)
 
 
-## where the picture lies in an area: GoFullScreen of portwin.pas; in a window
-## always the largest 4:3 picture
-static func picture_rect(area: Vector2, mode: int) -> Rect2:
-	if mode == 3:
-		return Rect2(Vector2.ZERO, area)
-	var f := mini(int(area.x) / W, int(area.y) / H)
-	var s: Vector2
-	if mode == 2 and f >= 1:
-		s = Vector2(W, H) * f
-	else:
-		s = Vector2(floorf(area.y * 4.0 / 3.0), area.y)
-		if s.x > area.x:
-			s = Vector2(area.x, floorf(area.x * 3.0 / 4.0))
+## where the picture lies in an area: as large as possible, without a border where only a rounding is missing
+static func picture_rect(area: Vector2, width: int) -> Rect2:
+	var s := Vector2(floorf(area.y * width / H), area.y)
+	if s.x > area.x:
+		s = Vector2(area.x, floorf(area.x * H / width))
+	if s.x > area.x * 0.99 and s.y > area.y * 0.99:
+		s = area
 	return Rect2(((area - s) / 2.0).floor(), s)
+
+
+func _screen_size() -> Vector2i:
+	if not is_inside_tree():
+		return Vector2i(W, H)
+	return DisplayServer.screen_get_size(get_window().current_screen)
 
 
 ## a window of its own for this screen; parent = node of the suite's window
@@ -148,7 +147,8 @@ func open_window(parent: Node, title: String = "VPA64") -> Window:
 	var frame := DisplayServer.window_get_size_with_decorations() - DisplayServer.window_get_size()
 	if frame.x < 0 or frame.y < 0 or parent.get_window().mode != Window.MODE_WINDOWED:
 		frame = Vector2i(0, 32)
-	var sz := window_size(wa.size - frame, big_window)
+	lw = logical_width(DisplayServer.screen_get_size(scr))
+	var sz := window_size(wa.size - frame, big_window, lw)
 	_host.size = sz
 	_host.position = wa.position + (wa.size - sz) / 2 + Vector2i(0, frame.y / 2)
 	_host.close_requested.connect(_close_pressed)
@@ -201,7 +201,7 @@ func set_full(on: bool) -> void:
 
 
 func _layout() -> void:
-	var r := picture_rect(size, full_mode if is_full else 0)
+	var r := picture_rect(size, lw)
 	picture.position = r.position
 	picture.size = r.size
 	console.position = r.position
@@ -211,7 +211,7 @@ func _layout() -> void:
 
 
 func _set_filter() -> void:
-	var tw := float(picture.texture.get_width()) if picture.texture != null else float(W)
+	var tw := float(picture.texture.get_width()) if picture.texture != null else float(lw)
 	var th := float(picture.texture.get_height()) if picture.texture != null else float(H)
 	var fx := picture.size.x / tw
 	var fy := picture.size.y / th
@@ -223,8 +223,8 @@ func _set_filter() -> void:
 func best_scale() -> int:
 	var area := size
 	if full_mode != 0 and is_inside_tree():
-		area = Vector2(DisplayServer.screen_get_size(get_window().current_screen))
-	var r := picture_rect(area, full_mode)
+		area = Vector2(_screen_size())
+	var r := picture_rect(area, lw)
 	return clampi(ceili(r.size.y / H - 0.01), 1, 4)
 
 
@@ -232,6 +232,7 @@ func best_scale() -> int:
 
 func run(p_core: Object, args: Array, cwd: String, exe_dir: String, program: String = "vpa") -> int:
 	core = p_core
+	core.set_width(lw)
 	core.set_scale(best_scale())
 	if not core.start(program, PackedStringArray(args), cwd, exe_dir):
 		return -1
@@ -390,18 +391,18 @@ func _set_mods(m: int) -> void:
 			core.set_mods(m)
 
 
-## place in the window -> place in the 640 x 480 picture
+## place in the window -> dot of the picture
 func to_logical(p: Vector2) -> Vector2i:
 	var r := Rect2(picture.position, picture.size)
 	if r.size.x < 1 or r.size.y < 1:
 		return _last_pos
-	var q := (p - r.position) / r.size * Vector2(W, H)
-	return Vector2i(clampi(floori(q.x), 0, W - 1), clampi(floori(q.y), 0, H - 1))
+	var q := (p - r.position) / r.size * Vector2(lw, H)
+	return Vector2i(clampi(floori(q.x), 0, lw - 1), clampi(floori(q.y), 0, H - 1))
 
 
 ## the middle of a logical dot in the window
 func from_logical(p: Vector2i) -> Vector2:
-	return picture.position + (Vector2(p) + Vector2(0.5, 0.5)) * picture.size / Vector2(W, H)
+	return picture.position + (Vector2(p) + Vector2(0.5, 0.5)) * picture.size / Vector2(lw, H)
 
 
 func _push_mouse(p: Vector2i) -> void:

@@ -3,10 +3,9 @@
 # If a copy of the MPL was not distributed with this file, You can obtain one at
 # https://mozilla.org/MPL/2.0/.
 extends SceneTree
-## 0.56: the turn check before an upload (main.gd check_turn) and the start
-## watch of VPA64 (main.gd _start_watch).  Needs a suite folder with
-## tools/c2check (on Linux a wrapper that runs tools/c2check.exe with Wine)
-## and the games of the INI (Game1 = a good turn, Game2 = a broken TRN):
+## The turn check before an upload (main.gd check_turn, c2check in the library) and the
+## start watch of VPA64 (main.gd _start_watch).  The games come from make_fixture.py
+## (3rd game = a good turn, 4th = one with a wrong order):
 ##   VPA64SUITE_DIR=/tmp/sx/ godot --headless --path <project> --script res://tests/suite/test_check_turn.gd
 
 var fails := 0
@@ -46,6 +45,8 @@ func _run() -> void:
 	ok(main.log_view.get_parsed_text().contains("Turn check: no errors found") or main.log_view.get_parsed_text().contains("Zugprüfung: keine Fehler"), "good turn reported")
 	_answer(false)
 	ok(not await main.check_turn(g2), "broken turn + Cancel = no upload")
+	ok(main.log_view.get_parsed_text().contains("Colonist Tax out of allowed range"), "error named")
+	ok(FileAccess.get_file_as_string(suite.game_path(g2).path_join("check.log")).contains("Turn is invalid."), "check.log written")
 	_answer(true)
 	ok(await main.check_turn(g2), "broken turn + Upload anyway = upload")
 	# start watch: no output for 10 s -> note, then output -> time

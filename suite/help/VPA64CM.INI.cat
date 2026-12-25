@@ -263,8 +263,8 @@ type:      onoff
 default:   On
 short.de:  Minen legen/räumen: Code ohne passende Mission
 short.en:  Lay/sweep mines: code without matching mission
-de:        Meldet eigene Schiffe mit einem Minen-Freundcode, deren Mission nicht passt oder die keinen Treibstoff haben: „S-NoSweep“ für den Code msc ohne Mission „Minen räumen“, „S-NoLayM.“ für die Codes md… und mi… ohne Mission „Minen legen“ (bei den Kristallen auch Netzminen).
-en:        Reports your ships with a mine friendly code whose mission does not match or that have no fuel: “S-NoSweep” for the code msc without the mission “sweep mines”, “S-NoLayM.” for the codes md… and mi… without the mission “lay mines” (for the Crystals also web mines).
+de:        Meldet eigene Schiffe mit einem Minen-Freundcode, deren Mission nicht passt oder die keinen Treibstoff haben: „S-NoSweep“ für den Code msc ohne Mission „Minen räumen“, „S-NoLayM.“ für die Codes md… und mi… ohne Mission „Minen legen“ (bei den Kristallen auch Netzminen). „S-NoLayM.“ steht auch da, wenn ein Schiff im Namen der Robots Minen legen soll und das Spiel „Hardened Mines“ hat (nur planets.nu).
+en:        Reports your ships with a mine friendly code whose mission does not match or that have no fuel: “S-NoSweep” for the code msc without the mission “sweep mines”, “S-NoLayM.” for the codes md… and mi… without the mission “lay mines” (for the Crystals also web mines). “S-NoLayM.” is also shown if a ship is to lay mines in the name of the Robots and the game has “Hardened Mines” (planets.nu only).
 effect.de: Rote Zeilen „S-NoSweep“ / „S-NoLayM.“.
 effect.en: Red lines “S-NoSweep” / “S-NoLayM.”.
 
@@ -337,8 +337,8 @@ type:      onoff
 default:   On
 short.de:  S-Drag & Co.: Schiffe in oder vor Ionenstürmen
 short.en:  S-Drag & co.: ships in or heading into ion storms
-de:        Schiffe, die ein Ionensturm im nächsten Zug abdriften lässt (S-Drag, S-DANGER ab 400 Volt, S-DragFix wenn mit Alt-I dagegen gezielt), Schiffe in schwachen Stürmen (S-Ionstrm) und Schiffe, die in einen Sturm fliegen (S-IonIn). Bis VPA64 4.1.66 stand der Schlüssel unter [Setup] und wirkte nicht.
-en:        Ships an ion storm will drag next turn (S-Drag, S-DANGER from 400 volts, S-DragFix when aimed against it with Alt-I), ships in weak storms (S-Ionstrm) and ships flying into a storm (S-IonIn). Up to VPA64 4.1.66 the key was under [Setup] and had no effect.
+de:        Schiffe, die ein Ionensturm im nächsten Zug abdriften lässt (S-Drag, S-DANGER ab 400 Volt, S-DragFix wenn mit Alt-I dagegen gezielt), Schiffe in schwachen Stürmen (S-Ionstrm) und Schiffe, die in einen Sturm fliegen (S-IonIn). planets.nu: getarnte Schiffe, die ein Sturm beliebiger Stärke enttarnt (S-Decloak) oder die in einen hineinfliegen (S-IntoIon). Bis VPA64 4.1.66 stand der Schlüssel unter [Setup] und wirkte nicht.
+en:        Ships an ion storm will drag next turn (S-Drag, S-DANGER from 400 volts, S-DragFix when aimed against it with Alt-I), ships in weak storms (S-Ionstrm) and ships flying into a storm (S-IonIn). planets.nu: cloaked ships that a storm of any strength uncovers (S-Decloak) or that fly into one (S-IntoIon). Up to VPA64 4.1.66 the key was under [Setup] and had no effect.
 effect.de: Rote, gelbe oder grüne Zeilen „S-Drag“, „S-DANGER“, „S-DragFix“, „S-Ionstrm“, „S-IonIn“.
 effect.en: Red, yellow or green lines “S-Drag”, “S-DANGER”, “S-DragFix”, “S-Ionstrm”, “S-IonIn”.
 

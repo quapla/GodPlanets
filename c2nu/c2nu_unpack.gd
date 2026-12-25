@@ -1,6 +1,6 @@
 # c2nu_unpack.gd - command unpack: DAT/DIS files
 #
-# Port of c2nu.pl 0.4.45 to GDScript (Godot 4.5) for GodPlanet. Function names are
+# Port of c2nu.pl 0.4.46 to GDScript (Godot 4.5) for GodPlanet. Function names are
 # those of the original in snake_case, in the original order within each section.
 # Behaviour, texts and files are those of the original, including its faults
 # (see PORTING.md).

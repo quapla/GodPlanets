@@ -61,6 +61,12 @@ it asks no server; afterwards it makes the due check at once.
 
 ---
 
+**Colours of the games:** white = a new turn is ready to be fetched · yellow = played, but not sent yet · red = not sent
+yet and the host runs within 2 hours · green = played and sent · grey-blue = fetched, not played yet.
+On planets.nu a turn counts as sent only when it is **marked done**. **Envelope:**
+blinking = new message, unread · open = read, not answered yet · green with an arrow = answered. The last private
+message of each player counts; messages to all and of the host need no answer. Playing counts as reading, as VPA shows them.
+
 ## From planets.nu to VPA64: what changes
 
 If you have only played in the browser or on your phone so far, a lot is new.
@@ -130,7 +136,8 @@ running, it stays open and tells you.
   with Space, put the mouse pointer into a foreign web and press `Alt+E`:
   VPA64 shows the points at the edge from which the ship sweeps without being
   hit – as the web will be when the ship arrives. In a normal mine field
-  `Alt+E` shows the safe sweep ring in light blue.
+  `Alt+E` shows the safe sweep ring in light blue. What your ships already sweep this turn is
+  taken off; the dashed white circle is the field after that. Works with every host.
 - **Common mistakes:** `Shift+F11` lists forgotten things – ships
   without a destination, empty freighters, planets without taxes.
 - **Planet manager:** `Alt-R` in VPA64 plans taxes, buildings and friendly codes
@@ -163,8 +170,9 @@ running, it stays open and tells you.
 
 ### 1. Unpack
 
-1. Unpack both ZIPs (runtime and program) into the same folder, for example `C:\GodPlanets`. For a new version the
-   program ZIP is usually enough.
+1. Unpack `GodPlanets-…-Windows.zip` into a folder of its own. For a new version close GodPlanets completely and unpack
+   `GodPlanets-…-Windows-Update.zip` over the folder. The update holds only what changed since the version
+   before; if you skipped one, take the big ZIP.
 2. Windows may warn at the first start (“Windows protected your PC”) because the program is not signed. Choose “More
    info” and “Run anyway”. If a virus scanner reports something, better ask than switch it off.
 
@@ -206,7 +214,7 @@ steps one by one: **1 · Fetch turn**. The suite makes a backup first and tells 
 ### 6. Planets
 
 VPA64 itself sets taxes, buildings and friendly codes at the start of every new turn. `Alt-R` shows what was set
-and why, and holds the rules; `K` leaves a planet to you. Everything can be changed by hand afterwards.
+and why, and holds the rules; `K` sets values of your own. Everything can be changed by hand afterwards.
 
 ### 7. Play
 
@@ -235,8 +243,10 @@ Back in the suite, it uploads the turn at once (**3 · Upload** does it on its o
 planets.nu but **not marked done** yet – you can still change it. When you are finished: **4 · Mark turn done** (like
 the button in the web client).
 
-The turn checker c2check (games with THost, PHost, PlanetsCentral) is not part of GodPlanets yet. If
-`tools\c2check.exe` from PCC2ng is in the folder, the suite uses it before uploading; otherwise it uploads unchecked.
+For games with THost, PHost and PlanetsCentral the suite first checks the turn with the built-in turn checker c2check by
+Stefan Reuther. If it finds errors, it asks whether to upload anyway. The report is also in `check.log` in the game
+folder. The checker uses the usual costs and limits; if a PHost game differs (e.g. a dearer starbase, more than 60
+fighters), it may report something the host allows.
 
 ### 9. The next turn
 
@@ -345,11 +355,16 @@ folder; it is created when needed.
 
 Since 4.0.16, VPA64 looks for shared files (`PLANET.NM`, `RACE.NM`, `STORM.NM`,
 `BEAMSPEC.DAT`, `TORPSPEC.DAT`, `ENGSPEC.DAT`, `HULLSPEC.DAT`, `TRUEHULL.DAT`,
-`RESOURCE.PLN`) in this order: game directory, current directory, `vpa64\`,
+`PICTURES.GP`) in this order: game directory, current directory, `vpa64\`,
 main folder of the suite. So the standard files from the old VGA Planets main
 folder can be copied once into the suite's main folder and then apply to all
 games that don't have their own. For planets.nu, `c2nu.pl` writes the files
 into the game directory itself on every fetch.
+
+### The original for DOS
+
+GodPlanets does not contain VGA Planets itself. According to a post in the PlanetsCentral forum (thread 686), Tim Wisseman's
+DOS original can still be registered.
 
 ### Templates and backups
 
@@ -364,7 +379,321 @@ The ZIP backups in `<game>\ARCH` are complete, i.e. including `c2nu.ini` or
 
 ---
 
-## What is new in VPA64
+## What is new
+
+Newest first. From V1.0.0 on GodPlanets has its own versions; below them follows the history of VPA64, 4.1.85 to 4.0.0.
+
+### GodPlanets V1.0.26
+
+- List of codes (`?` in the code field): the `FCODES.TXT` that comes with the program is now up to date with it. With
+  V1.0.25 `mda` and `EDF` were missing there, and `con` and `LFM` still showed for planets.nu.
+
+### GodPlanets V1.0.25
+
+**Ion storm**
+
+- **Drag only from 150 MeV on:** until now a growing storm counted as dragging from 143 MeV on. But it only drags when it
+  really reaches 150; ships that had aimed against it then stood in open space. Now only 150 MeV and more is counted and
+  warned about. At 140 to 149 MeV and growing it says "ION 147 MeV, may drag" in yellow and `S-MayDrag`.
+- **`Alt+I`:** the course line begins where the drag ends, "Dest" and "ETA" show the real target. The warp stays. When the
+  ship does not get there, it says "ION AIMED, NO WARP", "NO FUEL" or "2 TURNS" in red. A new waypoint ends the
+  compensation. The text at the top is gone.
+- **`Alt+E`:** sweep points and escape points count the drag; a point that is set is already compensated.
+- For sweeping the place after the drag counts (planets.nu and THost) or the one before it (PHost), in the mine simulation
+  as well.
+
+**Other**
+
+- **`F12`:** only shows the friendly codes that the host of the game knows, now for planets.nu, too. On a ship it opens the
+  page for ships, on a planet the one for planets; `F12` goes on.
+- List of codes (`?` in the code field): `mda` and `EDF` new for planets.nu; `con` and `LFM` no longer show there.
+- PHost, mine simulation: the decay was taken off a second time when drawing.
+- Suite: finished games are grey in the list.
+
+### GodPlanets V1.0.24
+
+**Sweeping mines, `Alt+E` and the mine simulation (`Shift+F10`)**
+
+- **Range corrected:** V1.0.23 still counted ships that stood just too far away, so `Alt+E` could offer points inside the
+  field. Now the rule of the host counts: planets.nu less than 5 ly from the edge (webs less than 1), THost and PHost the
+  value from the settings of the game (5 and 0 if not given, with PHost 10 and 5).
+- Under each field that is swept, the mine simulation names the units left and the ships in their order, for example
+  "1443 units: S12". "storm" means an ion storm over the centre of the field prevents the sweeping.
+- Ion storm over a field now by host: with planets.nu and THost it stops the beams, fighters of the Colonies go on
+  sweeping. With PHost it only counts with `IonStormsHideMines` and when the storm is larger than the field.
+- planets.nu: carriers of the Colonies also sweep without beam weapons in the simulation.
+
+**All hosts**
+
+- **Super Refit and warp:** the refit comes before the move. When the warp set costs turns although the engine is faster
+  after the refit, the ship screen says "refit: W9" and the common mistakes `S-RefitWp`.
+- **`F12`:** help for the friendly codes of THost and PHost on three pages; `F12` goes to the next one. A first draft after
+  VPA-Linux by Pablo Romano Gómez. For planets.nu the list with `?` in the code field stays.
+- **Pillage:** the forecast no longer counts money and supplies on board twice and rounds the losses correctly. Dead
+  natives were computed from the colonists.
+- PHost: a Rebel Ground Attack raises the happiness of the natives by 40 (otherwise 30). Ion storms with 0 MeV are no
+  longer read.
+
+### GodPlanets V1.0.23
+
+- **`Alt+E`, sweeping mines:** now works with every host (THost, PHost, planets.nu). The ranges come from the settings of
+  the game; with PHost the decay comes before the sweeping, with the others after it.
+- **Your own sweeping counts:** ships on Mine Sweep sweep before anything moves. The points now lie round the field that
+  is left then. The dashed white circle shows it, and the panel says for example "M3: R68 > R30, swept by S12 S56 (5.4 ly)". Only
+  ships that really reach the field count: they sweep in the order of their numbers, and each one makes the field
+  smaller, exactly as in the mine simulation. A distance in brackets means the ship is only just in reach: keep a little
+  room there. From the second turn on only ships that stay where they are count.
+- If the field is gone after this turn, `Alt+E` says so. The red warning "the ship stands in ..." only comes when the ship
+  is still in the field after the sweeping.
+- With the centre of the field in an ion storm, beams do not sweep it; that is counted, too.
+
+### GodPlanets V1.0.22
+
+**All hosts**
+
+- **Alt+R, taxes:** new way `growth+`, and `growth` now works as in Randmax: 0 % until the happiness would reach 100 next
+  turn, then once so high that it falls to 70. `growth+` goes a little deeper, by what it climbs back in one turn, never
+  under 40. When nothing grows any more, `max money` follows by itself. `growth+` is the start in new games; running
+  games and your rules saved with `D` stay.
+- **Alt+R, rules for one planet:** key `T` sets the way to tax, the happiness and the highest tax only for this planet,
+  natives and colonists apart. Such planets have a yellow star, `R` resets all. `randmax.ini`: `n40`, `c70`, `t`, `a`,
+  `ntn`, `ntc` of a planet are taken over.
+- **Calculator (Alt+C):** the price stands behind every torpedo. At planets.nu Quantum is the eleventh line.
+- **Terraforming:** the forecast counts the temperature that ships in orbit change (was missing).
+- **Build screen:** nothing is left over when you change from tubes to hulls, engines or beams.
+
+**Only planets.nu**
+
+- **Special codes** work in every spelling (`Hyp`, `mKt`, `Dmp`). To avoid a fight codes still have to match exactly.
+- **Code `dmp`:** hulls stay in the store, the parts give all of their minerals. Torpedoes only if the game says so.
+- **Torpedo names:** whole names in the store ("Heavy Proton+", "Quantum"), elsewhere `LProton`, `HProton`, `Quantum`.
+- **Hisssss:** the highest number per planet and "own hulls only" of the game count everywhere.
+- **Federation, Super Refit:** a warning at the base and in Common Mistakes when `dmp` or a new ship takes parts that a
+  ship still needs, and when a set is not complete.
+- **Common Mistakes, new:** more than one `mf?` code, homeworld in danger with riots to follow, intercept beside a Moscow,
+  sweeping with a storm over the centre of the field. Explained in the help: `Shift+F11`, then `N`.
+- **Sweeping in a storm:** with the centre of the field in the storm beams do not sweep, fighters of the Colonies do.
+- **Chunnel:** no lowest distance and a start while moving where the game allows it; hives stay behind if the game says so.
+- **Covert Data Link:** turn and chance stand only at codes that your own super spy has brought.
+- **Player profile:** key `W` shows which of the players know each other from other games. Fetch the players again in the
+  suite first.
+- **Neutron star clusters:** notes at the cluster. The longer way is not counted, the formula is not published.
+
+**Only in Campaign games and only with the advantage active**
+
+- **Counted:** more free fighters, pillage times 2.5, Robots grow as at 50 degrees, clans from supplies and minerals, money
+  between bases and by Trade Stations, ground combat 5:1, fuel of the Energy Defense Field, Call to Hive, Sunburst, fear,
+  20 % less fuel in your own mine field, hidden and dense mine fields, bases lay and sweep mines, ion shield of the bases,
+  the same code in a fight takes the shields of the enemy.
+- **Warned:** Web Cloak outside the webs, Blink Cloak in the second turn, Stack Ships, Call to Hive, EDF without effect.
+- Checked with changed test games only, not with a real Campaign game.
+
+### GodPlanets V1.0.21
+
+All of it planets.nu only:
+
+- **Interdiction field:** if a foreign field lies on the way of a hyperjump and your ship is lighter than the field is
+  strong, the ship screen shows `HYP STOPPED? field N` in red. Chunnels that begin or end in a foreign field show
+  `NO CHUNNEL? field N`. Where a stopped ship ends up is not known and not calculated.
+- **Aggregator Class Interdictor:** a new picture of our own.
+- **Botanical natives:** the name is shown, colonists grow twice as fast there and half as many more find room. The rise
+  of the government level is not calculated.
+- **Valiant Wind, mission "Build Ftrs":** forecast and simulation reckon with up to 3 fighters, and up to 2 more for
+  each Red Wind at the same planet, as far as tritanium, molybdenum and cargo room allow.
+- **Friendly codes of foreign planets:** known codes are now shown at the planet (they were often missing). With the
+  advantage Covert Data Link the turn of the code and its chance to still work stand next to it, such as `T11 70%`.
+- **Common mistakes:** `S-NoLayM.` also reports ships that are to lay mines in the name of the Robots if the game has
+  "Hardened Mines".
+
+### GodPlanets V1.0.20
+
+- **Educator ships (Enlighten and others, planets.nu only):** planet, ship and map show the real tax value of the
+  natives, between two levels of government, too (`G:85%`, `G:90%` …). F'cast and T+1 show the next step. Income,
+  forecast, planet manager and simulation reckon with it.
+- **Intercept:** the list of ships comes for a single ship, too, `Enter` confirms. Your own ships are found even if
+  layer `S` is off.
+- **Lists of ships** (intercept, tow, transfer) show whole names.
+- **Diplomacy:** the envelope has a column of its own, the names of the players are whole. The page is as wide as it
+  needs to be.
+- **Messages:** the current turn stands at the top, and every message says how long ago it was.
+
+### GodPlanets V1.0.19
+
+- Unowned planets now show the forecast like your own ones, in the columns F'cast and T+1, including what a ship
+  drops there. The old forecast lines on the map are gone.
+- `Shift+F` no longer leaves a black strip at the bottom of the map. The ships of the next turn still stand there, but
+  only if there are any.
+
+### GodPlanets V1.0.18
+
+- **Cloning:** the minerals and the money of a clone are kept as soon as it is ordered: planet and base show only what is
+  left, and no more can be loaded or spent. In the turn file all stays on the planet, as the host takes it itself. With a
+  friendly code other than `cln` it is free again.
+- **Hyperdrive:** if the target is 340 to 360 light years away, VPA sets the friendly code to `HYP` itself. If the planet
+  itself does not fit, it takes the nearest point from which the warp well still pulls the ship in. A target that is no
+  jump gives the old code back.
+- The ship shows "JUMP (HYP)" with the distance, or why it does not jump: "NO JUMP" (distance, fuel below 50 kt, code).
+- Cost of torpedo tubes when cloning corrected in the forecast and the warning `S-NoCln`.
+- **Suite:** no more overlay over the games.
+
+### GodPlanets V1.0.17
+
+- **Diplomacy (`Alt+D`):** the envelope stays after reading. Yellow closed = new, yellow **open** = read, but not answered
+  yet, green with an arrow = answered, grey open = only to all. Notes of the Diplomatic Council do not count.
+- **Suite:** the envelope of a game stays yellow and open as long as a player waits for an answer.
+  Before, answered messages often counted as not answered.
+- **Messages:** all times are local time. Before, sent ones had local time and received ones UTC, so an answer could stand
+  after a message that only came later.
+
+### GodPlanets V1.0.16
+
+- **Suite, planets.nu:** a turn that is uploaded but not marked done is yellow (red from 2 hours before the host run),
+  no longer green. A hint names the missing step "4 · Mark turn done".
+
+### GodPlanets V1.0.15
+
+Field of the Interdictor, after the tests of Darian_Sturmfels (PlanetsCon LIVE 2026):
+
+- A lighter ship moves on in the field as long as it comes closer, and stops at the point of its course nearest to the
+  centre. This also holds for ships that only fly into it. Simulation and warning now work this way.
+- A tow that flies into a field breaks at the edge: the towed ship stays there, the tower goes on ("TOW BREAKS at
+  field"). This also holds in own fields.
+- `Alt+E` no longer reports ships as held in the fields of friends.
+
+### GodPlanets V1.0.14
+
+- **Suite:** the games have colours (white, yellow, red, green) and an envelope for messages, see the overview of the
+  suite.
+- **Interdictor, `Alt+A`** instead of `Alt+E`: the table only shows on the key, in two halves (warp 1-5 and 6-9). So
+  there is more room below the ship for the foreign ships, also those last seen up to three turns ago ("seen T12").
+  `Alt+E` is for the escape points again.
+- **Warnings at the Interdictor:** waypoint set, but the field keeps the ship; no fuel; less fuel than one turn at full
+  warp burns.
+- **Setting a waypoint** switches the Interdictor of the Empire to Dark Sense, of other races to Sensor Sweep, if the
+  mission was Interdict, Exploration or Sensor Sweep. Other missions stay.
+- **Missions of planets.nu** stand in the mission list itself (`M`), without "NU-Ext.Misn.".
+
+### GodPlanets V1.0.13
+
+- **Aggregator Class Interdictor (planets.nu):** below the ship list you see whether the field is on, in red also what is
+  missing. The table gives the radius (ly), the mass limit (kt) and the number of foreign ships held for each warp; the
+  warp that is set is highlighted, the best one green. Below it the ships: held, "STOPPED" (its course leads away), the
+  warp that would hold it, or too heavy.
+- **On the map:** red rings round held ships, yellow ones round ships the field could hold, grey ones round ships that
+  are too heavy. A field that is off is dashed yellow.
+- **`Alt+E`** shows all ships for each warp; `Enter` now sets the warp and the Interdict mission together.
+- **Warning `S-IntrOff`** in `Shift+F11` if the field is off although there are ships in reach. With the field on the ship
+  also stays in forecast and simulation. Players with Safe Passage are not held.
+- **Suite:** when there is a new turn on planets.nu, the game no longer says "done" but "new turn".
+
+### GodPlanets V1.0.12
+
+- **Turn checker built in:** c2check by Stefan Reuther checks turns for THost, PHost and PlanetsCentral before uploading;
+  no separate program is needed. It also works when VPA has deleted the result file after unpacking it (the default) –
+  until now the check was skipped then.
+
+### GodPlanets V1.0.11
+
+- **Simulation, "PLANNED":** orders of an earlier plan are given again in every simulation. Below the ships, planet, base
+  and ship now show what is planned there, for example "To ship 105: 1507 MC, 70 Du".
+- **Drop a plan:** in the simulation `Del` drops all planned orders after a question. If an old plan is kept, the question
+  after `+` says so; `D` drops it and starts new. The real orders stay.
+
+### GodPlanets V1.0.10
+
+- **`Shift+F` off:** the double line in front goes together with the column "F'cast".
+
+### GodPlanets V1.0.9
+
+- **Starbase:** the screen is built like planet and ship: aligned colons, on the right "F'cast" and the next turn for
+  defense, damage and fighters, and next to them minerals, supplies and money of the planet, now and in the next turn.
+- **Storage of the base:** hulls, engines and weapons with their whole names.
+- **Future ships at the bottom of the map:** whole names, each in the colour of its race, shortened if there is no room.
+- **`Shift+F` at the base** no longer drops the selection.
+
+### GodPlanets V1.0.8
+
+- **`Shift+F` off:** of the two columns only "F'cast" goes away. The next turn (for example T14) always stays, for planets,
+  ships and while moving cargo.
+
+### GodPlanets V1.0.7
+
+- **`Shift+F` switches the whole forecast:** "F'cast" and the next turn for planets, ships and while moving cargo, and the
+  ships of the next turn at the bottom of the map. Off: no columns, the happiness stands in `{}` again. It is on in new
+  games. For a ship under PHost with remote control `Shift+F` sets the remote control; switch the forecast on the map
+  before.
+- **Distance:** the lines of the table end with the column Fuel.
+
+### GodPlanets V1.0.6
+
+- **Moving cargo:** "F'cast" and the next turn stay and follow every change. They show the side that is underlined, ship or
+  planet; `Tab` switches. The name left of the columns says which one it is.
+- With an overloaded ship cargo went in the wrong direction; fixed.
+
+### GodPlanets V1.0.5
+
+- **Planet screen:** natives and colonists are shown in clans, without the two zeros at the end. The happiness of the next
+  turn stands only in the last column. For foreign planets without this column it stays in `{}`.
+
+### GodPlanets V1.0.4
+
+- **Planet and ship screen:** two new columns on the right. "F'cast" shows what changes until the next turn, the last
+  column (orange, for example T14) what is there then. For a planet the cargo of your ships in orbit is counted in, as
+  the forecast always did. They follow at once when you change taxes, mines, factories and defense.
+- The forecast of layer `F` no longer stands on the star map for planets and ships. The ships of the next turn stay at the
+  bottom of the map.
+- All colons stand in one column. New for planets: megacredits and supplies together ("MC + Sup").
+- The letters of the map layers (`Shift` + letter) stand in one row, in the order of the alphabet.
+- **Long names:** names of ships and hulls in full length. Long ship names from planets.nu from the next download on.
+- **Better forecast:** the change of the happiness was counted twice, so growth or income was missing although the
+  happiness is high enough. Planets without natives wrongly lost mines and factories in the forecast.
+
+### GodPlanets V1.0.3
+
+- **Wide screen:** VPA always fills the whole screen, there is nothing to set. The panel on the right is wider and has the
+  same width everywhere, the star map gets the rest. On a 4:3 screen the map is narrower instead. Build screen, scores,
+  diplomacy, fights and the other full pages stand in the middle for now.
+- **`K` at an own planet and in the planet manager (`Alt+R`):** a box for factories, mines, defense and taxes. Each value is
+  automatic, a number of your own, "all" (`M`) or stays as it is (`S`). What you do not set is planned by the automatic
+  every turn as before. Your values hold for all turns and stand in yellow beside the `K`. At the planet `Enter` works at
+  once. `K` in the box puts the whole planet by hand or back.
+- **randmax.ini:** when it is read, lines with "keep" become your own values for factories, mines and defense.
+
+### GodPlanets V1.0.2
+
+- **planets.nu, ion storms uncover:** ships with a cloak mission in a storm, even a weak one, show a red "ION DECLOAK". If
+  a ship flies cloaked into a storm it says "INTO ION: DECLOAK" (uncovered in the turn after). In Common Mistakes
+  (`Shift+F11`) the lines are "S-Decloak" and "S-IntoIon", with the voltage. Not for ships with an advanced cloak.
+- **Settings:** the lines for vpa64.exe, Perl, c2nu, Randmax and Randgen are gone, because everything is built in. They
+  do no harm in an existing VPA64SUITE.INI.
+- **New pictures:** ships, planets and the starbase come from Planets VCR Sim by Kecupo, with his permission. They are
+  shown in full resolution in the build screen, the fleet report, the simulator and in fights.
+- **Sizes:** in the build screen and the fleet report every ship nearly fills its frame. In fights and in the simulator
+  small ships are smaller than large ones. The ships face each other.
+- **planets.nu:** ships above number 105 show their own picture if there is one, others that of their basic model.
+- **Fights:** a starbase looks like a starbase. Only the explosion is left of a destroyed ship. Beams spread over the
+  whole height of flat ships, too.
+- An old `RESOURCE.PLN` in the folder `vpa64` is no longer needed.
+
+### GodPlanets V1.0.1
+
+- **Alt-B** shows under "Tech needed" the tech levels that hull, engine, beams and tubes really need.
+- **planets.nu, Tow:** megacredits that were set for a ship in the browser and taken back in VPA64 no longer count twice when
+  the ship is then set to Tow.
+- **planets.nu, Bloodfang Corruptor:** the enemy (except the Federation) starts the fight with uncharged beams and tubes, in
+  the simulator and in replays. In the simulator it also has two fighter bays less.
+- **planets.nu, Cyborg:** a changed limit of the native tax is respected.
+- **planets.nu, a race that plays more than once:** sensor sweeps, distress calls and surrenders give the planet to the right
+  player if he is known already.
+- **planets.nu, Mine Info:** "Safe with FC" shows the friendly code of a foreign field when one of your ships was granted
+  safe passage with it. From the next fetched turn on.
+- **After an update:** if the old core is still in the folder, GodPlanets says so and does not start VPA64 with it.
+
+### GodPlanets V1.0.0
+
+- VPA64 4.1.85 and the suite in one program for Windows and Linux, without Perl and without a separate `vpa64.exe`.
+
+### VPA64 4.1.85 and before
 
 What changed in VPA64 itself, newest first. All details are in
 `vpa64\README.txt`.
@@ -1221,6 +1550,7 @@ What changed in VPA64 itself, newest first. All details are in
 - Randmax: Steffen Pietsch and Thomas Voigt; V3.4 for planets.nu: Quapla.
 - Randgen: Thomas Voigt, V1.4.11 Hantig Dacian.
 - The planet manager follows the idea of Randmax and Randgen, without their code.
+- Pictures of ships, planets and the starbase: Planets VCR Sim by Kecupo, with his permission; colours of the planets adapted.
 - Small font: Little Character, (c) 2025 S M Astrid Bin, SIL OFL 1.1.
 - c2nu.pl, c2connect.pl: Stefan Reuther.
 - PHost combat, c2check and the other PHost parts (PCC2/PCC2ng): Stefan Reuther
@@ -1239,8 +1569,7 @@ some parts keep their authors' license. All texts: folder `licenses`.
 - Parts of VPA64 4.1.73 derived from PCC2/PCC2ng (friendly code list
   `FCODES.TXT`, diplomacy, turn signature, `UTIL.DAT` records, PHost rules for
   simulator, movement and chunnel): also PCC II License Terms.
-- Turn checker c2check (not included, `src\c2check` builds it): PCC II License Terms, (c) Stefan
-  Reuther & contributors, from PCC2ng/afl
+- Turn checker c2check: PCC II License Terms, (c) Stefan Reuther & contributors, from PCC2ng, adapted for GodPlanets
   (`licenses/LICENSE-PCC2.txt`).
 - Taken from VPA-Linux (fixes, ion storm rules, repair reports, Cyrillic help
   font): (c) 2026 Pablo Romano Gómez, MPL 2.0; every place is marked with the

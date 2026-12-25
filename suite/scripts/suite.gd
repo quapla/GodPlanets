@@ -187,7 +187,7 @@ func program_dir(kind: String) -> String:
 	var d := abs_path({"vpa": vpa64}[kind]).get_base_dir()
 	if not builtin(kind):
 		return d
-	var need := "RESOURCE.PLN" if kind == "vpa" else ""
+	var need := "PICTURES.GP" if kind == "vpa" else ""
 	var fallback := ""
 	for c in [d, base_dir + "vpa64", base_dir + "resources", base_dir.trim_suffix("/")]:
 		if not DirAccess.dir_exists_absolute(c):
@@ -227,10 +227,10 @@ func set_status(g: Dictionary, st: String) -> void:
 func status_text(st: String) -> String:
 	var de := {"neu": "neu", "uebernommen": "übernommen", "geholt": "geholt", "gespielt": "gespielt",
 		"gesendet": "gesendet", "ueberarbeitet": "überarbeitet", "hostlauf": "Hostlauf", "fertig": "fertig",
-		"geaendert": "geändert", "geaendert-fertig": "geändert, war fertig"}
+		"geaendert": "geändert", "geaendert-fertig": "geändert, war fertig", "neuer-zug": "neuer Zug"}
 	var en := {"neu": "new", "uebernommen": "imported", "geholt": "fetched", "gespielt": "played",
 		"gesendet": "sent", "ueberarbeitet": "revised", "hostlauf": "host run", "fertig": "done",
-		"geaendert": "changed", "geaendert-fertig": "changed, was done"}
+		"geaendert": "changed", "geaendert-fertig": "changed, was done", "neuer-zug": "new turn"}
 	var m: Dictionary = en if L.is_en() else de
 	return m.get(st, st)
 
@@ -241,8 +241,8 @@ func was_ready(g: Dictionary) -> bool:
 
 ## 0.59: "info --brief" also says which players are marked done.  When the own
 ## turn lies on planets.nu as done, it counts as done here too - also when it
-## was marked in the browser or fetched again since.  Never the other way
-## round.  True = the server has the turn of this folder as done.
+## was marked in the browser or fetched again since.  The other way round only
+## when there is a newer turn.  True = the server has the turn of this folder as done.
 func sync_ready(g: Dictionary, info: String) -> bool:
 	var turn := 0
 	var ready := false
@@ -253,6 +253,9 @@ func sync_ready(g: Dictionary, info: String) -> bool:
 			turn = int(line.substr(10))
 		elif line.begins_with(mine):
 			ready = line.substr(mine.length()) == "1"
+	# GodPlanets 1.0.13: "done" belongs to the turn of this folder; the host has made a newer one
+	if turn > local_turn(g) and local_turn(g) > 0 and was_ready(g):
+		set_status(g, "geaendert" if g["status"] == "geaendert-fertig" else "neuer-zug")
 	if not ready or turn <= 0 or turn != local_turn(g):
 		return false
 	if not was_ready(g):
@@ -320,9 +323,41 @@ func new_msg_there(g: Dictionary) -> bool:
 	return m > 0 and m > seen_msg(g)
 
 
+## GodPlanets 1.0.14: what the colour of a game says
+##   new     a new turn is ready to be fetched
+##   open    played, but not sent since the last change - on planets.nu (1.0.16): or not marked done
+##   urgent  not sent / marked done (played or only fetched) and the host runs within 2 hours
+##   sent    played and sent - on planets.nu: and marked done
+##   ""      fetched, not played yet
+const URGENT_MIN := 120
+
+func light(g: Dictionary) -> String:
+	if new_turn_there(g) or g["status"] == "neuer-zug":
+		return "new"
+	var uploaded: bool = g["status"] in ["gespielt", "gesendet", "ueberarbeitet"]
+	if g["status"] in ["hostlauf", "fertig"] or (uploaded and g["host"] != "NU"):
+		return "sent"
+	var open: bool = uploaded or g["status"] in ["geaendert", "geaendert-fertig"]
+	if open or g["status"] == "geholt":
+		var m := host_minutes(g)
+		if m >= 0 and m <= URGENT_MIN:
+			return "urgent"
+	return "open" if open else ""
+
+
+## minutes until the next host run, -1 = not known
+func host_minutes(g: Dictionary) -> int:
+	next_host(g)
+	return _host_min
+
+
+var _host_min := -1
+
+
 ## time until the next host run: NextHost from planets.nu first, else
 ## HostDays (Sun..Sat, a letter = host) and HostTime
 func next_host(g: Dictionary) -> String:
+	_host_min = -1
 	var nh: String = g["next_host_at"]
 	var now: float = Time.get_unix_time_from_system() + Time.get_time_zone_from_system()["bias"] * 60
 	if nh != "":
@@ -352,6 +387,7 @@ func next_host(g: Dictionary) -> String:
 
 
 func _fmt_mins(m: int) -> String:
+	_host_min = m
 	if m >= 1440:
 		return L.t("%d T %d h %02d min", "%d d %d h %02d min") % [m / 1440, (m % 1440) / 60, m % 60]
 	return "%d h %02d min" % [m / 60, m % 60]
@@ -413,7 +449,7 @@ func nu_ini_old(g: Dictionary) -> bool:
 	if not FileAccess.file_exists(fn):
 		return true
 	var t := FileAccess.get_file_as_string(fn).to_upper()
-	return t.find("[VCRS]") < 0 or t.find("[HULLSPECIAL]") < 0 or t.find("[RACEHULLS]") < 0 or t.find("NUINIFORMAT = 32") < 0
+	return t.find("[VCRS]") < 0 or t.find("[HULLSPECIAL]") < 0 or t.find("[RACEHULLS]") < 0 or t.find("NUINIFORMAT = 34") < 0
 
 
 func add_game(g: Dictionary) -> void:

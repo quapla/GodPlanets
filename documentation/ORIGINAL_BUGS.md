@@ -1,6 +1,6 @@
 # Fehler und historisches Verhalten des Originals
 
-**Seit 1.0.0 gilt der Quellstand VPA64 4.1.85.** Dort sind B1–B6, B8, B9, B11–B16, G1–G14, G16–G19, U5 und C9 behoben. Bekannte offene Fehler: README. Die Beschreibungen unten nennen das Verhalten und die Zeilen von 4.1.78.
+**Seit 1.0.0 gilt der Quellstand VPA64 4.1.85.** Dort sind B1–B6, B8, B9, B11–B16, G1–G14, G16–G19, U5 und C9 behoben. Mit 1.0.1 behoben: Techstufen in Alt-B, Tow mit zurückgenommenen MC, Disruption Field, Cyborg-Steuergrenze, Besitzer bei mehrfachen Rassen (siehe CHANGELOG). Die Beschreibungen unten nennen das Verhalten und die Zeilen von 4.1.78.
 
 Stand der Beschreibungen: VPA64 4.1.78, Quellen `orig/src78`. Gesammelt aus dem Lesen des Codes, den Kommentaren der Autoren, `README.txt`, `README-development.txt` und `change.txt`. Die Liste ist nicht vollständig; sie enthält nur, was belegt werden konnte.
 

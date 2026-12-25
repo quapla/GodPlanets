@@ -59,15 +59,31 @@ var vpa_screen: GPVpaScreen = null   ## GodPlanet: the built-in VPA64 while it r
 
 func _ready() -> void:
 	theme = _make_theme(Suite.gui_font)
-	get_window().title = "GodPlanets " + app_version		# 0.56
+	get_window().title = "GodPlanets V" + app_version		# 0.56
 	get_window().min_size = Vector2i(900, 600)
 	if Suite.dry_run:
 		get_window().title += L.t("   (Probelauf: Befehle werden nur angezeigt)", "   (dry run: commands are only shown)")
 	get_tree().auto_accept_quit = false	# GodPlanet: see _notification
 	L.changed.connect(_build)
 	_build()
+	if GPBuiltin.old_core() != "":
+		log_add(GPBuiltin.old_core_text(), C_RED)
+		_show_old_core.call_deferred()
 	if Suite.first_start:
 		_ask_language()
+
+
+## 1.0.1: the library of VPA is from another version
+func _show_old_core() -> void:
+	var d := AcceptDialog.new()
+	d.title = "GodPlanets"
+	d.dialog_text = GPBuiltin.old_core_text()
+	d.dialog_autowrap = true
+	d.min_size = Vector2i(620, 200)
+	add_child(d)
+	d.confirmed.connect(d.queue_free)
+	d.canceled.connect(d.queue_free)
+	d.popup_centered()
 
 
 ## GodPlanet: the built-in VPA64 would end with the suite - end it there first
@@ -80,7 +96,22 @@ func _notification(what: int) -> void:
 			get_tree().quit()
 
 
+## the colours change with the time, too (2 hours before the host run)
+var _lights_shown := ""
+var _lights_at := 0
+
+func _lights_now() -> String:
+	var s := ""
+	for g in Suite.games:
+		s += Suite.light(g) + ","
+	return s
+
+
 func _process(_d: float) -> void:
+	if list_box != null and Time.get_ticks_msec() - _lights_at > 30000:
+		_lights_at = Time.get_ticks_msec()
+		if _lights_now() != _lights_shown:
+			_fill_list()
 	if runner.running:
 		progress.value = fmod(Time.get_ticks_msec() / 12.0, 100.0)
 		status_label.text = status_label.get_meta("base", "") + "  " + str(runner.elapsed_s()) + " s"
@@ -186,7 +217,7 @@ func _build() -> void:
 	side.add_child(sv)
 	var title_row := HBoxContainer.new()
 	title_row.add_child(_label("GodPlanets", int(Suite.gui_font * 1.4)))
-	var ver := _label("  " + app_version, 0, C_DIM)
+	var ver := _label("  V" + app_version, 0, C_DIM)
 	ver.size_flags_vertical = Control.SIZE_SHRINK_END
 	title_row.add_child(ver)
 	sv.add_child(title_row)
@@ -368,7 +399,140 @@ func _mono() -> Font:
 	return f
 
 
+## GodPlanets 1.0.14: the colours of the games (Suite.light)
+const LIGHTS := {
+	"new": Color("#ffffff"),
+	"open": Color("#ffd84a"),
+	"urgent": Color("#ff5a4a"),
+	"sent": Color("#5fd38d"),
+	"": Color("#9fb0c8")}
+
+
+## a small envelope at the right of a game: unread = blinking, read = still, answered = with an arrow
+class Envelope extends Control:
+	var state := "read"
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if state == "unread":
+			var t := Timer.new()
+			t.wait_time = 0.6
+			t.autostart = true
+			t.timeout.connect(func(): modulate.a = 0.15 if modulate.a > 0.5 else 1.0)
+			add_child(t)
+
+	func _draw() -> void:
+		var c := {"unread": Color("#ffd84a"), "read": Color("#ffd84a"), "answered": Color("#5fd38d")}[state] as Color
+		var r := Rect2(Vector2(1, 1), Vector2(size.x - 2, size.y - 2))
+		if state == "answered":
+			r = Rect2(Vector2(1, 1), Vector2(size.x * 0.66, size.y - 2))
+			var y := size.y / 2
+			draw_line(Vector2(r.end.x + 2, y), Vector2(size.x, y), c, 2.0, true)
+			draw_polyline(PackedVector2Array([Vector2(size.x - 4, y - 4), Vector2(size.x, y), Vector2(size.x - 4, y + 4)]), c, 2.0, true)
+		if state == "read":                                             # 1.0.17: open, as in VPA
+			r = Rect2(Vector2(1, size.y * 0.36), Vector2(size.x - 2, size.y * 0.64 - 1))
+			draw_polyline(PackedVector2Array([r.position, Vector2(r.get_center().x, 0), Vector2(r.end.x, r.position.y)]), c, 1.6, true)
+		draw_rect(r, c, false, 1.6)
+		draw_polyline(PackedVector2Array([r.position, Vector2(r.get_center().x, r.position.y + r.size.y * 0.58), Vector2(r.end.x, r.position.y)]), c, 1.6, true)
+
+
+## the messages of other players: "" = none, "unread", "read" (at least one player waits for an answer), "answered".
+## Public ones and the diplomacy notes of the host need no answer
+func _mail_state(g: Dictionary) -> String:
+	if Suite.new_msg_there(g):
+		return "unread"
+	var seen := Suite.seen_msg(g)
+	for m in _chat(g):
+		if m[3] != "O" and _msg_is_new(m, seen) and m[4] != int(g["player"]):
+			return "unread"
+	var by := _mail_by_player(g)
+	return "" if by.is_empty() else "read" if by.values().has(false) else "answered"
+
+
+## GodPlanets 1.0.17: player -> has his last private message an answer?  The same rules as MailStates in Scores.cpp:
+## VPA64CHAT.TXT has the own messages without the receiver (0), VPA64CHAT.SNT or the copy in the turn messages tells it
+func _mail_by_player(g: Dictionary) -> Dictionary:
+	var txt := _mail_lines(g, "VPA64CHAT.TXT")
+	var snt := _mail_lines(g, "VPA64CHAT.SNT")
+	var out := _mail_lines(g, "VPA64CHAT.OUT")
+	var own: Array = txt.filter(func(x): return x.dir == "O" and x.id > 0)
+	var last := {}
+	for x in txt:
+		if x.dir != "I" or x.race < 1 or x.race == int(g["player"]) or x.key.begins_with("diplomaticcouncil"):
+			continue
+		if x.id == 0 and txt.any(func(y): return y.id > 0 and y.dir != "O" and y.race == x.race and _mail_same(x, y)):
+			continue
+		if not last.has(x.race) or _mail_after(x, last[x.race]):
+			last[x.race] = x
+	var res := {}
+	for r in last:
+		var to_r := func(x, y): return y.dir == "O" and y.id == 0 and y.race == r and _mail_same(x, y)
+		var done: bool = out.any(func(x): return x.race == r)          # waits for the upload
+		for x in txt:
+			if done or x.dir != "O" or not _mail_after(x, last[r]):
+				continue
+			if x.id > 0:
+				done = x.race == r or (x.race == 0 and (txt + snt).any(func(y): return to_r.call(x, y)))
+			elif x.race == r:
+				done = not own.any(func(y): return _mail_same(x, y))
+		for x in snt:                                                   # sent, but not yet seen on the board
+			done = done or (x.race == r and _mail_after(x, last[r]) and not own.any(func(y): return _mail_same(x, y)))
+		res[r] = done
+	return res
+
+
+func _mail_lines(g: Dictionary, name: String) -> Array:
+	var res := []
+	var fn := Suite.game_path(g).path_join(name)
+	if not FileAccess.file_exists(fn):
+		return res
+	var bias: int = Time.get_time_zone_from_system()["bias"] * 60
+	for line in _cp437(FileAccess.get_file_as_bytes(fn)).split("\n"):
+		var f := line.strip_edges(false, true).split("\t")
+		var x := {"id": 0, "turn": 0, "date": "", "dir": "O", "race": 0, "key": ""}
+		var k := 2
+		if name.ends_with(".TXT"):                                      # id, turn, date, I/P/O, race, text
+			if f.size() < 6:
+				continue
+			x.id = int(f[0]) if f[0].is_valid_int() else 0
+			x.turn = int(f[1])
+			x.date = f[2]
+			x.dir = f[3]
+			x.race = int(f[4])
+			k = 5
+		else:                                                           # (D date,) turn, race, text
+			if f[0].begins_with("D"):                                   # local time -> UTC as in the .TXT
+				x.date = Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_datetime_string(f[0].substr(1).replace(" ", "T") + ":00")) - bias, true).substr(0, 16)
+				f.remove_at(0)
+			if f.size() < 3:
+				continue
+			x.turn = int(f[0])
+			x.race = int(f[1])
+		var key := ""
+		for c in "".join(f.slice(k)).to_lower():
+			if (c >= "a" and c <= "z") or (c >= "0" and c <= "9"):
+				key += c
+				if key.length() >= 200:
+					break
+		x.key = key
+		res.append(x)
+	return res
+
+
+func _mail_same(a: Dictionary, b: Dictionary) -> bool:
+	return a.turn == b.turn and a.key != "" and b.key != "" and (a.key.contains(b.key.substr(0, 40)) or b.key.contains(a.key.substr(0, 40)))
+
+
+func _mail_after(a: Dictionary, b: Dictionary) -> bool:
+	if a.id > 0 and b.id > 0:
+		return a.id > b.id
+	if a.turn != b.turn:
+		return a.turn > b.turn
+	return a.date == "" or b.date == "" or a.date >= b.date
+
+
 func _fill_list() -> void:
+	_lights_shown = _lights_now()
 	for c in list_box.get_children():
 		c.queue_free()
 	if Suite.games.is_empty():
@@ -384,14 +548,24 @@ func _fill_list() -> void:
 		var badge := ""
 		if Suite.new_turn_there(g):
 			badge = L.t("  – NEU: Zug %d", "  – NEW: turn %d") % Suite.srv_turn[g["n"]]
-		elif Suite.new_msg_there(g):
-			badge = L.t("  – Nachricht", "  – message")
-		b.text = "%s%s\n%s %s%s · %s %s · %s" % [g["title"], badge, g["host"], g["hostid"], _race_tag(g), L.t("Zug", "turn"), Suite.game_turn(g), _over_tag(g) if _over_tag(g) != "" else Suite.status_text(g["status"])]
+		var over := _over_tag(g)
+		b.text = "%s%s\n%s %s%s · %s %s · %s" % [g["title"], badge, g["host"], g["hostid"], _race_tag(g), L.t("Zug", "turn"), Suite.game_turn(g), over if over != "" else Suite.status_text(g["status"])]
 		var on: bool = i == sel
 		b.add_theme_stylebox_override("normal", _box(Color("#1b2b47") if on else C_CARD, C_ACCENT if on else C_LINE, 10, 14))
 		b.add_theme_stylebox_override("hover", _box(Color("#20314f"), Color("#3a5a9a"), 10, 14))
-		if badge != "":
-			b.add_theme_color_override("font_color", C_OK if Suite.new_turn_there(g) else C_GOLD)
+		var state := Suite.light(g)
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			b.add_theme_color_override(c, C_DIM if over == L.t("beendet", "finished") else LIGHTS[state])   # 1.0.25: finished = grey
+		var mail := _mail_state(g)
+		if mail != "":
+			var e := Envelope.new()
+			e.state = mail
+			e.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+			e.offset_left = -40
+			e.offset_right = -14
+			e.offset_top = 10
+			e.offset_bottom = 28
+			b.add_child(e)
 		b.pressed.connect(func(): _select(i))
 		list_box.add_child(b)
 
@@ -432,6 +606,7 @@ func _show_game() -> void:
 	head_host.text = nh if nh != "" else "–"
 	cards["turn"].text = Suite.game_turn(g)
 	cards["status"].text = Suite.status_text(g["status"])
+	cards["status"].add_theme_color_override("font_color", LIGHTS[Suite.light(g)])
 	cards["server"].text = str(Suite.srv_turn.get(g["n"], "–")) if g["host"] == "NU" else "–"
 	cards["msg"].text = L.t("neu", "new") if Suite.new_msg_there(g) else "–"
 	var hint := ""
@@ -439,6 +614,8 @@ func _show_game() -> void:
 		hint = L.t("Auf planets.nu liegt Zug %d bereit – „Alles der Reihe nach“ holt und startet ihn.", "Turn %d is ready on planets.nu – “All in a row” fetches and starts it.") % Suite.srv_turn[g["n"]]
 	elif g["status"] in ["geaendert", "geaendert-fertig"]:
 		hint = L.t("In VPA64 wurde seit dem letzten Hochladen etwas geändert – „3 · Hochladen“.", "Something changed in VPA64 since the last upload – “3 · Upload”.")
+	elif g["host"] == "NU" and g["status"] in ["gespielt", "ueberarbeitet", "gesendet"]:
+		hint = L.t("Hochgeladen, aber noch nicht fertig gemeldet – „4 · Zug fertig melden“.", "Uploaded, but not marked done yet – “4 · Mark turn done”.")
 	var no_access: bool = not Suite.has_access(g)		# 0.53: an access key must be in the file
 	if hint == "" and no_access:
 		hint = L.t("Noch kein Zugang – „An-/Ummelden“.", "No access yet – “Log in / switch account”.")
@@ -568,6 +745,9 @@ func _launch(r: Runner, kind: String, workdir: String, exe: String, a: PackedStr
 			"c2nu", "c2connect":
 				return r.start_script(workdir, GPBuiltin.script_path(kind), kind, a.slice(1), hide_from - 1 if hide_from > 0 else hide_from)
 			"vpa":
+				if GPBuiltin.old_core() != "":
+					log_add(GPBuiltin.old_core_text(), C_RED)
+					return false
 				var core := GPBuiltin.new_core()
 				return core != null and r.start_core(core, kind, workdir, a, workdir)
 	return r.start(win(workdir), win(exe), a, hide_from, interactive)
@@ -575,6 +755,10 @@ func _launch(r: Runner, kind: String, workdir: String, exe: String, a: PackedStr
 
 ## VPA64 built in: its window stays open until the program ends
 func _run_vpa_screen(workdir: String, a: PackedStringArray) -> int:
+	if GPBuiltin.old_core() != "":		# 1.0.1: never with an old library
+		log_add(GPBuiltin.old_core_text(), C_RED)
+		_show_old_core()
+		return -1
 	log_add("> [" + workdir + "] vpa " + " ".join(a), C_DIM)
 	var core := GPBuiltin.new_core()
 	if core == null:
@@ -884,40 +1068,56 @@ func _start_watch(con: String, slog: String, w: Dictionary) -> void:
 		log_add(L.t("Windows/Virenscanner prüft das Programm noch … (Klick ins Fenster kann helfen)", "Windows/virus scanner is still checking the program … (clicking into the window may help)"), C_GOLD)
 
 
-## 0.56: the turn checker of PCC2ng (c2check, PCC II licence, tools\c2check.exe)
-## before a THost/PHost/PlanetsCentral turn goes out.  Only where a TRN and its
-## RST exist (planets.nu turns are no TRN files).  Returns false only when the
-## checker found errors and the player chose not to upload.
+## The turn checker of PCC2ng (c2check, built in since GodPlanets 1.0.12) before a
+## THost/PHost/PlanetsCentral turn goes out.  Needs the TRN and its RST or, as VPA
+## deletes the RST after unpacking it, the .dis files (planets.nu turns are no TRN
+## files).  Returns false only when it found errors and the player chose not to upload.
 func check_turn(g: Dictionary) -> bool:
-	var gd := Suite.game_path(g)
-	var exe := Suite.base_dir + ("tools/c2check.exe" if OS.get_name() == "Windows" else "tools/c2check")
 	if Suite.dry_run:
 		return true
-	var trn := gd.path_join("PLAYER%d.TRN" % g["player"])
-	var rst := gd.path_join("player%d.rst" % g["player"])
-	if not FileAccess.file_exists(exe):
+	var gd := Suite.game_path(g)
+	var p := int(g["player"])
+	var files := {}
+	for n in ["player%d.trn" % p, "player%d.rst" % p, "gen%d.dat" % p, "ship%d.dis" % p, "pdata%d.dis" % p, "bdata%d.dis" % p, "xyplan%d.dat" % p]:
+		_add_file(files, gd, n)
+	for n in ["xyplan.dat", "hullspec.dat", "engspec.dat", "beamspec.dat", "torpspec.dat", "truehull.dat"]:
+		for d in [gd, gd.get_base_dir(), Suite.base_dir, Suite.base_dir + "vpa64"]:
+			if not files.has(n):
+				_add_file(files, d, n)
+	if not files.has("player%d.trn" % p) or not (files.has("player%d.rst" % p) or files.has("ship%d.dis" % p)):
+		log_add(L.t("Zugprüfung übersprungen (kein Zug oder keine Daten des Ergebnisses im Spielordner).", "Turn check skipped (no turn or no data of the result in the game folder)."), C_DIM)
 		return true
-	if not FileAccess.file_exists(trn) or not FileAccess.file_exists(rst):
-		log_add(L.t("Zugprüfung übersprungen (keine RST/TRN im Spielordner).", "Turn check skipped (no RST/TRN in the game folder)."), C_DIM)
+	var core := GPBuiltin.new_core()
+	if core == null or not core.has_method("check_turn"):
 		return true
-	var specs := Suite.base_dir + "tools/specs"
-	var args := ["-r", str(g["player"]), gd]
-	if DirAccess.dir_exists_absolute(specs):
-		args.append(specs)
-	var rc := await run(gd, exe, args, L.t("Prüfe den Zug (c2check) …", "Checking the turn (c2check) …"))
-	var out := last_output
+	var res: Array = core.call("check_turn", p, files)
+	var rc := int(res[0])
+	var out := str(res[1])
+	var f := FileAccess.open(gd.path_join("check.log"), FileAccess.WRITE)
+	if f != null:
+		f.store_string(out.replace("\n", "\r\n"))
+		f.close()
 	if rc == 0:
 		log_add(L.t("Zugprüfung: keine Fehler gefunden.", "Turn check: no errors found."), C_OK)
 		return true
-	if out.contains("Check aborted") or out.contains("cannot handle"):
-		log_add(L.t("Zugprüfung: c2check kann dieses Spiel nicht prüfen (z. B. erweiterte Schiffsliste) – der Zug wird ungeprüft hochgeladen.", "Turn check: c2check cannot check this game (e.g. an extended ship list) – the turn is uploaded unchecked."), C_GOLD)
+	log_add(out)
+	if rc == 3:
+		log_add(L.t("Zugprüfung: Dieses Spiel lässt sich nicht prüfen (z. B. erweiterte Schiffsliste oder eine Datei fehlt) – der Zug wird ungeprüft hochgeladen.", "Turn check: this game cannot be checked (e.g. an extended ship list or a missing file) – the turn is uploaded unchecked."), C_GOLD)
 		return true
-	log_add(L.t("Zugprüfung: c2check meldet Fehler (Code %d) – Einzelheiten oben und in check.log im Spielordner.", "Turn check: c2check reports errors (code %d) – details above and in check.log in the game folder.") % rc, C_RED)
+	log_add(L.t("Zugprüfung: Fehler gefunden – Einzelheiten oben und in check.log im Spielordner.", "Turn check: errors found – details above and in check.log in the game folder."), C_RED)
 	if await _ask_yes(L.t("Zugprüfung", "Turn check"), L.t("Die Zugprüfung hat Fehler im Zug gefunden (siehe Bericht und check.log).\nDer Host könnte Befehle verwerfen oder den Zug ablehnen.\n\nTrotzdem hochladen?", "The turn check found errors in the turn (see the report and check.log).\nThe host may drop commands or reject the turn.\n\nUpload anyway?"), L.t("Trotzdem hochladen", "Upload anyway"), L.t("Abbrechen", "Cancel")):
 		log_add(L.t("Wird trotz der Fehler hochgeladen.", "Uploading despite the errors."), C_GOLD)
 		return true
 	log_add(L.t("Nicht hochgeladen – erst in VPA64 nachsehen.", "Not uploaded – have a look in VPA64 first."), C_GOLD)
 	return false
+
+
+## one file of a folder, whatever the case of its name
+func _add_file(files: Dictionary, dir: String, name: String) -> void:
+	for f in DirAccess.get_files_at(dir):
+		if f.to_lower() == name:
+			files[name] = FileAccess.get_file_as_bytes(dir.path_join(f))
+			return
 
 
 func do_upload(g: Dictionary) -> bool:
@@ -1863,7 +2063,7 @@ func _chat(g: Dictionary) -> Array:
 		var txt := f[5]
 		for j in range(6, f.size()):
 			txt += " " + f[j]
-		out.append([f[0], f[1], f[2], f[3], int(f[4]) if f[4].is_valid_int() else 0, txt])
+		out.append([f[0], f[1], _local_date(f[2]), f[3], int(f[4]) if f[4].is_valid_int() else 0, txt])
 	# 0.49: sent ones (VPA64CHAT.SNT, c2nu 0.4.38: "D<date time>" first) - unless the list has them
 	var snt := Suite.game_path(g).path_join("VPA64CHAT.SNT")
 	if FileAccess.file_exists(snt):
@@ -1887,6 +2087,14 @@ func _chat(g: Dictionary) -> Array:
 			out.append(["s", f[0], date, "O", int(f[1]) if f[1].is_valid_int() else 0, txt])
 		out.sort_custom(func(a, b): return int(a[1]) < int(b[1]) if int(a[1]) != int(b[1]) else str(a[2]) < str(b[2]))
 	return out
+
+
+## 1.0.17: "2026-12-23 13:39" from UTC (VPA64CHAT.TXT) to local time, as VPA64CHAT.SNT has it
+func _local_date(s: String) -> String:
+	if s.length() != 16:
+		return s
+	var bias: int = Time.get_time_zone_from_system()["bias"] * 60
+	return Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_datetime_string(s.replace(" ", "T") + ":00")) + bias, true).substr(0, 16)
 
 
 func _msg_is_new(m: Array, seen: int) -> bool:
@@ -1970,6 +2178,7 @@ func _messages_dialog(g: Dictionary) -> void:
 	Suite.mark_seen(g)
 	d.confirmed.connect(d.queue_free)
 	d.popup_centered()
+	_fill_list()
 	_show_game()
 
 
@@ -2339,7 +2548,9 @@ func check_setup_text() -> String:
 	var out := PackedStringArray([L.t("Prüfung der Einstellungen in ", "Checking the settings in ") + Suite.INI_NAME + ":"])
 	var chk := func(what: String, kind: String, p: String, needed: bool) -> void:
 		var path := Suite.exe_path(p)
-		if Suite.builtin(kind):
+		if kind == "vpa" and Suite.builtin(kind) and GPBuiltin.old_core() != "":
+			out.append(L.t("  FEHLER  ", "  ERROR   ") + what + ": " + GPBuiltin.old_core_text().replace("\n\n", " "))
+		elif Suite.builtin(kind):
 			out.append("  ok      " + what + L.t(": eingebaut", ": built in"))
 		elif FileAccess.file_exists(path):
 			out.append("  ok      %s: %s" % [what, win(path)])
@@ -2356,12 +2567,15 @@ func check_setup_text() -> String:
 	var gdir := Suite.abs_path(Suite.games_dir)
 	out.append((L.t("  ok      Spieleordner: ", "  ok      games folder: ") if DirAccess.dir_exists_absolute(gdir) else L.t("  FEHLT   Spieleordner: ", "  MISSING games folder: ")) + win(gdir))
 	var vdir := Suite.program_dir("vpa")
-	if vdir != "" and FileAccess.file_exists(vdir.path_join("RESOURCE.PLN")):
-		out.append("  ok      RESOURCE.PLN: " + win(vdir.path_join("RESOURCE.PLN")))
-	elif FileAccess.file_exists(Suite.base_dir + "RESOURCE.PLN"):
-		out.append("  ok      RESOURCE.PLN: " + win(Suite.base_dir + "RESOURCE.PLN"))
+	var pics := ""
+	for p in ["PICTURES.GP", "RESOURCE.PLN"]:		# V1.0.2: PICTURES.GP; the old picture file still works without it
+		for d in [vdir, Suite.base_dir.trim_suffix("/")]:
+			if pics == "" and d != "" and FileAccess.file_exists(d.path_join(p)):
+				pics = d.path_join(p)
+	if pics != "":
+		out.append(L.t("  ok      Bilder: ", "  ok      pictures: ") + win(pics))
 	else:
-		out.append(L.t("  FEHLT   RESOURCE.PLN: ", "  MISSING RESOURCE.PLN: ") + win(vdir.path_join("RESOURCE.PLN")) + L.t("  (ohne sie startet VPA64 nicht)", "  (VPA64 does not start without it)"))
+		out.append(L.t("  FEHLT   PICTURES.GP: ", "  MISSING PICTURES.GP: ") + win(vdir.path_join("PICTURES.GP")) + L.t("  (ohne sie startet VPA64 nicht)", "  (VPA64 does not start without it)"))
 	if need_perl and not FileAccess.file_exists(Suite.exe_path(Suite.perl)):
 		out.append(L.t("  Hinweis: Perl braucht man für planets.nu und PlanetsCentral. Ein portables Perl\n  nach perl\\ entpacken (siehe perl\\LIESMICH.txt), den Pfad bei \"Perl=\" eintragen\n  oder Perl in den Suchpfad (PATH) aufnehmen.",
 			"  Note: Perl is needed for planets.nu and PlanetsCentral. Unpack a portable Perl\n  into perl\\ (see perl\\LIESMICH.txt), enter its path at \"Perl=\"\n  or add Perl to the search path (PATH)."))
@@ -2412,9 +2626,9 @@ func _about_dialog() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	d.add_child(v)
-	v.add_child(_label("GodPlanets " + app_version, int(Suite.gui_font * 1.3)))
+	v.add_child(_label("GodPlanets V" + app_version, int(Suite.gui_font * 1.3)))
 	var credits := _label("Rewrite (C) 2026 by Steffen Frey (Quapla)\nVPA (c) Alex V. Ivlev, VPA Team\n"
-		+ L.t("Stand: VPA64 4.1.85, c2nu 0.4.45", "State: VPA64 4.1.85, c2nu 0.4.45"), 0, C_DIM)
+		+ L.t("Hervorgegangen aus VPA64 4.1.85 und c2nu 0.4.45", "Grown out of VPA64 4.1.85 and c2nu 0.4.45"), 0, C_DIM)
 	v.add_child(credits)
 	var files := license_files()
 	var names := files.keys()

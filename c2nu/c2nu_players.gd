@@ -1,6 +1,6 @@
 # c2nu_players.gd - command players: public profiles (VPA64PLAYERS.INI)
 #
-# Port of c2nu.pl 0.4.45 to GDScript (Godot 4.5) for GodPlanet. Function names are
+# Port of c2nu.pl 0.4.46 to GDScript (Godot 4.5) for GodPlanet. Function names are
 # those of the original in snake_case, in the original order within each section.
 # Behaviour, texts and files are those of the original, including its faults
 # (see PORTING.md).
@@ -262,6 +262,22 @@ func do_players() -> void:
 	if pl_asked and not pl_answers:
 		http_fail("no valid answer for any player - VPA64PLAYERS.INI not changed")
 		return
+	# GodPlanets 1.0.22: who of them knows whom: "player:games" with C championship, M melee, T team game
+	var knows := {}
+	for s: Array in sec:
+		var l := []
+		for q: Array in sec:
+			if s[0] == q[0] or not hist.has(s[0]) or not hist.has(q[0]):
+				continue
+			var t := pl_together(hist[s[0]], hist[q[0]], gid)
+			if t.is_empty():
+				continue
+			var kinds := ""
+			for k: Array in [["C", "(?i)championship"], ["M", "(?i)melee"], ["T", "(?i)\\bteams?\\b"]]:
+				if t.any(func(x: String) -> bool: return m(join_(",", split_(",", x).slice(8)), k[1]) != null):
+					kinds += k[0]
+			l.append("%s:%d%s" % [S(pl_key(parsed_reply, q[0])), t.size(), kinds])
+		knows[s[0]] = join_(",", l)
 	# 0.4.33: the games played together with each of the others
 	for s: Array in sec:
 		var id: String = s[0]
@@ -270,6 +286,8 @@ func do_players() -> void:
 			s[1].append("Together = %d" % t.size())
 			for i in t.size():
 				s[1].append("T%d = %s" % [i + 1, t[i]])
+		if hist.has(id):
+			s[1].append("Knows = " + knows[id])
 		o.append("[" + S(pl_key(parsed_reply, id)) + "]")
 		o.append_array(s[1])
 		o.append("")

@@ -25,6 +25,7 @@ RACES = [  # 30 / 20 / 12 Zeichen
  ("The Juniper Rebels", "The Junipers", "Juniper"),
  ("The Kestrel Colonies", "The Kestrels", "Kestrel")]
 HULLN = ["Scout","Freighter","Escort","Frigate","Destroyer","Cruiser","Carrier","Tanker","Battleship","Transport"]
+PICS = [9,10,13,14,16,18,6,29,7,20,11,15,17,12,31,32,19,33,11,5,45,46,47,49,50,55,54,58,60,59,57,56,61,66,68,62,63,65,64,67,69,72,73,74,74,76,77,78,47,79,86,84,84,85,87,88,89,90,97,98,99,100,101,102,104,104,103,105,106,107,108,109,110,112,113,114,86,117,118,122,120,119,121,123,124,128,129,131,132,133,134,135,136,137,140,141,142,143,144,146,148,147,149,33,33]   # picture numbers of the standard ship list
 SYL1 = ["Al","Be","Cor","Dra","El","Fen","Gor","Hel","Is","Jun","Kal","Lor","Mir","Nor","Or","Pel","Quo","Rin","Sol","Tar"]
 SYL2 = ["dan","vos","mir","tek","lun","rax","sen","dor","phi","gar"]
 
@@ -73,7 +74,7 @@ def spec_files(rnd):
         beams_n = 0 if kind in ("Freighter", "Transport") else min(10, size)
         bays = size if kind == "Carrier" else 0
         launch = 0 if bays or not beams_n else min(10, size//2)
-        d = NS(id=i, name="%s Class %s %d" % (SYL1[i % 20] + SYL2[i % 10], kind, i), pic=i,
+        d = NS(id=i, name="%s Class %s %d" % (SYL1[i % 20] + SYL2[i % 10], kind, i), pic=PICS[i-1] if i<=105 else 111,
                T=10 + 8*size, D=5 + 6*size, M=4 + 7*size, fuel=fuel, crew=10 + 40*size, eng=eng_n,
                mass=30 + 35*size, tech=min(10, size), cargo=cargo, bays=bays, launch=launch, beams=beams_n, cost=20 + 45*size)
         hulls.append(d)

@@ -5,17 +5,6 @@
 ; Pfade: relativ zum Ordner der Suite oder absolut (D:\VGAP\...).
 
 [Global]
-; Perl-Programm fuer c2nu.pl und c2connect.pl.
-;   perl.exe                        = das mitgelieferte Perl (perl\perl\bin), sonst Suchpfad
-;   perl\perl\bin\perl.exe          = das mitgelieferte Perl, fest eingetragen
-;   C:\Strawberry\perl\bin\perl.exe = ein eigenes Perl (voller Pfad)
-Perl=perl.exe
-; Skript fuer planets.nu (Host=NU). Vorgabe: c2nu\c2nu.pl
-C2nu=c2nu\c2nu.pl
-; Skript fuer PlanetsCentral (Host=PCC). Vorgabe: c2nu\c2connect.pl
-C2connect=c2nu\c2connect.pl
-; VPA64. Vorgabe: vpa64\vpa64.exe
-Vpa64=vpa64\vpa64.exe
 ; Editor fuer [P]. Beispiele: notepad.exe, notepad++.exe, oder voller Pfad
 Editor=notepad.exe
 ; Ordner mit den Spielverzeichnissen. Vorgabe: games   Beispiel: D:\VGAP

@@ -63,14 +63,27 @@ w("games/ALPHA/VPA64PLAYERS.INI", players([
   (4, "newcomer", 4, []), (5, "olddata", 5, None)]))
 w("games/BETA/VPA64PLAYERS.INI", players([
   (1, "Anna", 3, ["13,Sector X,idropped,3,5,8,2,11,Standard", "16,Sector Q,other,9,0,10,0,8,Big"]), (2, "myself", 2, [])]))
-w("games/ALPHA/VPA64NU.INI", "[GAME]\nTurn=17\nRace=1\nNuIniFormat = 32\n[VCRS]\n[HULLSPECIAL]\n[RACEHULLS]\n")
-w("games/BETA/VPA64NU.INI", "[GAME]\nTurn=9\nRace=6\nNuIniFormat = 32\n")
+w("games/ALPHA/VPA64NU.INI", "[GAME]\nTurn=17\nRace=1\nNuIniFormat = 34\n[VCRS]\n[HULLSPECIAL]\n[RACEHULLS]\n")
+w("games/BETA/VPA64NU.INI", "[GAME]\nTurn=9\nRace=6\nNuIniFormat = 34\n")
 w("games/ALPHA/c2rst.txt", "{}")
 w("games/ALPHA/c2nu.ini", "user=tester\napikey=test-only\n")
 w("games/ALPHA/VPA64CHAT.TXT", b"5\t16\t2026-12-01\tI\t2\tHello there\r\n6\t17\t2026-12-02\tP\t3\tGr\x81\xe1e an alle\r\nm1\t17\t\tI\t2\tnote\r\n")
-w("games/GAMMA/PLAYER3.TRN", "GOOD"); w("games/GAMMA/player3.rst", "R")
-w("games/DELTA/PLAYER3.TRN", "BAD"); w("games/DELTA/player3.rst", "R")
-w("tools/c2check", '#!/bin/sh\nif grep -q BAD "$3/PLAYER3.TRN"; then echo "Checksum error"; exit 1; fi\necho ok\n', True)
+# GAMMA: a good turn, only the unpacked result as VPA leaves it; DELTA: a tax of 200 %, with the RST
+import struct, subprocess, tempfile
+t = tempfile.mkdtemp(); subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "../gamedata/make_testgame.py"), t + "/s", "--host", "thost", "--second", "3"], check=True, stdout=subprocess.DEVNULL)
+rst = open(t + "/s/PLAYER3.RST", "rb").read(); at = [x - 1 for x in struct.unpack_from("<8i", rst)]
+part = lambda k, size: rst[at[k]:at[k] + 2 + size * struct.unpack_from("<H", rst, at[k])[0]]
+stamp = rst[at[6]:at[6] + 18]; planet = struct.unpack_from("<H", rst, at[2] + 4)[0]
+def trn(*cmds):
+    tab, body, pos = b"", b"", 28 + (1 + 4 * len(cmds) if cmds else 0)
+    for c in cmds: tab += struct.pack("<i", pos + len(body) + 1); body += c
+    return struct.pack("<hi18shh", 3, len(cmds), stamp, 0, sum(stamp)) + (b"\0" + tab if cmds else b"") + body + bytes(256)
+for g in ("GAMMA", "DELTA"):
+    for n in ("XYPLAN", "HULLSPEC", "ENGSPEC", "BEAMSPEC", "TORPSPEC", "TRUEHULL"): w(f"games/{g}/{n}.DAT", open(f"{t}/s/{n}.DAT", "rb").read())
+w("games/GAMMA/PLAYER3.TRN", trn(struct.pack("<hhh", 32, planet, 5))); w("games/GAMMA/GEN3.DAT", stamp + bytes(139))
+for n, k, size in (("SHIP", 0, 107), ("PDATA", 2, 85), ("BDATA", 3, 156)): w(f"games/GAMMA/{n}3.DIS", part(k, size))
+w("games/DELTA/PLAYER3.TRN", trn(struct.pack("<hhh", 32, planet, 200))); w("games/DELTA/player3.rst", rst)
+subprocess.run(["rm", "-r", t])
 w("Planets VCR Sim.exe", "x")
 z = zipfile.ZipFile(os.path.join(d, "games/startup.zip"), "w")
 z.writestr("REG.KEY", "key"); z.writestr("sub/a.txt", "a"); z.writestr("VPA64NU.INI", "new"); z.writestr("../evil.txt", "no"); z.close()

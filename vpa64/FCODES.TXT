@@ -10,7 +10,9 @@
 ;         a alchemy ship only, c capital ship only, u not special (only
 ;         listed), -x all races but x, +x only race x (x = 1..9,a,b).
 ;         VPA64 extension (must come before -x/+x): P = PHost only,
-;         T = THost only (not PHost, not planets.nu).
+;         T = THost only (not PHost, not planets.nu),
+;         V = THost and PHost, N = planets.nu only, C = planets.nu Campaign
+;         game with the advantage Energy Defense Field (GodPlanets 1.0.25).
 ;         planets.nu only, and only while the game has the setting on
 ;         (VPA64NU.INI [SETTINGS]): R = fcodesrbx, B = fcodesbdx,
 ;         E = fcodesextraalchemy. In planets.nu games these are never made
@@ -49,7 +51,7 @@ btt,sc,Transfer torpedoes to ships at this location
 bum,p,Beam up money
 CCC,us+3,New %-3 Ship
 cln,sr-57,Clone ship when at starbase
-con,p,Get the HConfig settings
+con,Vp,Get the HConfig settings
 crc,Ts+9,(VPHOST) Construct Robot clans on ship
 DDD,us+4,New %-4 Ship
 dmp,br,Recycle parts not used for ship building ("Dump")
@@ -64,6 +66,7 @@ ee8,Ts-8,Cancel alliance with %8
 ee9,Ts-9,Cancel alliance with %9
 eea,Ts-a,Cancel alliance with %A
 eeb,Ts-b,Cancel alliance with %B
+EDF,Cp+a,Energy Defense Field: no attack from orbit
 EEE,us+5,New %-5 Ship
 ff1,Ts-1,Offer/accept alliance with %1
 ff2,Ts-2,Offer/accept alliance with %2
@@ -95,7 +98,7 @@ III,us+9,New %-9 Ship
 JJJ,us+a,New %-A Ship
 KKK,us+b,New %-B Ship
 lfm,sc+9ab,Load minerals for fighters and build them
-LFM,sc+9ab,Build fighters from minerals in cargo space
+LFM,Tsc+9ab,Build fighters from minerals in cargo space
 md0,src,Lay 100 torpedoes as mines
 md1,src,Lay 10 torpedoes as mines
 md2,src,Lay 20 torpedoes as mines
@@ -106,6 +109,7 @@ md6,src,Lay 60 torpedoes as mines
 md7,src,Lay 70 torpedoes as mines
 md8,src,Lay 80 torpedoes as mines
 md9,src,Lay 90 torpedoes as mines
+mda,Nsc,Lay all of your torpedoes as mines
 mdh,src,Lay half of your torpedoes as mines
 mdq,src,Lay a quarter of your torpedoes as mines
 mi1,src,Lay a %-1 mine field
