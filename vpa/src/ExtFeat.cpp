@@ -444,7 +444,7 @@ i32 TRound(double d) {
 }
 
 // Calculate one turn of mine decay and return resulting units.
-i32 DecayMineUnits(i32 units, Bool web) {
+i32 DecayMineUnits(i32 units, Bool web, i16 x, i16 y) {
   i32 DecayMineUnits_r;
   if (uVPAData::c.PHOST) {
     if (web) {
@@ -452,6 +452,8 @@ i32 DecayMineUnits(i32 units, Bool web) {
     } else {
       DecayMineUnits_r = rt::trunc_((double)((100.0f - (float)uVPAData::c.MineDecayRate) / 100.0f * (float)units));
     }
+  } else if (uVPAData::v.Addon.NU && uNuGame::NuFieldInNebula(x, y, units)) {      // 1.0.30: 15 instead of 5 %
+    DecayMineUnits_r = (i64)units - uExtFeat::TRound((double)(3.0f * (float)(web ? uVPAData::c.WebMineDecayRate : uVPAData::c.MineDecayRate) / 100.0f * (float)units)) - 1;
   } else if (web) {
     DecayMineUnits_r = (i64)units - uExtFeat::TRound((double)((float)uVPAData::c.WebMineDecayRate / 100.0f * (float)units)) - 1;
   } else {
@@ -464,15 +466,15 @@ i32 DecayMineUnits(i32 units, Bool web) {
 // The stored units are those of that turn (bit 2 of web: without that turn's
 // decay); one decay is added for every turn since.  An estimate: sweeping,
 // laying and explosions in between are unknown.
-i32 AgedMineUnits(i32 units, u8 web, i16 when) {
+i32 AgedMineUnits(i32 units, u8 web, i16 when, i16 x, i16 y) {
   i16 n;
   i32 AgedMineUnits_r;
   if ((web & 4) == 4) {
-    units = uExtFeat::DecayMineUnits(units, (web & 1) == 1);
+    units = uExtFeat::DecayMineUnits(units, (web & 1) == 1, x, y);
   }
   n = uVPAData::v.turn - when;
   while (n > 0 && units > 0) {
-    units = uExtFeat::DecayMineUnits(units, (web & 1) == 1);
+    units = uExtFeat::DecayMineUnits(units, (web & 1) == 1, x, y);
     --n;
   }
   AgedMineUnits_r = uAuxF::MaxL(units, 0);
@@ -1406,7 +1408,7 @@ void ShowConnections() {
   uptcgraph::OutTextXY(uScreen::MX0, 96, rt::PStr<255>(rt::sv(uStrF::NStr(uExtFeat::pc.dist0))));
   rt::sassign(s, rt::sv(uScreen::GetStr(uScreen::MX0, 96, 18)));
   uScreen::MouseOff();
-  uScreen::Clear(uScreen::MX0, 72, uScreen::SRX, 111);
+  uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 111);
   rt::val(rt::sv(s), d, a);
   if (a == 0) {
     uExtFeat::pc.tmpConnDist = d;
@@ -5410,7 +5412,7 @@ void NoteHeaderPlanet(i16 item) {
   if (number == 0 || number > uVPAData::NUM_PLANETS) {
     return;
   }
-  uScreen::Clear(uScreen::MX0, 72, uScreen::SRX, 113);
+  uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 113);
   uptcgraph::SetColor(uptcgraph::White);
   uptcgraph::OutTextXY(uScreen::MX0, 72, rt::cat(rt::lit("Planet "), rt::sv(uStrF::NStr(number))));
   uptcgraph::OutTextXY(uScreen::MX0, 80, rt::PStr<255>(rt::sv((*rt::nn(uVPAData::v.PlanName))[number])));
@@ -5475,7 +5477,7 @@ void NoteHeaderShip(i16 item) {
   if (number == 0 || number > uVPAData::NUM_SHIPS) {
     return;
   }
-  uScreen::Clear(uScreen::MX0, 72, uScreen::SRX, 113);
+  uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 113);
   h = rt::nn(rt::nn(uVPAData::v.TTurn)->data)->ship[number];
   if (h == nullptr || rt::nn(h)->when != uVPAData::v.turn) {
     return;

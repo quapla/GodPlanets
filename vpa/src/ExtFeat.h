@@ -64,8 +64,8 @@ void DrawNoteIcon(i16 x, i16 y, u8 c_);
 Bool HasNote(i16 item);
 Bool GetActList(i16 obj);
 i32 TRound(double d);
-i32 DecayMineUnits(i32 units, Bool web);
-i32 AgedMineUnits(i32 units, u8 web, i16 when);
+i32 DecayMineUnits(i32 units, Bool web, i16 x, i16 y);     // x,y: centre (planets.nu: three times the decay when it touches a nebula)
+i32 AgedMineUnits(i32 units, u8 web, i16 when, i16 x, i16 y);
 i16 MineRadius(i32 units);
 i32 SupplyProduction(uVPAData::PRec* p);
 Bool InStorm(uVPAData::IRec* ion, i16 sx, i16 sy);

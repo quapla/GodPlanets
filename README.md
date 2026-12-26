@@ -26,6 +26,8 @@ back. It also works with result files of THost and PHost. Nothing else has to be
 
 For an update, close GodPlanets, then unpack `GodPlanets-…-Windows-Update.zip` over the folder.
 
+For Android there is a test version (proof of concept): `GodPlanets-…-Android-Test.apk`.
+
 **Good to know**
 - The planet manager is automatic by default: in every new turn it sets taxes, buildings and friendly codes when VPA
   starts. In Alt-R, `A` switches the game to manual and `K` leaves out one planet.
@@ -76,6 +78,11 @@ File names and some buttons still say “VPA64”; it is the same thing.
   old access stays.
 - **Help files …** (bottom left) opens your collection of help files – see
   “Help files” under Settings.
+- **Export** makes one ZIP file of the selected game: the game folder with the database of VPA and the entries of the
+  list. With it you hand a game over to a replacement player or take it to another computer. **Import** creates the game
+  from it; if the folder is there already, a second one is added. Login, access key, backups and the registration are
+  not included. The registration goes along only if you tick the box for it – only for yourself. planets.nu and
+  PlanetsCentral: upload open orders first, then log in and fetch the turn on the other computer.
 - **Remove from list** asks: **Archive** (a ZIP to `old games` in the games
   folder or to `OldGamesDir`, then the game folder is deleted), **Delete**
   (without a backup, asked twice), **Only off the list** or **Cancel**.
@@ -132,8 +139,9 @@ Don't worry – you can't break anything, and everything important is here.
 
 - A **PC or laptop with a keyboard**: Windows 10 or 11, or Linux (64 bit, x86). VPA is operated with the keyboard; the
   mouse helps on the map.
-- There is no version for **phones, iPad, Android, Mac and Steam** yet; it is possible if there is demand. On the go
-  the web client remains your app; you make the main turn on the PC.
+- For **Android** (phone or tablet, 64 bit) there is a **test version**, a proof of concept: VPA is made for a keyboard
+  and a big screen. See [Android](#android-test-version).
+- There is no version for **iPhone, iPad, Mac and Steam** yet; it is possible if there is demand.
 - Your **planets.nu user name and password**, and the **number** of the
   game.
 
@@ -149,7 +157,7 @@ running, it stays open and tells you.
 |---|---|
 | Click a planet | click it, or `F7`, number, Enter |
 | Click a ship | click it, or `F8`, number, Enter |
-| Click the destination on the map | `Space`, move the mouse to the destination, `Ctrl+Enter` or a double click |
+| Click the destination on the map | `Space`, move the mouse to the destination, `Ctrl+Enter` or a double click; planet: edge of its warp well, once more: exactly the planet |
 | Warp slider | `w` |
 | Choose mission | `m` (at the ship) |
 | Primary enemy | `e` |
@@ -217,6 +225,16 @@ protected your PC”) because the program is not signed. Choose “More info” 
 something, better ask than switch it off.
 
 **Linux:** unpack `GodPlanets-…-Linux.tar.gz` into a folder of its own.
+
+#### Android (test version)
+
+Download `GodPlanets-…-Android-Test.apk` on the device, open it and allow the installation from this source. It is not in
+the Play Store. A hardware keyboard helps a lot.
+
+- **Tap** = click, **hold** = right button, **two fingers** = mouse wheel, **three fingers** = keyboard on the screen.
+- The **back gesture** is `Esc`. The red **X** in the upper left corner saves and leaves VPA (`Alt+X`).
+- With the access to all files your games lie in the folder `GodPlanets` next to `Download`.
+- **Export** and **Import** take a game from the PC to the phone and back. Play a game on one device at a time.
 
 **New version:** close GodPlanets completely, then unpack `GodPlanets-…-Windows-Update.zip` over the folder; on Linux
 take the `tar.gz` again. The update holds only what changed since the release before; if you skipped one, take the big
@@ -409,9 +427,9 @@ folder; it is created when needed.
 VPA looks for shared files (`PLANET.NM`, `RACE.NM`, `STORM.NM`,
 `BEAMSPEC.DAT`, `TORPSPEC.DAT`, `ENGSPEC.DAT`, `HULLSPEC.DAT`, `TRUEHULL.DAT`,
 `PICTURES.GP`) in this order: game directory, current directory, `vpa64\`,
-main folder of the suite. So the standard files from the old VGA Planets main
-folder can be copied once into the suite's main folder and then apply to all
-games that don't have their own. For planets.nu the files
+main folder of the suite. The files of `vpa64\` and the main folder apply to all games
+that don't have their own. GodPlanets does not bring them along: unpacking the result file
+or c2nu creates them, or they come from the folder of your VGA Planets. If the host uses its own map or ship list, its files belong in the game directory. For planets.nu the files
 come into the game directory by themselves on every fetch.
 
 ### Registering DOS Planets and WinPlan
@@ -425,12 +443,14 @@ a player reports (8 February 2023) that he sent Tim 15 US dollars for DOS Planet
 and had his registered version within a week. As he remembers, WinPlan costs 20 US dollars. Better ask by mail first
 whether this still holds.
 
-GodPlanets recognizes the registration by the registered `PLANETS.EXE` (DOS Planets) or by `REG.KEY` (WinPlan). Copy the
-file into the game folder, or into the main folder of the suite for all games.
+GodPlanets recognizes the registration by these files, in this order: `REG.KEY` (WinPlan), registered `PLANETS.EXE` (DOS
+Planets), `fizz.bin`. The first two may be in the game folder, in `vpa64` or, for all games, in the main folder of the
+suite; `fizz.bin` always in the game folder.
 
 **Key from PlanetsCentral:** with an account there you can have a key of your own (`fizz.bin`) made for free and download
 it in the file area under [My Keys](https://planetscentral.com/key.cgi). It is meant for PCC2 Web and many add-on
-programs, does not replace the original programs and must not be shared.
+programs, does not replace the original programs and must not be shared. Put it into the game folder as `fizz.bin`; it counts when
+neither a `REG.KEY` nor a registered `PLANETS.EXE` is found.
 
 ### Templates and backups
 
@@ -446,56 +466,45 @@ The ZIP backups in `<game>\ARCH` are complete, i.e. including `c2nu.ini` or
 
 ## What is new
 
-### GodPlanets V1.0.26
+### GodPlanets V1.0.31
 
-- List of codes (`?` in the code field): the `FCODES.TXT` that comes with the program is now up to date with it. With
-  V1.0.25 `mda` and `EDF` were missing there, and `con` and `LFM` still showed for planets.nu.
+- **Rebels:** carriers with tritanium, molybdenum and supplies on board build fighters without an order. Forecast, mass
+  and fuel now count it, with every host. With PHost `AllowBuildFighters` counts.
+- **Neutron star clusters (planets.nu):** ships and bases at your own colony in the radiation have 150 % shield in the
+  combat simulator. The base shows “neutrino -1PP”, the ship “up to 30% farther”. The range itself is not calculated
+  yet, planets.nu gives no formula.
+- **Way through mines (THost, PHost):** when the host reports how many light years a ship flew through mines, that part of
+  its last way is thick and red, also when an ion storm hides the field. `Alt+M` counts from the other end. Idea and
+  model: Pablo (promano), VPA-Linux.
+- **PHost, missions 24 and 32:** the forecast loads from the friendly planet and builds torpedoes (24) or fighters (32).
+- **PHost, experience:** chunnels count, training also with the same friendly code of ship and planet.
+- **Mine fields under an ion storm (THost, PHost)** are no longer forgotten.
+- **Alchemy (THost, PHost):** codes the host does not know count as no code.
+- **Reading a turn again (`/M`):** the trail of the ion storms stays.
 
-### GodPlanets V1.0.25
+### GodPlanets V1.0.30
 
-**Ion storm**
+- **Ships that are probably there (planets.nu):** you do not see foreign ships at planets. If one wins a fight there in
+  this turn, it now stands in the list with a yellow `?`, with weapons, damage and crew after the last fight, marked
+  “ASSUMED HERE”. Ships in sight that fought also get their weapons and state from the fight.
+- **Mine fields at a nebula (planets.nu):** they decay three times as fast. The forecast and the simulation now count it,
+  the field shows “Nebula: 3x”.
+- **Black hole (planets.nu):** mine fields and ion storms nearby show that they may drift towards it. planets.nu does not
+  say how far, so nothing is calculated.
+- **Campaign games:** with Advanced Cloning a clone goes before the normal build, so `S-NoCln_S` is gone there. Enhanced
+  Recycle: the base shows the priority points of the recycled ship. `S-RobFull` warns when robbed fighters find no room.
+- **Cut-off text** in the ship list and in the list of the ships of the next turn fixed.
+- **Export** takes the shared files (`PLANET.NM`, `HULLSPEC.DAT` ...) along for games with THost and PHost. The
+  standard files of V1.0.29 are no longer included: c2nu and unpacking create them.
 
-- **Drag only from 150 MeV on:** until now a growing storm counted as dragging from 143 MeV on. But it only drags when it
-  really reaches 150; ships that had aimed against it then stood in open space. Now only 150 MeV and more is counted and
-  warned about. At 140 to 149 MeV and growing it says "ION 147 MeV, may drag" in yellow and `S-MayDrag`.
-- **`Alt+I`:** the course line begins where the drag ends, "Dest" and "ETA" show the real target. The warp stays. When the
-  ship does not get there, it says "ION AIMED, NO WARP", "NO FUEL" or "2 TURNS" in red. A new waypoint ends the
-  compensation. The text at the top is gone.
-- **`Alt+E`:** sweep points and escape points count the drag; a point that is set is already compensated.
-- For sweeping the place after the drag counts (planets.nu and THost) or the one before it (PHost), in the mine simulation
-  as well.
+### GodPlanets V1.0.29
 
-**Other**
-
-- **`F12`:** only shows the friendly codes that the host of the game knows, now for planets.nu, too. On a ship it opens the
-  page for ships, on a planet the one for planets; `F12` goes on.
-- List of codes (`?` in the code field): `mda` and `EDF` new for planets.nu; `con` and `LFM` no longer show there.
-- PHost, mine simulation: the decay was taken off a second time when drawing.
-- Suite: finished games are grey in the list.
-
-### GodPlanets V1.0.24
-
-**Sweeping mines, `Alt+E` and the mine simulation (`Shift+F10`)**
-
-- **Range corrected:** V1.0.23 still counted ships that stood just too far away, so `Alt+E` could offer points inside the
-  field. Now the rule of the host counts: planets.nu less than 5 ly from the edge (webs less than 1), THost and PHost the
-  value from the settings of the game (5 and 0 if not given, with PHost 10 and 5).
-- Under each field that is swept, the mine simulation names the units left and the ships in their order, for example
-  "1443 units: S12". "storm" means an ion storm over the centre of the field prevents the sweeping.
-- Ion storm over a field now by host: with planets.nu and THost it stops the beams, fighters of the Colonies go on
-  sweeping. With PHost it only counts with `IonStormsHideMines` and when the storm is larger than the field.
-- planets.nu: carriers of the Colonies also sweep without beam weapons in the simulation.
-
-**All hosts**
-
-- **Super Refit and warp:** the refit comes before the move. When the warp set costs turns although the engine is faster
-  after the refit, the ship screen says "refit: W9" and the common mistakes `S-RefitWp`.
-- **`F12`:** help for the friendly codes of THost and PHost on three pages; `F12` goes to the next one. A first draft after
-  VPA-Linux by Pablo Romano Gómez. For planets.nu the list with `?` in the code field stays.
-- **Pillage:** the forecast no longer counts money and supplies on board twice and rounds the losses correctly. Dead
-  natives were computed from the colonists.
-- PHost: a Rebel Ground Attack raises the happiness of the natives by 40 (otherwise 30). Ion storms with 0 MeV are no
-  longer read.
+- **Handing over games:** **Export** makes a ZIP file of a game, **Import** creates it again elsewhere. Login and access
+  key never go along, the registration only on request.
+- **Standard files:** `PLANET.NM`, `RACE.NM`, `STORM.NM`, `XYPLAN.DAT` and the lists of ships and weapons of VGA
+  Planets 3 are now included. A game with THost or PHost runs without an old VGA Planets folder. Your own files stay.
+- **Login:** “Show the password”, and if it fails a window says why. **Fetch turn** without access opens the login right
+  away.
 
 All earlier versions: [suite/guide/README.md](suite/guide/README.md)
 

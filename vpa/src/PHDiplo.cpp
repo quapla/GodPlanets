@@ -1901,7 +1901,7 @@ Bool FCRegOnly(const rt::PStr<255>& s) {
 
 void FCRegWarning(const rt::PStr<255>& s) {
   if (uPHDiplo::FCRegOnly(s)) {
-    uMsgWin::NMessageBox(rt::cat(rt::lit("The friendly code \""), rt::sv(s), rt::lit("\" works only for registered players "), rt::sv(uPHDiplo::IIFStr(uVPAData::c.PHOST, rt::PStr<255>(rt::lit("(PHost: AllowRegisteredFunctions = No)")), rt::PStr<255>(rt::lit("(THost)")))), rt::lit(", and VPA64 found no registration (REG.KEY, registered PLANETS.EXE).")), rt::PStr<63>(rt::lit("Friendly code")));
+    uMsgWin::NMessageBox(rt::cat(rt::lit("The friendly code \""), rt::sv(s), rt::lit("\" works only for registered players "), rt::sv(uPHDiplo::IIFStr(uVPAData::c.PHOST, rt::PStr<255>(rt::lit("(PHost: AllowRegisteredFunctions = No)")), rt::PStr<255>(rt::lit("(THost)")))), rt::lit(", and VPA64 found no registration (REG.KEY, registered PLANETS.EXE, FIZZ.BIN).")), rt::PStr<63>(rt::lit("Friendly code")));
   }
 }
 

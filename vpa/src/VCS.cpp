@@ -114,6 +114,8 @@ struct PC {
   i16 CombatSimulation_PhTorps1 = 0;
   Bool CombatSimulation_NuSimRad = uAuxF::No;
   rt::Arr<u8,0,1> CombatSimulation_NuSimSSG = {{0, 0}};
+  // 1.0.31: ship or base at its own colony in neutrino radiation: 50 % more shield
+  rt::Arr<Bool,0,1> NeutrinoSide = {{uAuxF::No, uAuxF::No}};
   rt::Arr<i16,1,9> CombatSimulation_SsgMass = {{1, 1, 2, 2, 13, 27, 85, 100, 150}};
   u16 CombatSimulation_PvSeed = 0;
   rt::Arr<Char,0,1> NuRules_side = {{'L', 'R'}};
@@ -829,6 +831,7 @@ struct CombatSimulation_F {
     }
   }
   void FillShip(uVPAData::LRtype lr, u16 hull) {
+    uVCS::pc.NeutrinoSide[lr] = false;
     if (v_[lr].weaps > 0) {
       wl0 = v_[lr].Wl;
     }
@@ -871,6 +874,13 @@ struct CombatSimulation_F {
       v_[lr].El = el0;
     }
   }
+  static Bool ColonyInNeutrino(i16 x, i16 y, i16 owner) {
+    const i16 p = uNuGame::NuInNeutrino(x, y) ? uVPAData::PSearchXY(x, y) : 0;
+    return p > 0 && uVPAData::v.TTurn->data->planet[p] != nullptr && uVPAData::v.TTurn->data->planet[p]->owner == owner;
+  }
+  Bool NeutrinoOn(uVPAData::LRtype lr) {
+    return uVPAData::v.Addon.NU && uVCS::pc.NeutrinoSide[lr] && v_[lr].dam <= 0;
+  }
   // 4.1.19: Shield Generators (Saber) with this ship, 0..2
   // 4.1.19: highest shield of the ship: 100 less the damage; an undamaged ship
   // with Shield Generator support 25 more for each generator
@@ -881,6 +891,9 @@ struct CombatSimulation_F {
     // 4.1.73: PHost: 100-damage
     if (uVPAData::v.Addon.NU && uVCS::pc.CombatSimulation_NuSimSSG[lr] > 0 && v_[lr].hull != 0 && v_[lr].dam <= 0) {
       m = 100 + 25 * uVCS::pc.CombatSimulation_NuSimSSG[lr];
+    }
+    if (NeutrinoOn(lr)) {
+      m = uAuxF::Max(m, (i16)150);
     }
     NuShieldMax_r = uAuxF::Max(0, m);
     return NuShieldMax_r;
@@ -1066,6 +1079,7 @@ struct CombatSimulation_F {
         // ship/planet
         up.rhull0 = up.v_[uVPAData::Right].hull;
         up.v_[uVPAData::Right].hull = 0;
+        uVCS::pc.NeutrinoSide[uVPAData::Right] = false;
         up.v_[uVPAData::Right].name = uVCS::pc.PBName1;
         up.v_[uVPAData::Right].shpw = 100;
         up.v_[uVPAData::Right].shld = 100;
@@ -1455,7 +1469,7 @@ struct CombatSimulation_F {
       rt::sassign(s, rt::sv(uScreen::GetStr(x1, y, 3)));
       rt::val(rt::sv(s), k, a);
       if (k > 0 || (k == 0 && s[1] == '0')) {
-        v_[uVPAData::Right].shld = uAuxF::Min(k, 100);
+        v_[uVPAData::Right].shld = uAuxF::Min(k, NuShieldMax(uVPAData::Right));
       }
       uScreen::Clear(x1, y, x2, y + 7);
       rt::str(rt::fi(v_[uVPAData::Right].shld, 3), s);
@@ -1634,6 +1648,16 @@ struct CombatSimulation_F {
       if (w8.El != -1) {
         v_[lr].El = w8.El;
       }
+      uVCS::pc.NeutrinoSide[lr] = v_[lr].shld > 0 && ColonyInNeutrino(w8.x, w8.y, w8.owner);
+      if (NeutrinoOn(lr)) {
+        v_[lr].shld = 150;
+      }
+    }
+  }
+  void NeutrinoBase(i16 planet) {                          // 0 = no base
+    uVCS::pc.NeutrinoSide[uVPAData::Right] = planet > 0 && uNuGame::NuInNeutrino(uVPAData::v.TTurn->data->xyplan[planet][1], uVPAData::v.TTurn->data->xyplan[planet][2]);
+    if (NeutrinoOn(uVPAData::Right)) {
+      v_[uVPAData::Right].shld = 150;
     }
   }
   void AcceptPln() {
@@ -1677,6 +1701,7 @@ struct CombatSimulation_F {
         w9.Wl = rt::nn(b)->Wl;
       }
     }
+    NeutrinoBase(b != nullptr ? uVPAData::c.lock & uVPAData::LockLo : 0);
     PhFromBase(b);
     // 4.1.73
     DrawShip(uVPAData::Right);
@@ -1793,6 +1818,13 @@ struct CombatSimulation_F {
             uTCombat::c.NuShMax[lr] = 100 + 25 * uVCS::pc.CombatSimulation_NuSimSSG[lr];
             Note(rt::cat(rt::chs(uVCS::pc.NuRules_side[lr]), rt::lit(" shield gen +"), rt::sv(uStrF::NStr0(uVCS::pc.CombatSimulation_SsgMass[up.v_[lr].El] * uVCS::pc.CombatSimulation_NuSimSSG[lr])), rt::lit(" kt")));
           }
+        }
+      }
+      for (int s = 0; s < 2; s++) {                         // 1.0.31
+        const uVPAData::LRtype side = (uVPAData::LRtype)s;
+        if (up.NeutrinoOn(side) && uTCombat::c.NuShMax[side] < 150) {
+          uTCombat::c.NuShMax[side] = 150;
+          Note(rt::cat(rt::chs(uVCS::pc.NuRules_side[side]), rt::lit(" neutrino shield +50%")));
         }
       }
       for (rt::Up f15(lr, uVPAData::Left, uVPAData::Right); f15.go; f15.next()) {
@@ -2108,6 +2140,10 @@ struct CombatSimulation_F {
         if (w13.El >= 1 && w13.El <= 9) {
           up.v_[lr].El = w13.El;
         }
+        uVCS::pc.NeutrinoSide[lr] = up.v_[lr].shld > 0 && ColonyInNeutrino(w13.x, w13.y, w13.owner);
+        if (up.NeutrinoOn(lr)) {
+          up.v_[lr].shld = 150;
+        }
       }
     }
     void FromPlanet(uVPAData::PRec* p, uVPAData::BRec* bb) {
@@ -2177,6 +2213,7 @@ struct CombatSimulation_F {
           }
         } else {
           FromPlanet((uVPAData::PRec*)uVCS::pv.SimFPl, (uVPAData::BRec*)uVCS::pv.SimFBs);
+          up.NeutrinoBase(uVCS::pv.SimFBs != nullptr ? uVPAData::PlanetIdOf((uVPAData::PRec*)uVCS::pv.SimFPl) : 0);
         }
         RND = 1 + rt::idiv((i - 1) * 119, uVCS::pv.SimFN);
         pln = up.v_[uVPAData::Right].hull == 0;

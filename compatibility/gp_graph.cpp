@@ -15,7 +15,7 @@ namespace scr { void pagemoved(int dx);
 int S = 1, W = 640, H = 480, LW = 640, PX = 0; bool onpage; i16 MX0 = 496, SMX = 479, SRX = 639, SCX = 240; std::vector<u8> hi; std::vector<u32> ov; u32 serial = 1; std::recursive_mutex mx; bool gopen = false; int lockdepth = 0;
 void setscale(int s) { S = s < 1 ? 1 : s > 4 ? 4 : s; W = LW * S; H = 480 * S; hi.assign((size_t)W * H, 0); ov.assign((size_t)W * H, 0); }
 // lw dots wide (640 or more, 480 high): the panel on the right has a fixed width, the map gets the rest
-void page(bool on, int w = 640);
+void page(bool on, int w);
 void setwidth(int lw) { LW = std::min(std::max(lw, 640), 1720) & ~1; setscale(S); if (!gopen) page(false); }
 // on = full page: w columns in the middle of the screen (after ClearDevice the old 640), everything outside is cleared; off = map and panel
 void page(bool on, int w) { int o = PX; w = std::min(std::max(w, 640), LW); PX = on ? (LW - w) / 2 : 0; SRX = on ? w - 1 : LW - 1; SMX = on ? 479 : LW - PANEL - 1; MX0 = SMX + 17; SCX = (SMX + 1) / 2; onpage = on; if (gopen) F::SetViewPort(PX, 0, PX + SRX, 479, true); pagemoved(o - PX); }

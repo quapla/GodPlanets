@@ -276,6 +276,16 @@ Bool NuNeutronStar(i32 i) {
   return NuNeutronStar_r;
 }
 
+Bool NuInNeutrino(i32 x, i32 y) {
+  for (i32 i = 1; uVPAData::v.Addon.NU && i <= uNuGame::v.NuStN; i++) {
+    const auto& q = uNuGame::v.NuSt[i];
+    if (NuNeutronStar(i) && std::hypot((double)x - q.x, (double)y - q.y) <= q.r2) {
+      return true;
+    }
+  }
+  return false;
+}
+
 i32 CeilL(double v_) {
   i32 n;
   i32 CeilL_r;
@@ -427,6 +437,33 @@ i32 NuNebulaVisibility(i32 intensity) {
     NuNebulaVisibility_r = -1;
   }
   return NuNebulaVisibility_r;
+}
+
+// a mine field that touches a nebula
+Bool NuFieldInNebula(i32 x, i32 y, i32 units) {
+  for (i32 i = 1; i <= uNuGame::v.NuStN; i++) {
+    const auto& q = uNuGame::v.NuSt[i];
+    if (q.kind == uNuGame::stNebula && q.r1 > 0 && units > 0 && std::hypot((double)x - q.x, (double)y - q.y) < q.r1 + std::sqrt((double)units)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// ly from x,y to the outer edge of the nearest black hole within 'range'; -1 = none.  planets.nu says that mine fields and
+// storms near one drift towards it, but not how far (a field 187 ly outside the edge stayed where it was)
+i32 NuBlackHoleNear(i32 x, i32 y, i32 range) {
+  i32 best = -1;
+  for (i32 i = 1; i <= uNuGame::v.NuStN; i++) {
+    const auto& q = uNuGame::v.NuSt[i];
+    if (q.kind == uNuGame::stBlackHole) {
+      const i32 d = std::max<i32>(0, (i32)(std::hypot((double)x - q.x, (double)y - q.y) - q.r2));
+      if (d <= range && (best < 0 || d < best)) {
+        best = d;
+      }
+    }
+  }
+  return best;
 }
 
 i32 NuBlackHoleBand(i32 x, i32 y) {

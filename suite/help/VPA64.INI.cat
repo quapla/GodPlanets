@@ -415,10 +415,10 @@ type:      onoff
 default:   Off
 short.de:  Ziel automatisch in den Schwerkraftbrunnen legen
 short.en:  Put the destination into the gravity well automatically
-de:        Setzt man mit der Maus ein Ziel nahe einem Planeten, legt VPA64 den Wegpunkt so, dass der Schwerkraftbrunnen des Planeten das Schiff hineinzieht – das spart Weg. Gilt nur, wenn das Spiel Schwerkraftbrunnen hat, nicht bei Warp 1 und nicht für Hypersprünge.
-en:        When you set a destination near a planet with the mouse, VPA64 places the waypoint so that the planet’s gravity well pulls the ship in – this saves distance. Only if the game has gravity wells, not at warp 1 and not for hyperjumps.
-effect.de: An: Schiffe kommen oft einen Zug früher an. Die mitgelieferte VPA64.INI schaltet es ein.
-effect.en: On: ships often arrive one turn earlier. The VPA64.INI in the package switches it on.
+de:        Setzt man einen Planeten als Ziel, legt VPA64 den Wegpunkt an den Rand seines Schwerkraftbrunnens, der das Schiff hineinzieht – das spart Weg. Noch einmal auf denselben Planeten gesetzt, geht es genau auf den Planeten. Gilt nur, wenn das Spiel Schwerkraftbrunnen hat, nicht bei Warp 1 und nicht für Hypersprünge.
+en:        When you set a planet as the destination, VPA64 puts the waypoint at the edge of its gravity well, which pulls the ship in – this saves distance. Set to the same planet once more, it is exactly the planet. Only if the game has gravity wells, not at warp 1 and not for hyperjumps.
+effect.de: An: Schiffe kommen oft einen Zug früher an. Aus: Es gilt nur, solange die Karte die Schwerkraftbrunnen zeigt (G).
+effect.en: On: ships often arrive one turn earlier. Off: it holds only while the map shows the gravity wells (G).
 
 == Interface/OptimizeFuel
 type:      onoff

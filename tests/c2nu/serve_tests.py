@@ -185,8 +185,8 @@ def gp101_test():
     scenario("gp101", [("put", "c2nu.ini", ini()), ("put", "c2rst.txt", dumps(d)), (C, "unpack2"), ("edit", order), ("web", "game_save", b'{"success":true}'), (C, "maketurn")])
     log = open(B.web + "/requests.log", "rb").read().decode("latin1")
     ships = {int(m[1]): dict(kv.split(":::", 1) for kv in m[2].split("|||") if ":::" in kv) for m in re.finditer(r"Ship(\d+)=([^&]*)", log)}
-    got = [(ships[i]["TransferMegaCredits"], ships[i]["MegaCredits"], ships[i]["Mission"]) for i in (1, 2, 3, 4)]
-    want = [("0", "1100", "6"), ("0", "1100", "3"), ("0", "1100", "6"), ("100", "1000", "3")]
+    got = [(ships[i]["TransferMegaCredits"], ships[i]["MegaCredits"], ships[i]["Mission"]) for i in (1, 2, 3)]
+    want = [("0", "1100", "6"), ("0", "1100", "3"), ("0", "1100", "6")]       # ship 4 is unchanged: not sent
     nu = open(B.dir + "/VPA64NU.INI", "rb").read().decode("latin1").replace("\r", "")
     codes = [x for x in nu.split("[MINECODES]\n")[1].split("\n[")[0].split("\n") if "=" in x and x[0] != ";"]
     wantc = ["7 = 9,97,48,56", "9 = 10,97,48,57", "12 = 11,120,59,61"]
@@ -262,3 +262,65 @@ def rules44_test():
 
 
 rules44_test()
+
+
+def packages_test():
+    """1.0.28: only what changed goes to the server, in packages of at most 15500 characters, a ship with its planet, a planet with its base."""
+    if opt.k not in "packages":
+        return
+    d = gen(61)
+    race = race_of(d)
+    me = d["rst"]["player"]["id"]
+    own = [p for p in d["rst"]["planets"] if p["ownerid"] == me]
+    bases = {b["planetid"]: b["id"] for b in d["rst"]["starbases"]}
+    for i, sh in enumerate(d["rst"]["ships"]):
+        p = own[i % len(own)]
+        sh.update(id=i + 1, ownerid=me, mission=3, transfertargettype=0, transfermegacredits=0, transferammo=0, warp=7, friendlycode="abc", x=p["x"], y=p["y"])
+    at = {i + 1: own[i % len(own)]["id"] for i in range(len(d["rst"]["ships"]))}
+
+    def fc(kind, size, off, want, code):
+        def go(p):
+            f = "%s/%s%d.dat" % (p, kind, race)
+            b = bytearray(open(f, "rb").read())
+            for i in range(u16(b, 0)):
+                o = 2 + size * i
+                if want is None or u16(b, o + (2 if kind == "pdata" else 0)) in want:
+                    if kind != "pdata" or u16(b, o) == race:
+                        b[o + 4:o + 7] = code
+            open(f, "wb").write(b)
+        return go
+    ok, bad = b'{"success":true}', b'{"success":false,"error":"no"}'
+    reqs = []
+
+    def take(p):
+        log = B.web + "/requests.log"
+        t = open(log, "rb").read().decode("latin1") if os.path.exists(log) else ""
+        reqs.append([(int(re.search(r"Length: (\d+)", r)[1]), re.findall(r"&([A-Z][a-z]+\d+)=", r), int(re.search(r"keycount=(\d+)", r)[1])) for r in t.split("POST /game/save")[1:]])
+        if os.path.exists(log):
+            os.remove(log)
+    one = min(bases) if bases else own[0]["id"]
+    one = next((p for p in sorted(bases) if p in [o["id"] for o in own]), own[0]["id"])
+    scenario("packages", [("put", "c2nu.ini", ini()), ("put", "c2rst.txt", dumps(d)), (C, "unpack2"), ("web", "game_save", ok),
+        (C, "maketurn"), ("edit", take),                                                    # 0 nothing changed
+        ("edit", fc("ship", 107, 4, {2}, b"xyz")), (C, "maketurn"), ("edit", take),          # 1 a ship with its planet (and base)
+        (C, "maketurn"), ("edit", take),                                                    # 2 already there
+        ("edit", fc("ship", 107, 4, {2}, b"abc")), (C, "maketurn"), ("edit", take),          # 3 taken back: must go again
+        ("edit", fc("pdata", 85, 4, {one}, b"xyz")), (C, "maketurn"), ("edit", take),        # 4 a planet with its base
+        ("edit", fc("ship", 107, 4, None, b"q1q")), ("edit", fc("pdata", 85, 4, None, b"q2q")), ("rm", "x"),
+        ("web", "game_save", bad), (C, "maketurn"), ("edit", take),                         # 5 refused
+        ("web", "game_save", ok), (C, "maketurn"), ("edit", take),                          # 6 everything
+        (C, "maketurn"), ("edit", take), (C, "unpack2"), (C, "maketurn"), ("edit", take)])   # 7 nothing, 8 fetched turn again: all taken back
+    names = [sorted(n for r in q for n in r[1]) for q in reqs]
+    with_base = lambda pid: ["Planet%d" % pid] + (["Starbase%d" % bases[pid]] if pid in bases else [])
+    allnames = sorted(["Planet%d" % p["id"] for p in own] + ["Starbase%d" % bases[p["id"]] for p in own if p["id"] in bases] + ["Ship%d" % i for i in at])
+    good = names[0] == [] and names[1] == names[3] == sorted(["Ship2"] + with_base(at[2])) and names[2] == [] and names[4] == sorted(with_base(one)) \
+        and len(reqs[5]) == 1 and names[6] == allnames and len(reqs[6]) > 1 and names[7] == [] and names[8] == allnames \
+        and all(r[0] < 16500 and r[2] == 8 + len(r[1]) for q in reqs for r in q)
+    STAT.setdefault("packages", [0, 0])[not good] += 1
+    print("   packages of the whole turn:", [r[0] for r in reqs[6]])
+    if not good:
+        FAIL.append("packages")
+        print("   got", [[(r[0], len(r[1]), r[2]) for r in q] for q in reqs], names[:5])
+
+
+packages_test()

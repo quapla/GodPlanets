@@ -885,6 +885,15 @@ void PlanetWarn(i16 i, std::vector<Warn>& l) {
   }
 }
 
+// PP for a recycled ship: 1; Enhanced Recycle: 75 % (rounded up) of what the ship costs as a priority build
+i16 RecyclePP(const SRec& s) {
+  if (!Adv(74) || s.hull < 1 || s.hull > uVPAData::NUM_HULLS) {
+    return 0;
+  }
+  const i32 cost = 1 + (std::min<i32>(uVPAData::v.Hulls[s.hull].mass, 1000) + 49) / 50;
+  return (i16)((cost * 3 + 3) / 4);
+}
+
 void ShipWarn(i16 i, std::vector<Warn>& l) {
   if (const i16 w = RefitWarp(i); w > 0) {                 // 1.0.24: every host
     Add(l, rt::lit("S-RefitWp:"), i, uptcgraph::Yellow, 1000 + i);
@@ -955,6 +964,13 @@ void ShipWarn(i16 i, std::vector<Warn>& l) {
       }
     }
     Add(l, n == 1 && fit ? rt::lit("S-StackOK:") : rt::lit("S-NoStack:"), i, n == 1 && fit ? uptcgraph::Green : uptcgraph::Red, id);
+  }
+  // 1.0.30: Rob Fighters, Red Wind: what is robbed needs free cargo room, or it is lost
+  if (s.mission == 9 && uVPAData::c.Race[Me()] == 5 && s.bays > 0 && (Adv(69) || (Adv(89) && (Hull(s) == 47 || Hull(s) == 214)))) {
+    const i32 room = uVPAData::v.Hulls[s.hull].cargo - s.T - s.D - s.M - s.Sup - s.colonists - s.TFnum;
+    if (room <= 0) {
+      Add(l, rt::lit("S-RobFull:"), i, uptcgraph::Yellow, id);
+    }
   }
   if (Adv(86) && s.mission == 30) {
     if (s.warp > 0 || uVPAData::UnderTow(i) > 0) {

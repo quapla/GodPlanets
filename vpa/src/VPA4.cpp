@@ -1606,7 +1606,7 @@ void MyMax() {
                         clnerror = '$';
                       } else if (w11.warp > 0) {
                         clnerror = 'W';
-                      } else if (rt::nn(b)->cHl + rt::nn(b)->cEl + rt::nn(b)->cWl + rt::nn(b)->cWn + rt::nn(b)->cTl + rt::nn(b)->cTn > 0) {
+                      } else if (!uNuRules::Adv(52) && rt::nn(b)->cHl + rt::nn(b)->cEl + rt::nn(b)->cWl + rt::nn(b)->cWn + rt::nn(b)->cTl + rt::nn(b)->cTn > 0) {
                         clnerror = 'S';
                       } else if (cln > 0) {
                         // already clone
@@ -1780,7 +1780,7 @@ void PlanetInfo() {
     ep = w13.eplan[number];
     newpln = w13.newplan[number];
   }
-  uScreen::Clear(uScreen::MX0, 72, uScreen::SRX, 358);
+  uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 358);
   uVPAData::v.lplan = p;
   uVPA4::WriteNext(number);
   if ((uVPAData::v.actlist[number] & uVPAData::LockP) != uVPAData::LockP || uVPAData::v.turn != uVPAData::c.today) {
@@ -2320,7 +2320,7 @@ void BaseInfo() {
   if (uVPAData::v.lbase == nullptr) {
     return;
   }
-  uScreen::Clear(uScreen::MX0, 72, uScreen::SRX, 358);
+  uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 358);
   if ((uVPAData::v.actlist[number] & uVPAData::LockB) != uVPAData::LockB || uVPAData::v.turn != uVPAData::c.today) {
     uptcgraph::SetColor(uScreen::c.cActive);
   } else {
@@ -2366,6 +2366,10 @@ void BaseInfo() {
     uVPA4::LastBuilt(number);
     l = uVPA2::CheckClone(number);
     uptcgraph::SetColor(uptcgraph::Yellow);
+    const auto& xyn = uVPAData::v.TTurn->data->xyplan[number];
+    if (w16.owner == uVPAData::v.player && uNuGame::NuInNeutrino(xyn[1], xyn[2])) {      // 1.0.31
+      uptcgraph::OutTextXY(uScreen::MX0 + 152, 328, rt::PStr<255>(rt::lit("neutrino -1PP")));
+    }
     if (w16.cHl != 0) {
       uptcgraph::OutTextXY(uScreen::MX0, 328, rt::PStr<255>(rt::lit("BUILDING SHIP")));
     } else if (l > 0) {
@@ -2377,6 +2381,10 @@ void BaseInfo() {
       }
       if (w16.fOp == 2) {
         uptcgraph::OutTextXY(uScreen::MX0, 344, rt::cat(rt::lit("RECYCLING "), rt::sv(uStrF::NStr0(w16.fShip))));
+        const uVPAData::SRec* rs = uVPAData::v.TTurn->data->ship[w16.fShip];
+        if (const i16 pp = rs == nullptr ? 0 : uNuRules::RecyclePP(*rs); pp > 0) {       // 1.0.30: Campaign, Enhanced Recycle
+          uptcgraph::OutTextXY(uScreen::MX0 + 120, 344, rt::cat(rt::lit("+"), rt::sv(uStrF::NStr0(pp)), rt::lit(" PP")));
+        }
       }
     }
     no_c = false;
@@ -2775,7 +2783,7 @@ struct MyCalc_F {
     uScreen::WriteFreeMem();
     uScreen::MouseOff();
     uMouse::c.MouseDisabled = true;
-    uScreen::Clear(uScreen::MX0, 72, uScreen::SRX, 479);
+    uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 479);
     uptcgraph::OutTextXY(uScreen::MX0, 72, rt::PStr<255>(rt::lit("My Calculator")));
     uptcgraph::OutTextXY(uScreen::MX0, 80, rt::PStr<255>(rt::lit("=============")));
     uptcgraph::OutTextXY(uScreen::MX0, 88, rt::PStr<255>(rt::lit("ESC = to end")));
@@ -2789,11 +2797,29 @@ struct MyCalc_F {
     // 1.0.22: Quantum where the game has it, price of a torpedo
     const Bool quantum = uVPAData::v.Addon.NU && uNuGame::NuSetOn(rt::AStr(rt::lit("quantumtorpedos")));
     const i16 low = quantum ? 8 : 0;
-    const Bool wide = uScreen::SRX - uScreen::MX0 >= 31 * 8 - 1;
+    // 1.0.27: names and prices in columns
+    int nw = 0, cw = 0;
+    for (int i = 1; i <= (quantum ? 11 : 10); ++i) {
+      rt::PStr<255> nm(rt::sv(uVPAData::TorpName(i)));
+      uStrF::Trim(nm);
+      nw = std::max(nw, (int)(u8)nm[0]);
+      nm = rt::PStr<255>(rt::sv(uStrF::NStr(uVPAData::v.Torps[i].cost)));
+      cw = std::max(cw, (int)(u8)nm[0]);
+    }
+    const Bool wide = uScreen::SRX - uScreen::MX0 >= (7 + nw + 8 + 1 + cw + 6) * 8 - 1;
     uptcgraph::OutTextXY(uScreen::MX0, 240 + low, rt::PStr<255>(rt::lit("Multiply sweep w.")));
     for (rt::Up f24(i, 1, quantum ? 11 : 10); f24.go; f24.next()) {
       rt::str(rt::fr((double)(i * i) * ((double)uVPAData::c.UnitsPerTorpRate[uVPAData::v.player] / 100.0), 4, 0), s);
-      uptcgraph::OutTextXY(uScreen::MX0, 144 + i * 8, rt::cat(rt::sv(s), rt::lit(" ^ "), rt::sv(uVPAData::TorpName(i)), rt::sv(wide ? rt::PStr<16>(rt::lit(" (Torp. $")) : rt::PStr<16>(rt::lit(" ($"))), rt::sv(uStrF::NStr(uVPAData::v.Torps[i].cost)), rt::sv(wide ? rt::PStr<16>(rt::lit(" each)")) : rt::PStr<16>(rt::lit(")")))));
+      rt::PStr<255> nm(rt::sv(uVPAData::TorpName(i)));
+      uStrF::Trim(nm);
+      while ((u8)nm[0] < nw) {
+        rt::sassign(nm, rt::cat(rt::sv(nm), rt::lit(" ")));
+      }
+      rt::PStr<255> co(rt::sv(uStrF::NStr(uVPAData::v.Torps[i].cost)));
+      while ((u8)co[0] < cw) {
+        rt::sassign(co, rt::cat(rt::lit(" "), rt::sv(co)));
+      }
+      uptcgraph::OutTextXY(uScreen::MX0, 144 + i * 8, rt::cat(rt::sv(s), rt::lit(" ^ "), rt::sv(nm), rt::sv(wide ? rt::PStr<16>(rt::lit(" (Torp. $")) : rt::PStr<16>(rt::lit(" ($"))), rt::sv(co), rt::sv(wide ? rt::PStr<16>(rt::lit(" each)")) : rt::PStr<16>(rt::lit(")")))));
       if (i == 11) {
         break;
       }

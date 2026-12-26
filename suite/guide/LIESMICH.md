@@ -54,6 +54,12 @@ In Dateinamen und auf einigen Knöpfen steht noch „VPA64“; gemeint ist dasse
   Anmeldung nicht, bleibt der alte Zugang.
 - **Hilfen …** (links unten) öffnet deine Sammlung von Hilfedateien – siehe
   „Hilfen“ unter Einstellungen.
+- **Exportieren** macht aus dem gewählten Spiel eine einzige ZIP-Datei: Spielordner mit der Datenbank von VPA und die
+  Angaben der Liste. So lässt sich ein Spiel an einen Ersatzspieler geben oder auf einen anderen Rechner mitnehmen.
+  **Importieren** legt daraus das Spiel an; gibt es den Ordner schon, kommt ein zweiter dazu. Nicht dabei sind
+  Anmeldung, Zugangsschlüssel, Sicherungen und die Registrierung. Die Registrierung geht nur mit, wenn du das Kästchen
+  dafür setzt – nur für dich selbst. planets.nu und PlanetsCentral: offene Befehle vorher hochladen, am anderen
+  Rechner anmelden und den Zug holen.
 - **Aus der Liste nehmen** fragt: **Archivieren** (ZIP nach `old games` im
   Spieleordner bzw. nach `OldGamesDir`, dann wird der Spielordner gelöscht),
   **Löschen** (ohne Sicherung, mit zweiter Rückfrage), **Nur aus der Liste**
@@ -112,8 +118,9 @@ Keine Sorge – du kannst nichts kaputt machen, und alles Wichtige steht hier.
 
 - Einen **PC oder Laptop mit Tastatur**: Windows 10 oder 11, oder Linux (64 Bit, x86). VPA wird mit der Tastatur
   bedient, die Maus hilft auf der Karte.
-- Für **Handy, iPad, Android, Mac und Steam** gibt es noch keine Fassung; bei Nachfrage ist das möglich. Unterwegs
-  bleibt der Webclient deine App, den Hauptzug machst du am PC.
+- Für **Android** (Handy oder Tablet, 64 Bit) gibt es eine **Testfassung**, einen Machbarkeitsnachweis: VPA ist für
+  Tastatur und großen Bildschirm gemacht. Siehe [Android](#android-testfassung).
+- Für **iPhone, iPad, Mac und Steam** gibt es noch keine Fassung; bei Nachfrage ist das möglich.
 - Dein **Benutzername und Passwort von planets.nu**, und die **Nummer** des
   Spiels.
 
@@ -129,7 +136,7 @@ VPA läuft, bleibt sie offen und sagt Bescheid.
 |---|---|
 | Planet anklicken | anklicken, oder `F7`, Nummer, Enter |
 | Schiff anklicken | anklicken, oder `F8`, Nummer, Enter |
-| Ziel auf der Karte anklicken | `Leertaste`, mit der Maus zum Ziel, `Strg+Enter` oder Maus-Doppelklick |
+| Ziel auf der Karte anklicken | `Leertaste`, mit der Maus zum Ziel, `Strg+Enter` oder Maus-Doppelklick; Planet: Rand des Schwerkraftbereichs, noch einmal: genau der Planet |
 | Warp-Regler | `w` |
 | Mission wählen | `m` (beim Schiff) |
 | Primärfeind | `e` |
@@ -197,6 +204,16 @@ Computer wurde durch Windows geschützt“), weil das Programm nicht signiert is
 „Trotzdem ausführen“ wählen. Meldet ein Virenscanner etwas, frag lieber nach, als ihn abzuschalten.
 
 **Linux:** `GodPlanets-…-Linux.tar.gz` in einen eigenen Ordner auspacken.
+
+#### Android (Testfassung)
+
+`GodPlanets-…-Android-Test.apk` auf dem Gerät herunterladen, öffnen und die Installation aus dieser Quelle erlauben. Im
+Play Store gibt es sie nicht. Eine Tastatur zum Anschließen hilft sehr.
+
+- **Tippen** = Klick, **Halten** = rechte Maustaste, **zwei Finger** = Mausrad, **drei Finger** = Bildschirmtastatur.
+- Die **Zurück-Geste** ist `Esc`. Das rote **X** oben links speichert und verlässt VPA (`Alt+X`).
+- Mit dem Zugriff auf alle Dateien liegen deine Spiele im Ordner `GodPlanets` neben `Download`.
+- **Exportieren** und **Importieren** bringen ein Spiel vom PC aufs Handy und zurück. Spiele es immer nur auf einem Gerät.
 
 **Neue Fassung:** GodPlanets ganz schließen und unter Windows `GodPlanets-…-Windows-Update.zip` über den Ordner
 auspacken, unter Linux wieder die `tar.gz`. Das Update enthält nur, was sich seit der vorigen Veröffentlichung geändert
@@ -396,9 +413,12 @@ voreingestellte Ein- und Ausgangsordner; er wird bei Bedarf angelegt.
 Gemeinsame Dateien (`PLANET.NM`, `RACE.NM`, `STORM.NM`, `BEAMSPEC.DAT`,
 `TORPSPEC.DAT`, `ENGSPEC.DAT`, `HULLSPEC.DAT`, `TRUEHULL.DAT`, `PICTURES.GP`)
 sucht VPA in dieser Reihenfolge: Spielverzeichnis, aktuelles
-Verzeichnis, `vpa64\`, Hauptordner der Suite. Die Standarddateien aus dem alten
-VGA-Planets-Hauptordner können also einmal in den Hauptordner der Suite kopiert
-werden und gelten dann für alle Spiele, die keine eigenen haben. Bei planets.nu
+Verzeichnis, `vpa64\`, Hauptordner der Suite. Was in `vpa64\` und im Hauptordner liegt,
+gilt für alle Spiele, die keine eigenen haben. GodPlanets bringt diese Dateien nicht mit:
+Sie entstehen beim Auspacken der RST oder durch c2nu, oder sie kommen aus deinem
+VGA-Planets-Ordner.
+Spielt der Host mit eigener Karte oder Schiffsliste, gehören dessen Dateien ins
+Spielverzeichnis. Bei planets.nu
 kommen die Dateien bei jedem Holen von selbst ins Spielverzeichnis.
 
 ### DOS Planets und WinPlan registrieren
@@ -412,12 +432,14 @@ berichtet ein Spieler (8. Februar 2023), dass er 15 US-Dollar für DOS Planets p
 `cocomax@aol.com`, und seine registrierte Fassung innerhalb einer Woche bekam. WinPlan kostet nach seiner Erinnerung
 20 US-Dollar. Frag am besten vorher per Mail nach, ob das noch gilt.
 
-GodPlanets erkennt die Registrierung an der registrierten `PLANETS.EXE` (DOS Planets) oder an der `REG.KEY` (WinPlan).
-Kopiere die Datei in den Spielordner oder für alle Spiele in den Hauptordner der Suite.
+GodPlanets erkennt die Registrierung an diesen Dateien, in dieser Reihenfolge: `REG.KEY` (WinPlan), registrierte
+`PLANETS.EXE` (DOS Planets), `fizz.bin`. Die ersten beiden liegen im Spielordner, in `vpa64` oder für alle Spiele im
+Hauptordner der Suite, die `fizz.bin` immer im Spielordner.
 
 **Schlüssel von PlanetsCentral:** Wer dort ein Konto hat, kann sich kostenlos einen eigenen Schlüssel (`fizz.bin`)
 erstellen lassen und im Dateibereich unter [My Keys](https://planetscentral.com/key.cgi) herunterladen. Er ist für PCC2
-Web und viele Zusatzprogramme gedacht, ersetzt die Originalprogramme nicht und darf nicht weitergegeben werden.
+Web und viele Zusatzprogramme gedacht, ersetzt die Originalprogramme nicht und darf nicht weitergegeben werden. Lege ihn als `fizz.bin`
+in den Spielordner; er gilt, wenn weder `REG.KEY` noch eine registrierte `PLANETS.EXE` gefunden wird.
 
 ### Vorlagen und Sicherungen
 
@@ -435,6 +457,71 @@ Die ZIP-Sicherungen in `<Spiel>\ARCH` sind vollständig, also mit `c2nu.ini` bzw
 
 Das Neueste zuerst. Ab V1.0.0 zählt GodPlanets eigene Versionen; darunter folgt die Geschichte von VPA64, 4.1.85 bis
 4.0.0.
+
+### GodPlanets V1.0.31
+
+- **Rebellen:** Träger mit Tritanium, Molybdän und Vorräten an Bord bauen Jäger auch ohne Auftrag. Vorschau, Masse und
+  Treibstoff rechnen das jetzt, bei jedem Host. Bei PHost zählt `AllowBuildFighters`.
+- **Neutronen-Sternhaufen (planets.nu):** Schiffe und Basen an der eigenen Kolonie in der Strahlung haben im
+  Kampfsimulator 150 % Schild. Die Basis zeigt „neutrino -1PP“, das Schiff „up to 30% farther“. Die Reichweite selbst
+  wird noch nicht gerechnet, planets.nu nennt keine Formel.
+- **Strecke durch Minen (THost, PHost):** Meldet der Host, wie viele Lichtjahre ein Schiff durch Minen geflogen ist, ist
+  dieser Teil seines letzten Wegs dick und rot, auch wenn ein Ionensturm das Feld verdeckt. `Alt+M` zählt vom anderen
+  Ende. Idee und Vorlage: Pablo (promano), VPA-Linux.
+- **PHost, Missionen 24 und 32:** Die Vorschau lädt vom befreundeten Planeten und baut Torpedos (24) oder Jäger (32).
+- **PHost, Erfahrung:** Chunnel zählt, Training auch bei gleichem Friendly Code von Schiff und Planet.
+- **Minenfelder unter einem Ionensturm (THost, PHost)** werden nicht mehr vergessen.
+- **Alchemie (THost, PHost):** Codes, die der Host nicht kennt, rechnen wie ohne Code.
+- **Zug neu einlesen (`/M`):** Die Spur der Ionenstürme bleibt.
+
+### GodPlanets V1.0.30
+
+- **Schiffe, die vermutlich da sind (planets.nu):** Fremde Schiffe an Planeten sieht man nicht. Gewinnt eines dort in
+  diesem Zug einen Kampf, steht es jetzt mit gelbem `?` in der Liste, mit Waffen, Schaden und Besatzung nach dem letzten
+  Kampf und dem Hinweis „ASSUMED HERE“. Sichtbare Schiffe, die gekämpft haben, bekommen Waffen und Zustand ebenfalls
+  aus dem Kampf.
+- **Minenfelder am Nebel (planets.nu):** Sie zerfallen dreimal so schnell. Vorschau und Simulation rechnen das jetzt,
+  am Feld steht „Nebula: 3x“.
+- **Schwarzes Loch (planets.nu):** Minenfelder und Ionenstürme in der Nähe zeigen, dass sie dorthin treiben können. Wie
+  weit, sagt planets.nu nicht, deshalb wird nichts gerechnet.
+- **Campaign-Spiele:** Mit Advanced Cloning geht der Klon vor dem normalen Bau, `S-NoCln_S` entfällt dort. Enhanced
+  Recycle: Die Basis zeigt die Prioritätspunkte für das verwertete Schiff. `S-RobFull` warnt, wenn geraubte Jäger keinen
+  Platz haben.
+- **Abgeschnittene Schrift** in der Schiffsliste und in der Liste der Schiffe des nächsten Zugs behoben.
+- **Exportieren** nimmt bei Spielen mit THost und PHost die gemeinsamen Dateien (`PLANET.NM`, `HULLSPEC.DAT` ...) mit.
+  Die Stammdaten aus V1.0.29 sind nicht mehr dabei: c2nu und das Auspacken legen sie an.
+
+### GodPlanets V1.0.29
+
+- **Spiele weitergeben:** **Exportieren** macht aus einem Spiel eine ZIP-Datei, **Importieren** legt es woanders wieder
+  an. Anmeldung und Zugangsschlüssel gehen nie mit, die Registrierung nur auf Wunsch.
+- **Stammdaten:** `PLANET.NM`, `RACE.NM`, `STORM.NM`, `XYPLAN.DAT` und die Listen der Schiffe und Waffen von VGA
+  Planets 3 sind jetzt dabei. Ein Spiel mit THost oder PHost läuft damit auch ohne altes VGA-Planets-Verzeichnis.
+  Eigene Dateien bleiben.
+- **Anmelden:** „Passwort anzeigen“, und wenn es nicht klappt, sagt ein Fenster warum. **Zug holen** ohne Zugang öffnet
+  gleich die Anmeldung.
+
+### GodPlanets V1.0.28
+
+- **planets.nu, Hochladen:** Es geht nur noch das Geänderte zum Server, in kleinen Paketen wie im Browser. Bisher ging
+  der ganze Zug in einem Block; bei einem großen Spiel antwortete der Server darauf nicht mehr. Bricht es ab, macht
+  **3 · Hochladen** dort weiter. Das Programm wartet je Paket bis zu 2 Minuten, und der Bericht nennt, was gerade
+  gesendet wird.
+- **Tipps und Tricks:** 19 neue Tipps zu Wirtschaft, Verstecken, Friendly Codes, Netzen und Gegnern.
+
+### GodPlanets V1.0.27
+
+- **Minensimulation (`Umschalt+F10`):** Absturz mit „Error 207“ behoben. Er kam, wenn ein Minenfeld beim Legen ganz
+  explodiert und in einem fremden Feld liegt, bei allen Hosts.
+- **planets.nu, Basis:** Alle Techstufen lassen sich ausbauen. Bisher war ohne registrierte `PLANETS.EXE` oder `REG.KEY`
+  bei 6 Schluss.
+- **Ziel auf einem Planeten:** `Strg+Enter` und Doppelklick legen den Wegpunkt wieder an den Rand des
+  Schwerkraftbereichs (seit V1.0.18 ging es immer in die Mitte). Das gilt, wenn `G` an ist oder `AutoUseGravity` in den
+  VPA64-Einstellungen. Noch einmal auf denselben Planeten gesetzt, fliegt das Schiff genau auf den Planeten; mit Warp 1
+  gleich. Schon gesetzte Ziele bleiben.
+- **THost und PHost, Registrierung:** Eine gültige `fizz.bin` im Spielordner zählt jetzt und wird nicht mehr
+  überschrieben. Vorrang haben `REG.KEY`, dann `PLANETS.EXE`.
+- **Rechner (`Alt+C`):** Die Preise der Torpedos stehen untereinander.
 
 ### GodPlanets V1.0.26
 

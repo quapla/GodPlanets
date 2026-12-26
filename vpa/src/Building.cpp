@@ -3548,9 +3548,18 @@ struct RunHost_F {
             } else {
               HullFound_ = false;
             }
-            if ((rt::in(uVPAData::c.Race[w40.owner], {{9,11}}) && w40.bays > 0 && w40.fuel > 0) || HullFound_) {
+            if ((rt::in(uVPAData::c.Race[w40.owner], {{9,11}}) && w40.bays > 0 && w40.fuel > 0 && uVPAData::MayBuildFighters(w40.owner)) || HullFound_) {
               uVPAData::GetShipFighterCost(w40.owner, cost);
-              if (uVPAData::FCEq(w40.fcode, rt::lit("lfm")) && uVPAData::v.lplan != nullptr && w40.x == rt::nn(rt::nn(uVPAData::v.TTurn)->data)->xyplan[number][1] && w40.y == rt::nn(rt::nn(uVPAData::v.TTurn)->data)->xyplan[number][2]) {
+              const Bool m32 = uVPAData::c.PHOST && !uVPAData::v.Addon.NU && w40.mission == uVPAData::c.ExtMissionsStartAt + 12;
+              if (m32 && uVPAData::v.lplan != nullptr && w40.x == uVPAData::v.TTurn->data->xyplan[number][1] && w40.y == uVPAData::v.TTurn->data->xyplan[number][2]) {
+                const i32 n = uVPAData::GatherBuild(w40, uVPAData::v.lplan);        // 1.0.31
+                uVPAData::v.lplan->T -= n * cost.Tri;
+                uVPAData::v.lplan->M -= n * cost.Mol;
+                uVPAData::v.lplan->supplies -= n * cost.Supplies;
+                w40.T += n * cost.Tri;
+                w40.M += n * cost.Mol;
+                w40.Sup += n * cost.Supplies;
+              } else if (uVPAData::FCEq(w40.fcode, rt::lit("lfm")) && uVPAData::v.lplan != nullptr && w40.x == rt::nn(rt::nn(uVPAData::v.TTurn)->data)->xyplan[number][1] && w40.y == rt::nn(rt::nn(uVPAData::v.TTurn)->data)->xyplan[number][2]) {
                 mkt = 0;
                 if (cost.Tri != 0 && cost.Mol != 0) {
                   mkt = uAuxF::Min(rt::idiv(rt::nn(uVPAData::v.lplan)->T, cost.Tri), rt::idiv(rt::nn(uVPAData::v.lplan)->M, cost.Mol));
@@ -3558,18 +3567,23 @@ struct RunHost_F {
                 if (cost.Supplies != 0) {
                   mkt = uAuxF::Min(mkt, rt::idiv(rt::nn(uVPAData::v.lplan)->supplies, cost.Supplies));
                 }
+                if (cost.MC != 0) {
+                  mkt = uAuxF::MinL(mkt, uVPAData::v.lplan->funds / cost.MC);
+                }
                 mkt = uAuxF::Min(mkt, rt::idiv(uVPAData::v.Hulls[w40.hull].cargo - (w40.TT + w40.TD + w40.TM + w40.TS + w40.TC + w40.T + w40.D + w40.M + w40.Sup + w40.colonists + w40.TFnum), cost.Tri + cost.Mol + cost.Supplies));
                 if (mkt > 0) {
                   rt::nn(uVPAData::v.lplan)->T -= mkt * cost.Tri;
                   rt::nn(uVPAData::v.lplan)->M -= mkt * cost.Mol;
                   rt::nn(uVPAData::v.lplan)->supplies -= mkt * cost.Supplies;
+                  uVPAData::v.lplan->funds -= mkt * cost.MC;
+                  w40.credits += mkt * cost.MC;
                   w40.T += mkt * cost.Tri;
                   w40.M += mkt * cost.Mol;
                   w40.Sup += mkt * cost.Supplies;
                 }
               }
               mkt = 0;
-              if (((w40.mission == 9 && rt::in(uVPAData::c.Race[w40.owner], {{9,9}, {11,11}})) || uVPAData::FCEq(w40.fcode, rt::lit("lfm"))) || HullFound_) {
+              if (((w40.mission == 9 && rt::in(uVPAData::c.Race[w40.owner], {{9,9}, {11,11}})) || uVPAData::FCEq(w40.fcode, rt::lit("lfm"))) || HullFound_ || m32 || uVPAData::c.Race[w40.owner] == 10) {      // 1.0.31: the Rebels need no order
                 // handle ShipFighterCost, uses Standard 3-2-5
                 if (cost.Tri != 0 && cost.Mol != 0) {
                   mkt = uAuxF::Min(rt::idiv(w40.T, cost.Tri), rt::idiv(w40.M, cost.Mol));
@@ -3577,10 +3591,14 @@ struct RunHost_F {
                 if (cost.Supplies != 0) {
                   mkt = uAuxF::Min(mkt, rt::idiv(w40.Sup, cost.Supplies));
                 }
+                if (cost.MC != 0) {
+                  mkt = uAuxF::Min(mkt, rt::idiv(w40.credits, cost.MC));
+                }
                 if (mkt > 0) {
                   w40.T -= mkt * cost.Tri;
                   w40.M -= mkt * cost.Mol;
                   w40.Sup -= mkt * cost.Supplies;
+                  w40.credits -= mkt * cost.MC;
                   w40.TFnum += mkt;
                 }
               }
@@ -3589,6 +3607,22 @@ struct RunHost_F {
         }
       }
     }
+    // 3a. 1.0.31, PHost mission 24: torpedoes, all from the planet
+    if (uVPAData::v.lplan != nullptr) {
+      for (i16 k24 = 1; k24 <= uVPAData::NUM_SHIPS; k24++) {
+        uVPAData::SRec* t24 = TempShips[k24];
+        if (t24 != nullptr && (*rt::nn(GoodShips))[k24] && t24->mission == uVPAData::c.ExtMissionsStartAt + 4 && t24->x == uVPAData::v.TTurn->data->xyplan[number][1] && t24->y == uVPAData::v.TTurn->data->xyplan[number][2]) {
+          const i32 n = uVPAData::GatherBuild(*t24, uVPAData::v.lplan);
+          uVPAData::v.lplan->T -= n;
+          uVPAData::v.lplan->D -= n;
+          uVPAData::v.lplan->M -= n;
+          uVPAData::v.lplan->funds -= n * uVPAData::v.Torps[t24->Tl].cost;
+          t24->TFnum += n;
+        }
+      }
+    }
+    struct Gathered { Bool old = uVPAData::GatherDone; ~Gathered() { uVPAData::GatherDone = old; } } gathered;     // for CalcMove below
+    uVPAData::GatherDone = true;
     // 4. cargo dump and bdm or mission=25
     if (uVPAData::v.lplan != nullptr) {
       for (rt::Up f57(i, 1, uVPAData::NUM_SHIPS); f57.go; f57.next()) {
@@ -3792,11 +3826,10 @@ struct RunHost_F {
               auto& w43 = (*rt::nn(TempShips[i]));
               if (w43.x == rt::nn(rt::nn(uVPAData::v.TTurn)->data)->xyplan[number][1] && w43.y == rt::nn(rt::nn(uVPAData::v.TTurn)->data)->xyplan[number][2]) {
                 // on that Planet
-                if (w43.mission == uVPAData::c.ExtMissionsStartAt + 18 && w43.fuel > 0 && w43.owner == rt::nn(uVPAData::v.lplan)->owner) {
+                if (w43.mission == uVPAData::c.ExtMissionsStartAt + 18 && w43.fuel > 0 && uVPAData::FriendlyPlanet(w43, uVPAData::v.lplan)) {      // 1.0.31: also the same friendly code
                   Rd = uAuxF::Min(w43.intr_ship, rt::nn(uVPAData::v.lplan)->supplies);
                   // Use Supps for Training
                   rt::nn(uVPAData::v.lplan)->supplies -= Rd;
-                  // Still to do: Check friendly Planets, 10.12.17
                   w43.warp = 0;
                 }
               }
@@ -3916,36 +3949,33 @@ struct RunHost_F {
                 w45.D = (i64)w45.D + alch;
               } else if (uVPAData::FCEq(w45.fcode, rt::lit("alm"))) {
                 w45.M = (i64)w45.M + alch;
-              } else if (uVPAData::FCEq(w45.fcode, rt::lit("ABT"))) {
-                if (uVPAData::v.Addon.Unity) {
+              } else if (uVPAData::v.Addon.Unity && uVPAData::FCEq(w45.fcode, rt::lit("ABT"))) {      // 1.0.31: else normal alchemy
+                {
                   w45.D = w45.D + alch / 2 + alch % 2;
                   w45.M = w45.M + alch / 2;
                 }
-              } else if (uVPAData::FCEq(w45.fcode, rt::lit("ABD"))) {
-                if (uVPAData::v.Addon.Unity) {
+              } else if (uVPAData::v.Addon.Unity && uVPAData::FCEq(w45.fcode, rt::lit("ABD"))) {      // 1.0.31: else normal alchemy
+                {
                   w45.T = w45.T + alch / 2 + alch % 2;
                   w45.M = w45.M + alch / 2;
                 }
-              } else if (uVPAData::FCEq(w45.fcode, rt::lit("ABM"))) {
-                if (uVPAData::v.Addon.Unity) {
+              } else if (uVPAData::v.Addon.Unity && uVPAData::FCEq(w45.fcode, rt::lit("ABM"))) {      // 1.0.31: else normal alchemy
+                {
                   w45.T = w45.T + alch / 2 + alch % 2;
                   w45.D = w45.D + alch / 2;
                 }
-              } else if (uVPAData::FCEq(w45.fcode, rt::lit("nat")) && !uVPAData::v.Addon.NU) {
-                // 4.1.78: planets.nu: setting off = normal alchemy
-                if (uVPAData::c.PHOST) {
+              } else if (uVPAData::c.PHOST && !uVPAData::v.Addon.NU && uVPAData::FCEq(w45.fcode, rt::lit("nat"))) {      // 1.0.31: other hosts: normal alchemy
+                {
                   w45.D = w45.D + alch / 2 + alch % 2;
                   w45.M = w45.M + alch / 2;
                 }
-              } else if (uVPAData::FCEq(w45.fcode, rt::lit("nad")) && !uVPAData::v.Addon.NU) {
-                // 4.1.78: planets.nu: setting off = normal alchemy
-                if (uVPAData::c.PHOST) {
+              } else if (uVPAData::c.PHOST && !uVPAData::v.Addon.NU && uVPAData::FCEq(w45.fcode, rt::lit("nad"))) {      // 1.0.31: other hosts: normal alchemy
+                {
                   w45.T = w45.T + alch / 2 + alch % 2;
                   w45.M = w45.M + alch / 2;
                 }
-              } else if (uVPAData::FCEq(w45.fcode, rt::lit("nam")) && !uVPAData::v.Addon.NU) {
-                // 4.1.78: planets.nu: setting off = normal alchemy
-                if (uVPAData::c.PHOST) {
+              } else if (uVPAData::c.PHOST && !uVPAData::v.Addon.NU && uVPAData::FCEq(w45.fcode, rt::lit("nam"))) {      // 1.0.31: other hosts: normal alchemy
+                {
                   w45.T = w45.T + alch / 2 + alch % 2;
                   w45.D = w45.D + alch / 2;
                 }
@@ -4656,7 +4686,6 @@ struct RunHost_F {
       }
     }
     // 11. torpedo building using 'mkt' code + Ext. Mis. =20
-    // NO mission 24 actions
     for (rt::Up f79(i, 1, uVPAData::NUM_SHIPS); f79.go; f79.next()) {
       if (TempShips[i] != nullptr) {
         {
@@ -5443,7 +5472,7 @@ void PretendHostAnywhere(Bool showF_, i16 ShpNum) {
     uBuilding::ShowShips(uVPAData::c.today + 1, 292, showF_, Ships);
   } else if (ShpNum == 0 && !showF_) {
     // _F1
-    uScreen::Clear(uScreen::MX0, 72, uScreen::SRX, 358);
+    uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 358);
     uBuilding::showPlanetorNot(uScreen::MX0, 72, x_, y_, uVPAData::v.turn);
     uptcgraph::SetColor(uptcgraph::LightGray);
     uptcgraph::OutTextXY(uScreen::MX0, 108, rt::cat(rt::lit("Neut : "), rt::sv(uStrF::NStr0(N_))));
@@ -5531,7 +5560,7 @@ static void NextLine(const std::vector<NextShip>& a) {
             break;
           }
         }
-        uScreen::Clear(uAuxF::Max(x - 2, 0), y - 1, x + w, y + 8);
+        uScreen::Clear(uAuxF::Max(x - 2, 0), lines > 1 && y == 468 ? y : y - 1, x + w, y + 8);
         uptcgraph::SetColor(s.col);
         uptcgraph::OutTextXY(x, y, str(text(s)));
         x += w + gap;
@@ -6095,7 +6124,7 @@ struct MineSim_F {
       if (m != nullptr) {
         // 4.0a19: was the PHost formula for every host; DecayMineUnits is the
         // same for PHost and takes the THost formula for THost and planets.nu
-        rt::nn(m)->units = uAuxF::MaxL(uExtFeat::DecayMineUnits(rt::nn(m)->units, (rt::nn(m)->web & 1) == 1), 0);
+        rt::nn(m)->units = uAuxF::MaxL(uExtFeat::DecayMineUnits(rt::nn(m)->units, (rt::nn(m)->web & 1) == 1, m->x, m->y), 0);
       }
     }
   }
@@ -6479,7 +6508,8 @@ struct MineSim_F {
           if ((rt::nn(m)->web & 1) == 0) {
             for (rt::Up f115(j, i + 1, uVPAData::NUM_MINES); f115.go; f115.next()) {
               m1 = (*rt::nn(mine2))[j];
-              if (m1 != nullptr && (rt::nn(m1)->web & 1) == 0) {
+              // 1.0.27: a field that is gone already explodes no more (was -1 units, error 207)
+              if (m != nullptr && m->units > 0 && m1 != nullptr && m1->units > 0 && (rt::nn(m1)->web & 1) == 0) {
                 if (!uVPAData::IsAllied(2, rt::nn(m)->owner, rt::nn(m1)->owner) && rt::sqrt_((double)rt::nn(m)->units) + rt::sqrt_((double)rt::nn(m1)->units) > (double)uVPAData::Distance(rt::nn(m1)->x, rt::nn(m1)->y, rt::nn(m)->x, rt::nn(m)->y)) {
                   while (m != nullptr && m1 != nullptr) {
                     rt::nn(m)->units -= 1;

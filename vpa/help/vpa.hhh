@@ -2636,6 +2636,10 @@ T       15      0       +9      Ctrl-Enter
 
 T       7       88      +       - set waypoint to the pointer location
 
+T       7       104     +9        a planet: to the edge of its warp well (G on
+
+T       7       104     +9        or AutoUseGravity); once more: exactly to it
+
 T       7       104     +9      is functionally equal to Enter + Ctrl-Enter
 
 T       15      0       +       Double Click                          Enter   Ctrl-Enter
@@ -3331,6 +3335,8 @@ T       7       0       +18     Map key X: minefield explosions; PHost also from
 T       7       0       +9      UTIL.DAT: red cross = ship exploded, yellow flag =
 T       7       0       +9      mine hit, grey rhombus = a minefield exploded.
 
+T       7       0       +9      Ship, THost/PHost: red = way in mines; Alt-M: other end
+
 
 
 T       7       0       463     See also:
@@ -3770,6 +3776,8 @@ T       7       88      +       2 undamaged ships, warp 0, the same engines,
 T       7       88      +11     beams and tubes. Green S-StackOK: it works.
 T       12      0       +13     S-NoCall
 T       7       88      +       Call to Hive: the hive moves or is towed
+T       12      0       +13     S-RobFull
+T       7       88      +       Rob Ship: no cargo room for robbed fighters
 T       10      0       +13     S-Pleasur
 T       7       88      +       lands at 50 degrees: pleasure planet
 T       7       0       +18     Counted in Campaign: free fighters 53-56, pillage x2.5,

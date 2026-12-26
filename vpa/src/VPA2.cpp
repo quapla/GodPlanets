@@ -87,10 +87,9 @@ Bool NuNoDrain(uVPAData::SRec* h, i16 webowner);
 Bool NuWebNoFC(i16 n);
 Bool WebUsable(i16 i);
 i16 WebTurns(uVPAData::SRec* h, i16 w, i16 dx, i16 dy);
-i32 WebUnitsAfter(i32 u, i16 k);
+i32 WebUnitsAfter(const uVPAData::MRec& m, i16 k);
 Bool OnWebRing(i16 cx, i16 cy, i16 px, i16 py, i32 u);
 i16 WebNear(uVPAData::SRec* h, i16 w, i16 tx, i16 ty, i16 rad);
-double FieldR(i32 u0, i16 j, Bool web);
 Bool SweepSpot(i16 i, i16 px, i16 py, i16 k, double range);
 Bool FieldFoe(i16 i);
 Bool FieldIsWeb(i16 i);
@@ -595,10 +594,11 @@ i16 WebTurns(uVPAData::SRec* h, i16 w, i16 dx, i16 dy) {
   return WebTurns_r;
 }
 
-i32 WebUnitsAfter(i32 u, i16 k) {
+i32 WebUnitsAfter(const uVPAData::MRec& m, i16 k) {
+  i32 u = m.units;
   i32 WebUnitsAfter_r;
   while (k > 0 && u > 0) {
-    u = uExtFeat::DecayMineUnits(u, uAuxF::Yes);
+    u = uExtFeat::DecayMineUnits(u, uAuxF::Yes, m.x, m.y);
     --k;
   }
   WebUnitsAfter_r = u;
@@ -641,7 +641,7 @@ i16 WebNear(uVPAData::SRec* h, i16 w, i16 tx, i16 ty, i16 rad) {
       {
         auto& w2 = (*rt::nn(rt::nn(rt::nn(uVPAData::v.TTurn)->data)->mines[i]));
         k = uVPA2::WebTurns(h, w, tx - rt::nn(h)->x, ty - rt::nn(h)->y);
-        u = uVPA2::WebUnitsAfter(w2.units, k);
+        u = uVPA2::WebUnitsAfter(w2, k);
         if (u <= 0) {
           continue;
         }
@@ -656,20 +656,6 @@ i16 WebNear(uVPAData::SRec* h, i16 w, i16 tx, i16 ty, i16 rad) {
   }
   WebNear_r = best;
   return WebNear_r;
-}
-
-// 4.1.58: radius of a field of u0 units after j host runs (j decays)
-double FieldR(i32 u0, i16 j, Bool web) {
-  double FieldR_r;
-  while (j > 0 && u0 > 0) {
-    u0 = uExtFeat::DecayMineUnits(u0, web);
-    --j;
-  }
-  if (u0 < 0) {
-    u0 = 0;
-  }
-  FieldR_r = (double)rt::sqrt_(1.0f * (float)u0);
-  return FieldR_r;
 }
 
 // 4.1.58: point px,py where a ship arriving in host run k sweeps the field
@@ -821,7 +807,7 @@ static void CalcOwnSweep(uVPAData::SRec* h) {
     i32 u = m.units;
     for (int j = 1; j <= SwRuns + 1; j++) {
       if (first && u > 0) {
-        u = uAuxF::MaxL(0, uExtFeat::DecayMineUnits(u, web));
+        u = uAuxF::MaxL(0, uExtFeat::DecayMineUnits(u, web, m.x, m.y));
       }
       f.sweepU[j] = u;
       if (!spared) {
@@ -843,7 +829,7 @@ static void CalcOwnSweep(uVPAData::SRec* h) {
       }
       f.moveU[j] = u;
       if (!first && u > 0) {
-        u = uAuxF::MaxL(0, uExtFeat::DecayMineUnits(u, web));
+        u = uAuxF::MaxL(0, uExtFeat::DecayMineUnits(u, web, m.x, m.y));
       }
     }
   }
@@ -898,7 +884,7 @@ double FieldRunR(i16 i, i16 j, Bool sweep) {
       return FieldRunR_r;
     }
     if (r < j || (uVPAData::c.PHOST && !uVPAData::v.Addon.NU)) {
-      u = uExtFeat::DecayMineUnits(u, wb);
+      u = uExtFeat::DecayMineUnits(u, wb, uVPAData::v.TTurn->data->mines[i]->x, uVPAData::v.TTurn->data->mines[i]->y);
     }
     if (u <= 0) {
       return FieldRunR_r;
@@ -1202,7 +1188,7 @@ void FieldPoints(uVPAData::SRec* h, i16 w, i16 i) {
 }
 
 void PanClear() {
-  uScreen::Clear(uScreen::MX0 - 8, 72, uScreen::SRX, uVPAData::c.dll - 3);
+  uScreen::Clear(uScreen::MX0 - 8, 70, uScreen::SRX, uVPAData::c.dll - 3);
   uVPA2::pv.PanY = 76;
 }
 
@@ -2307,6 +2293,40 @@ struct DrawPath_F {
     NearBy_r = rt::abs64(x1 - x2) <= 3 && rt::abs64(y1 - y2) <= 3;
     return NearBy_r;
   }
+  // the last way of a ship that flew through mines of others: that part thick and red, counted from the start or (Alt-M) from
+  // the arrival.  Where it ends is the edge of the field.  After VPA-Linux e590072 (Pablo Romano, promano)
+  Bool MinePath() {
+    const uVPAData::PassageRec* p = uVPAData::FindPassage(uVPAData::v.TTurn, uVPAData::c.lock & uVPAData::LockLo);
+    if (p == nullptr) {
+      return false;
+    }
+    const i32 size = uScreen::c.MapSize;
+    i32 dx = x - px1, dy = y - py1;
+    if (uScreen::c.MapWrap) {
+      dx -= std::abs(dx) > size / 2 ? size * (dx > 0 ? 1 : -1) : 0;
+      dy -= std::abs(dy) > size / 2 ? size * (dy > 0 ? 1 : -1) : 0;
+    }
+    const double d = std::hypot((double)dx, (double)dy);
+    if (d < 1) {
+      return false;
+    }
+    const double part = p->ly > d - 1 ? 1.0 : p->ly / d;
+    i16 xs, ys, xe, ye;
+    uScreen::Abs2Scr(x - dx, y - dy, xs, ys);
+    uScreen::Abs2Scr(x, y, xe, ye);
+    const i16 ax = p->fromend != 0 ? xe : xs, ay = p->fromend != 0 ? ye : ys, bx = p->fromend != 0 ? xs : xe, by = p->fromend != 0 ? ys : ye;
+    const i16 mx = ax + (i16)std::lround((bx - ax) * part), my = ay + (i16)std::lround((by - ay) * part);
+    if (part < 1) {
+      uptcgraph::SetLineStyle(uptcgraph::UserBitLn, 26214, uptcgraph::NormWidth);
+      uVPA2::DrawWLine(mx, my, bx, by, uAuxF::No);
+    }
+    uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::ThickWidth);
+    uptcgraph::SetColor(uptcgraph::LightRed);
+    uVPA2::DrawWLine(ax, ay, mx, my, uAuxF::No);
+    uptcgraph::SetColor(uVPAData::v.DScolorT);
+    uScreen::Abs2Scr(px1, py1, sx1, sy1);
+    return true;
+  }
   void run() {
     if (uVPAData::c.ltype != uVPAData::LockS && uVPAData::c.ltype != uVPAData::LockI) {
       return;
@@ -2390,7 +2410,9 @@ struct DrawPath_F {
         }
       }
       uptcgraph::SetColor(uAuxF::IIF(uScreen::c.showT, 8, uVPAData::v.DScolorT));
-      if (px1 != -1 && !NearBy(x + wx, y + wy, px1, py1)) {
+      if (uVPAData::c.ltype == uVPAData::LockS && px1 != -1 && !uScreen::c.showT && MinePath()) {      // 1.0.31
+        // drawn
+      } else if (px1 != -1 && !NearBy(x + wx, y + wy, px1, py1)) {
         uptcgraph::SetLineStyle(uptcgraph::UserBitLn, 26214, uptcgraph::NormWidth);
         uScreen::Abs2Scr(px1, py1, sx2, sy2);
         if (px1 != x + wx || py1 != y + wy) {
@@ -5225,11 +5247,11 @@ void DrawMap0(Bool clr) {
             uptcgraph::SetColor(uAuxF::IIF(uScreen::c.showM, uScreen::v.RaceColor[w50.owner][uScreen::_M_], uptcgraph::Black));
             if (w50.when < uVPAData::v.turn) {
               // 4.0a19: not seen this turn - aged size, dash-dot outline
-              if (uExtFeat::AgedMineUnits(w50.units, w50.web, w50.when) > 0) {
+              if (uExtFeat::AgedMineUnits(w50.units, w50.web, w50.when, w50.x, w50.y) > 0) {
                 if (uVPAData::v.Addon.NU) {
-                  r = rt::round_(rt::fdiv((double)(uExtFeat::MineRadius(uExtFeat::AgedMineUnits(w50.units, w50.web, w50.when)) * (i32)uScreen::v.ratio2), (double)uScreen::v.ratio1));
+                  r = rt::round_(rt::fdiv((double)(uExtFeat::MineRadius(uExtFeat::AgedMineUnits(w50.units, w50.web, w50.when, w50.x, w50.y)) * (i32)uScreen::v.ratio2), (double)uScreen::v.ratio1));
                 } else {
-                  r = rt::round_(rt::fdiv(rt::sqrt_(uNuRules::FieldR2(uExtFeat::AgedMineUnits(w50.units, w50.web, w50.when), w50.web)) * (double)uScreen::v.ratio2, (double)uScreen::v.ratio1));
+                  r = rt::round_(rt::fdiv(rt::sqrt_(uNuRules::FieldR2(uExtFeat::AgedMineUnits(w50.units, w50.web, w50.when, w50.x, w50.y), w50.web)) * (double)uScreen::v.ratio2, (double)uScreen::v.ratio1));
                 }
                 uVPA2::DashDotWCircle(xx, yy, r);
                 if ((w50.web & 1) == 1) {
@@ -5238,9 +5260,9 @@ void DrawMap0(Bool clr) {
               }
             } else if ((w50.web & 4) == 4) {
               if (uVPAData::v.Addon.NU) {
-                r = rt::round_(rt::fdiv((double)(uExtFeat::MineRadius(uExtFeat::DecayMineUnits(w50.units, (w50.web & 1) == 1)) * (i32)uScreen::v.ratio2), (double)uScreen::v.ratio1));
+                r = rt::round_(rt::fdiv((double)(uExtFeat::MineRadius(uExtFeat::DecayMineUnits(w50.units, (w50.web & 1) == 1, w50.x, w50.y)) * (i32)uScreen::v.ratio2), (double)uScreen::v.ratio1));
               } else {
-                r = rt::round_(rt::fdiv(rt::sqrt_(uNuRules::FieldR2(uExtFeat::DecayMineUnits(w50.units, (w50.web & 1) == 1), w50.web)) * (double)uScreen::v.ratio2, (double)uScreen::v.ratio1));
+                r = rt::round_(rt::fdiv(rt::sqrt_(uNuRules::FieldR2(uExtFeat::DecayMineUnits(w50.units, (w50.web & 1) == 1, w50.x, w50.y), w50.web)) * (double)uScreen::v.ratio2, (double)uScreen::v.ratio1));
               }
               uVPA2::DrawWCircle(xx, yy, r);
               uVPA2::HatchWCircle(xx, yy, r, rt::round_((double)r / 5.0));
@@ -6538,9 +6560,9 @@ struct ObjList_F {
       return;
     }
     if (uVPAData::c.distlock != 0) {
-      uScreen::Clear(uScreen::MX0 - 8, 359, uScreen::SRX, uVPAData::c.dll - 2);
+      uScreen::Clear(uScreen::MX0 - 8, 360, uScreen::SRX, uVPAData::c.dll - 2);      // 1.0.30: 359 is the last row of the line above
     } else {
-      uScreen::Clear(uScreen::MX0 - 8, 359, uScreen::SRX, 479);
+      uScreen::Clear(uScreen::MX0 - 8, 360, uScreen::SRX, 479);
       uScreen::DrawHelpPrompt();
     }
     {
@@ -6584,6 +6606,11 @@ struct ObjList_F {
               if (w75.owner == uVPAData::v.player) {
                 uptcgraph::OutTextXY(uScreen::MX0 + 24, l, rt::copy(rt::sv(uVPA2::FullName(n & uVPAData::LockLo)), 1, 29));
               } else {
+                if (uMessages::AssumedShip(w75)) {         // 1.0.30: not in sight, but it won its last fight here
+                  uptcgraph::SetColor(uptcgraph::Yellow);
+                  uptcgraph::OutTextXY(uScreen::SRX - 8, l, rt::PStr<255>(rt::lit("?")));
+                  uptcgraph::SetColor(uScreen::v.RaceColor[w75.owner][uScreen::_S_]);
+                }
                 uptcgraph::OutTextXY(uScreen::MX0 + 24, l, rt::copy(rt::sv(uVPAData::v.HullName30[w75.hull].len > 0 ? rt::PStr<255>(rt::sv(uVPAData::v.HullName30[w75.hull])) : rt::PStr<255>(rt::sv(uVPAData::v.Hulls[w75.hull].name))), 1, 29));
               }
             } else {
@@ -7091,7 +7118,7 @@ struct WebSweepLine_F {
               }
               u = uAuxF::MaxL((i64)rt::nn(w81.mines[i])->units - sw, 0);
               if (u > 0) {
-                u = uAuxF::MaxL(uExtFeat::DecayMineUnits(u, uAuxF::Yes), 0);
+                u = uAuxF::MaxL(uExtFeat::DecayMineUnits(u, uAuxF::Yes, w81.mines[i]->x, w81.mines[i]->y), 0);
               }
               rt_ = rt::trunc_(rt::sqrt_((double)u));
               d = (double)rt::sqrt_(1.0f * rt::fsqr(1.0f * (float)rt::nn(sh)->x - (float)rt::nn(w81.mines[i])->x) + rt::fsqr(1.0f * (float)rt::nn(sh)->y - (float)rt::nn(w81.mines[i])->y));
@@ -7197,7 +7224,7 @@ void ShipInfo() {
   if (number == 0 || number > uVPACC::NUM_SHIPS) {
     return;
   }
-  uScreen::Clear(uScreen::MX0, 72, uScreen::SRX, 359);
+  uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 359);
   h = rt::nn(rt::nn(uVPAData::v.TTurn)->data)->ship[number];
   if (h == nullptr || rt::nn(h)->when != uVPAData::v.turn) {
     return;
@@ -7228,15 +7255,24 @@ void ShipInfo() {
         if (uVPA2::v.PlanN != 0) {
           p = rt::nn(rt::nn(uVPAData::v.TTurn)->data)->planet[uVPA2::v.PlanN];
           if (p != nullptr) {
-            if (rt::nn(p)->when == uVPAData::v.turn && rt::nn(p)->owner == uVPAData::v.player) {
-              l = uAuxF::Min(w82.intr_ship, rt::nn(p)->supplies);
+            if (rt::nn(p)->when == uVPAData::v.turn && uVPAData::FriendlyPlanet(w82, p)) {      // 1.0.31: also the same friendly code
+              l = uAuxF::Max(0, (i16)uAuxF::MinL(uAuxF::MinL(w82.intr_ship, 10000), rt::nn(p)->supplies));
             }
           }
         }
         j = j + uVPA3::GetExpShip(uVPAData::v.lship, l);
       } else {
         // Expierence added by movement
-        if (uVPAData::UnderTow(number) == 0 && w82.warp > 0 && (w82.wx | w82.wy) != 0) {
+        const Bool ph = uVPAData::c.PHOST && !uVPAData::v.Addon.NU;
+        if (ph && uVPAData::StartsChunnel(number, w82)) {     // 1.0.31: only the ship that starts it
+          j = j + uVPAData::c.EPShipChunnel;
+        } else if (ph && uVPAData::UnderTow(number) == 0 && w82.warp > 0 && (w82.wx | w82.wy) != 0) {
+          double ly = rt::sqrt_((double)uVPAData::Distance2(w82.x, w82.y, eh.x, eh.y));
+          if (uVPAData::IsShipFunc((*rt::nn(uVPAData::v.lship)), uVPAData::hfGravitonic)) {
+            ly /= 2.0;
+          }
+          j = j + (uVPAData::FCEq(w82.fcode, rt::lit("HYP")) && !uVPAData::FCEq(eh.fcode, rt::lit("HYP")) ? uVPAData::c.EPShipHyperjump : (i16)rt::trunc_(ly * uVPAData::c.EPShipMovement100LY / 100.0));
+        } else if (!ph && uVPAData::UnderTow(number) == 0 && w82.warp > 0 && (w82.wx | w82.wy) != 0) {
           hf = rt::trunc_((rt::sqrt_((double)uVPAData::Distance2(w82.x, w82.y, eh.x, eh.y)) * 10.0 - 0.1) / 10.0);
           // Distance
           if (uVPAData::IsShipFunc((*rt::nn(uVPAData::v.lship)), uVPAData::hfGravitonic)) {
@@ -7269,11 +7305,11 @@ void ShipInfo() {
           j = j + rt::trunc_((double)(w82.Sup / 3 * uVPAData::c.EPShipAlchemy100KT) / 100.0);
         }
       }
-      if (w82.bays > 0) {
-        j = j + rt::trunc_((double)(uVPAData::CalcMassMove(h) * uVPAData::c.EPShipBuild10Fighters) / 10.0);
-      }
-      if (w82.launchers > 0) {
-        j = j + rt::trunc_((double)((i64)(uVPAData::CalcMassMove(h) * w82.Tl) * w82.Tl * uVPAData::c.EPShipBuild1000TorpUnits) / 1000.0);
+      if (w82.owner >= 1 && w82.owner <= 11) {                // 1.0.31: fighters and torpedoes apart, missions 24 and 32
+        const i32 gath = uVPAData::GatherHere(w82);
+        const Bool m32 = w82.mission == uVPAData::c.ExtMissionsStartAt + 12;
+        j = j + rt::trunc_((double)uVPAData::FightersMade(w82, m32 ? gath : 0) * uVPAData::c.EPShipBuild10Fighters[w82.owner] / 10.0);
+        j = j + rt::trunc_((double)(uVPAData::TorpsMade(w82) + (m32 ? 0 : gath)) * w82.Tl * w82.Tl * uVPAData::c.EPShipBuild1000TorpUnits[w82.owner] / 1000.0);
       }
       rt::sassign(s, rt::cat(rt::lit(" (L"), rt::sv(uStrF::NStr0(i)), rt::lit("  +"), rt::sv(uStrF::NStr(j)), rt::lit(")")));
       // Quapla EXP
@@ -7300,6 +7336,10 @@ void ShipInfo() {
       if (pl.Nrace > 0 && pl.natives > 0 && pl.Ngovt > 0) {
         uptcgraph::OutTextXY(uScreen::MX0, 120, rt::cat(rt::lit("Natives  : G:"), rt::sv(uStrF::NStr0(uVPAData::NatPct(uVPA2::v.PlanN, pl.Ngovt))), rt::lit("%")));
       }
+    }
+    if (uVPAData::v.turn == uVPAData::c.today && w82.owner == uVPAData::v.player && !uVPAData::IsEducator(w82) && uNuGame::NuInNeutrino(w82.x, w82.y)) {      // 1.0.31
+      uptcgraph::SetColor(uptcgraph::LightGreen);
+      uptcgraph::OutTextXY(uScreen::MX0, 120, rt::PStr<255>(rt::lit("Neutrino : up to 30% farther")));
     }
     if (w82.name[1] != 0xFF) {
       uptcgraph::SetColor(uptcgraph::LightGray);
@@ -7613,6 +7653,12 @@ void ShipInfo() {
     // Display status of object on the act-list.
     if ((uVPAData::v.actlist[number] & uVPAData::LockS) == uVPAData::LockS && uExtFeat::c.ShowCheckMark) {
       uExtFeat::DrawCheckMark(uScreen::SRX - 16, 72, uExtFeat::CheckMarkColor);
+    }
+    if (uMessages::AssumedShip(w82)) {
+      uptcgraph::SetColor(uptcgraph::Yellow);
+      uptcgraph::OutTextXY(uScreen::MX0, 336, rt::PStr<255>(rt::lit("ASSUMED HERE, not in sight:")));
+      uptcgraph::OutTextXY(uScreen::MX0, 344, rt::PStr<255>(rt::lit("it won its last fight here.")));
+      uptcgraph::OutTextXY(uScreen::MX0, 352, rt::PStr<255>(rt::lit("State after that fight.")));
     }
     stw.len = 0;
     stf = uAuxF::No;
@@ -7929,9 +7975,9 @@ void MineInfo() {
       auto& w83 = (*rt::nn(m));
       // Make sure our units already contain this turn's mine decay.
       if (w83.when < uVPAData::v.turn) {
-        decunits = uExtFeat::AgedMineUnits(w83.units, w83.web, w83.when);
+        decunits = uExtFeat::AgedMineUnits(w83.units, w83.web, w83.when, w83.x, w83.y);
       } else if ((w83.web & 4) == 4) {
-        decunits = uExtFeat::DecayMineUnits(w83.units, (w83.web & 1) == 1);
+        decunits = uExtFeat::DecayMineUnits(w83.units, (w83.web & 1) == 1, w83.x, w83.y);
       } else {
         decunits = w83.units;
       }
@@ -8020,6 +8066,11 @@ void MineInfo() {
         uptcgraph::OutTextXY(uScreen::MX0, 152, rt::PStr<255>(rt::lit("Safe with FC:")));
         uScreen::WriteFCode(uScreen::MX0 + 112, 152, c_, rt::tochars<uVPAData::fcstr>(rt::sv(uNuGame::v.NuMineFC[number])));
       }
+      if (uVPAData::v.Addon.NU && w83.when == uVPAData::v.turn && uNuGame::NuBlackHoleNear(w83.x, w83.y, 50 + uExtFeat::MineRadius(decunits)) >= 0) {
+        uptcgraph::SetColor(uptcgraph::Yellow);            // 1.0.30: how far is not known
+        uptcgraph::OutTextXY(uScreen::MX0, 96, rt::PStr<255>(rt::lit("BLACK HOLE: may drift to it")));
+        uptcgraph::SetColor(c_);
+      }
       if (decunits > 0) {
         // robot:=(Race[owner]=9);
         if ((w83.web & 4) == 4) {
@@ -8100,12 +8151,17 @@ void MineInfo() {
             }
             // Swept out?
             uptcgraph::SetColor(uptcgraph::Red);
-            p = (double)uExtFeat::DecayMineUnits(sweptunits, (w83.web & 1) == 1);
+            p = (double)uExtFeat::DecayMineUnits(sweptunits, (w83.web & 1) == 1, w83.x, w83.y);
           } else {
-            p = (double)uExtFeat::DecayMineUnits(decunits, (w83.web & 1) == 1);
+            p = (double)uExtFeat::DecayMineUnits(decunits, (w83.web & 1) == 1, w83.x, w83.y);
           }
           // One more Decay
           uptcgraph::OutTextXY(uScreen::MX0, Y0 + 72, rt::PStr<255>(rt::lit("Next turn     diff")));
+          if (uVPAData::v.Addon.NU && uNuGame::NuFieldInNebula(w83.x, w83.y, decunits)) {      // 1.0.30
+            uptcgraph::SetColor(uptcgraph::Yellow);
+            uptcgraph::OutTextXY(uScreen::MX0 + 152, Y0 + 72, rt::PStr<255>(rt::lit("Nebula: 3x")));
+            uptcgraph::SetColor(c_);
+          }
           uptcgraph::OutTextXY(uScreen::MX0, Y0 + 80, rt::cat(rt::lit("Radius: "), rt::sv(uStrF::NStr0(uExtFeat::MineRadius(rt::trunc_(p))))));
           rt::str(rt::fi((i64)r - uExtFeat::MineRadius(rt::trunc_(p)), 2), s);
           uptcgraph::OutTextXY(uScreen::MX0 + 128, Y0 + 80, rt::PStr<255>(rt::sv(s)));
@@ -8149,6 +8205,10 @@ void IonInfo() {
       uptcgraph::OutTextXY(uScreen::MX0 + 24, 168, rt::cat(rt::lit("and "), rt::sv(uVPAData::c.IonGrow[w86.grow])));
       uptcgraph::SetColor(uAuxF::IIF(w86.voltage < 50, uScreen::c.cmIWeak, uAuxF::IIF(w86.voltage < 150, uScreen::c.cmIMod, uScreen::c.cmIDang)));
       uptcgraph::OutTextXY(uScreen::MX0 + 24, 160, rt::PStr<255>(rt::sv(uVPAData::c.IonLevel[uAuxF::Min(w86.voltage / 50 + 1, 5)])));
+      if (uVPAData::v.Addon.NU && uNuGame::NuBlackHoleNear(w86.x, w86.y, 50 + w86.radius) >= 0) {      // 1.0.30: how far is not known
+        uptcgraph::SetColor(uptcgraph::Yellow);
+        uptcgraph::OutTextXY(uScreen::MX0, 184, rt::PStr<255>(rt::lit("BLACK HOLE: may drift to it")));
+      }
     }
   }
   if (!uVPAData::c.DSdrawn) {
@@ -8420,6 +8480,9 @@ struct StellarInfo_F {
           L(uptcgraph::LightGray, rt::cat(rt::lit("Warp "), rt::sv(uStrF::NStr0(k)), rt::lit(" to "), rt::sv(uStrF::NStr0(w88.r1 + (i64)k * w88.a)), rt::lit(" LY")));
         }
         L(uptcgraph::LightGray, rt::PStr<255>(rt::lit("faster = lost")));
+        y0 += 8;
+        L(uptcgraph::Yellow, rt::PStr<255>(rt::lit("Mine fields and ion storms")));      // 1.0.30
+        L(uptcgraph::Yellow, rt::PStr<255>(rt::lit("nearby drift towards it")));
         break;
       }
       case uNuGame::stDebris: {
@@ -9047,7 +9110,7 @@ struct SetMark_F {
     uVPAData::v.lplan = nullptr;
     uVPAData::v.lbase = nullptr;
     // ClearInfo;
-    uScreen::Clear(uScreen::MX0 - 13, 72, uScreen::SRX, 479);
+    uScreen::Clear(uScreen::MX0 - 13, 70, uScreen::SRX, 479);
     uptcgraph::SetColor(uptcgraph::White);
     uptcgraph::OutTextXY(uScreen::MX0, 72, rt::PStr<255>(rt::lit("Choose marker type:")));
     if (bind != 0) {
@@ -9160,7 +9223,7 @@ struct SetMark_F {
         }
       }
     }
-    uScreen::Clear(uScreen::MX0 - 13, 72, uScreen::SRX, 479);
+    uScreen::Clear(uScreen::MX0 - 13, 70, uScreen::SRX, 479);
     if ((uVPAData::c.lock & uVPAData::LockLo) == 0) {
       uVPAData::c.lock = 0;
       uVPAData::c.ltype = 0;
@@ -9662,9 +9725,11 @@ void SetWayPoint() {
     return;
   }
   // 1.0.18: 340..360 ly: a jump.  The friendly code becomes HYP; another target gives the old one back
-  uVPA2::MouseMove();
   i16 jx = 0, jy = 0;
   const bool cur = (uVPAData::c.lock | uScreen::c.glx | uScreen::c.gly) == 0;
+  if (cur) {                                             // 1.0.27: only then: MouseMove forgets the planet chosen, the warp well was never used
+    uVPA2::MouseMove();
+  }
   int jump = HypTarget(*h, cur ? uScreen::v.mmx : uVPAData::c.lock != 0 ? uScreen::v.lx : uScreen::c.glx, cur ? uScreen::v.mmy : uVPAData::c.lock != 0 ? uScreen::v.ly : uScreen::c.gly, jx, jy);
   if (h->fuel < 50) {
     jump = 0;                                            // the ship screen warns
@@ -9689,10 +9754,22 @@ void SetWayPoint() {
       uVPAData::ChangeData(uVPAData::Sh, number);
     }
   }
-  if (jump != 1 && uVPAData::c.Gravity && uScreen::c.AutoUseGravity && rt::nn(h)->warp != 1 && (((!uVPAData::c.HyperDrive || !uVPAData::IsShipFunc((*rt::nn(h)), uVPAData::hfHyperDrive)) || !uVPAData::FCEq(rt::nn(h)->fcode, rt::lit("HYP"))) || (!uVPAData::FCEq(rt::nn(h)->fcode, rt::lit("AHP")) && uVPAData::v.Addon.Unity))) {
+  if (jump != 1 && uVPAData::c.Gravity && (uScreen::c.AutoUseGravity || uScreen::c.showG) && uVPAData::v.dlship.warp != 1 && (((!uVPAData::c.HyperDrive || !uVPAData::IsShipFunc((*rt::nn(h)), uVPAData::hfHyperDrive)) || !uVPAData::FCEq(rt::nn(h)->fcode, rt::lit("HYP"))) || (!uVPAData::FCEq(rt::nn(h)->fcode, rt::lit("AHP")) && uVPAData::v.Addon.Unity))) {
     uVPAData::Location(rt::nn(h)->x, rt::nn(h)->y);
     if (uVPAData::v.LocationPlanet != (uVPAData::c.lock & uVPAData::LockLo)) {
+      const bool pl = uVPAData::c.lock != 0 && uVPAData::c.ltype == uVPAData::LockP;
+      const i16 cx = uScreen::v.lx, cy = uScreen::v.ly;
       uVPA2::AlignWayPoint();
+      // 1.0.27: the ship flies to this edge already: the same planet once more = exactly to the planet, then the edge again
+      i16 ox = h->x + h->wx, oy = h->y + h->wy;
+      if (uScreen::c.MapWrap) {
+        uScreen::WrapXY(ox, oy);
+      }
+      const bool cloak = uVPAData::ShipIsCloaking(uVPAData::v.player, h->mission);
+      if (pl && uVPAData::c.lock == 0 && uScreen::c.glx == ox && uScreen::c.gly == oy && h->warp == uVPAData::v.dlship.warp && !(uVPAData::v.dlc == 1 && !cloak) && !(uVPAData::v.dlc == 0 && cloak)) {
+        uScreen::c.glx = cx;
+        uScreen::c.gly = cy;
+      }
     }
   }
   if ((uVPAData::c.lock | uScreen::c.glx | uScreen::c.gly) == 0) {
@@ -10805,6 +10882,22 @@ void Main() {
       case 6400: {
         if (uVPAData::c.RWMode) {
           uVPA3::ChangePassword();
+        }
+        break;
+      }
+      case 12800: {                                          // 1.0.31: Alt-M: mines on the way counted from the other end
+        if (uVPAData::PassageRec* pa = uVPAData::c.ltype == uVPAData::LockS ? uVPAData::FindPassage(uVPAData::v.TTurn, uVPAData::c.lock & uVPAData::LockLo) : nullptr; pa != nullptr) {
+          const Bool drawn = uVPAData::c.DSdrawn;
+          if (drawn) {
+            uVPA2::DrawPath();
+          }
+          pa->fromend = 1 - pa->fromend;
+          if (uVPAData::v.turn == uVPAData::c.today) {
+            uVPAData::c.DataChg = uAuxF::Yes;
+          }
+          if (drawn) {
+            uVPA2::DrawPath();
+          }
         }
         break;
       }

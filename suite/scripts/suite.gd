@@ -40,8 +40,165 @@ var srv_text: Dictionary = {}
 var srv_err: Dictionary = {}      ## 0.58: game number -> why the last server check failed
 
 
+## phone or tablet: one window, touch, own folder of the app (GODPLANETS_MOBILE=1: try it on a PC)
+static func mobile() -> bool:
+	return OS.get_name() == "Android" or OS.get_environment("GODPLANETS_MOBILE") != ""
+
+
+const SHARED_DIR := "/storage/emulated/0/GodPlanets/"      ## Android: the folder everybody can see
+## files that all games can share; VPA looks for them in the game folder, vpa64 and the main folder
+const SHARED_FILES := ["PLANET.NM", "RACE.NM", "STORM.NM", "XYPLAN.DAT", "BEAMSPEC.DAT", "TORPSPEC.DAT", "ENGSPEC.DAT", "HULLSPEC.DAT", "TRUEHULL.DAT"]
+
+var private_dir := false            ## Android: still in the closed folder of the app
+
+
+## Android 11 and later: "access to all files" is given
+static func all_files_access() -> bool:
+	if OS.get_name() != "Android":
+		return false
+	var ver: Object = JavaClassWrapper.wrap("android.os.Build$VERSION")
+	if ver == null or int(ver.SDK_INT) < 30:
+		return false
+	var env: Object = JavaClassWrapper.wrap("android.os.Environment")
+	return env != null and env.isExternalStorageManager()
+
+
+func _mobile_base() -> void:
+	base_dir = OS.get_user_data_dir() + "/"
+	private_dir = OS.get_name() == "Android"
+	if private_dir and all_files_access():
+		to_shared_folder()
+
+
+## the games of the closed folder move to the visible one; nothing there is replaced.  false = stays as it was
+func to_shared_folder() -> bool:
+	if DirAccess.make_dir_recursive_absolute(SHARED_DIR + "games") != OK and not DirAccess.dir_exists_absolute(SHARED_DIR + "games"):
+		return false
+	var from := OS.get_user_data_dir() + "/"
+	if FileAccess.file_exists(from + INI_NAME):
+		if FileAccess.file_exists(SHARED_DIR + INI_NAME):		# games there already (app installed again): those count
+			DirAccess.rename_absolute(from + INI_NAME, from + INI_NAME + ".old")
+		else:
+			for d in ["vpa64", "games", "Up-Down"]:
+				if not _copy_dir(from + d, SHARED_DIR + d):
+					return false
+			if not _copy_file(from + INI_NAME, SHARED_DIR + INI_NAME):
+				return false
+			for d in ["vpa64", "games", "Up-Down"]:		# all copies are good
+				_drop_dir(from + d)
+			DirAccess.remove_absolute(from + INI_NAME)
+	base_dir = SHARED_DIR
+	private_dir = false
+	return true
+
+
+func _copy_file(from: String, to: String) -> bool:
+	if FileAccess.file_exists(to):
+		return true
+	var b := FileAccess.get_file_as_bytes(from)
+	var f := FileAccess.open(to, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_buffer(b)
+	f.close()
+	return FileAccess.get_file_as_bytes(to) == b
+
+
+func _copy_dir(from: String, to: String) -> bool:
+	if not DirAccess.dir_exists_absolute(from):
+		return true
+	DirAccess.make_dir_recursive_absolute(to)
+	for n in DirAccess.get_files_at(from):
+		if not _copy_file(from.path_join(n), to.path_join(n)):
+			return false
+	for n in DirAccess.get_directories_at(from):
+		if not _copy_dir(from.path_join(n), to.path_join(n)):
+			return false
+	return true
+
+
+func _drop_dir(d: String) -> void:
+	if not DirAccess.dir_exists_absolute(d):
+		return
+	for n in DirAccess.get_files_at(d):
+		DirAccess.remove_absolute(d.path_join(n))
+	for n in DirAccess.get_directories_at(d):
+		_drop_dir(d.path_join(n))
+	DirAccess.remove_absolute(d)
+
+
+## Android: the files of the folder vpa64 come in the package; settings of the player stay
+func _unpack_mobile() -> void:
+	var zn := "res://android/vpa64.zip"
+	var stamp := FileAccess.get_md5(zn)
+	var sf := base_dir + "vpa64/package.md5"
+	if stamp == "" or (FileAccess.file_exists(sf) and FileAccess.get_file_as_string(sf) == stamp):
+		return
+	DirAccess.make_dir_recursive_absolute(base_dir + "vpa64")
+	DirAccess.make_dir_recursive_absolute(base_dir + "games")
+	if not unpack_missing(zn, base_dir + "vpa64", ["VPA64.INI"]):
+		return
+	var s := FileAccess.open(sf, FileAccess.WRITE)
+	if s != null:
+		s.store_string(stamp)
+
+
+## all files of a ZIP of the package into a folder; keep = names that are written only when missing
+static func unpack_missing(zn: String, dir: String, keep: Array) -> bool:
+	var there := {}
+	for n in DirAccess.get_files_at(dir):
+		there[n.to_upper()] = true
+	var z := ZIPReader.new()
+	if z.open(zn) != OK:
+		return false
+	var good := true
+	for n in z.get_files():
+		if there.has(n.to_upper()) and n in keep:
+			continue
+		var f := FileAccess.open(dir.path_join(n), FileAccess.WRITE)
+		if f == null:
+			good = false
+			break
+		f.store_buffer(z.read_file(n))
+		f.close()
+	z.close()
+	return good
+
+
+## AltGr of a hardware keyboard: Android tells it only as the right Alt, and the input fields then take no
+## character (@ \ { [ ] } ~ | and the euro sign were lost, also in passwords)
+var _right_alt := false
+
+func _alt_gr(ev: InputEvent) -> void:
+	if not (ev is InputEventKey):
+		return
+	if ev.keycode == KEY_ALT:
+		_right_alt = ev.pressed and ev.location == KEY_LOCATION_RIGHT
+	elif _right_alt and ev.unicode >= 32 and String.chr(ev.unicode).to_upper() != OS.get_keycode_string(ev.physical_keycode).to_upper():
+		ev.alt_pressed = false
+		ev.ctrl_pressed = false
+
+
+func _watch_window(n: Node) -> void:
+	if n is Window and not n.window_input.is_connected(_alt_gr):
+		n.window_input.connect(_alt_gr)
+
+
+## the back gesture is Esc
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		for down in [true, false]:
+			var ev := InputEventKey.new()
+			ev.keycode = KEY_ESCAPE
+			ev.physical_keycode = KEY_ESCAPE
+			ev.pressed = down
+			Input.parse_input_event(ev)
+
+
 func _ready() -> void:
-	if OS.has_feature("editor") or OS.get_environment("VPA64SUITE_DIR") != "":
+	if mobile() and OS.get_environment("VPA64SUITE_DIR") == "":
+		_mobile_base()
+	elif OS.has_feature("editor") or OS.get_environment("VPA64SUITE_DIR") != "":
 		base_dir = OS.get_environment("VPA64SUITE_DIR")
 		if base_dir == "":
 			base_dir = ProjectSettings.globalize_path("res://")		# GodPlanet: the project folder is the suite folder
@@ -50,6 +207,11 @@ func _ready() -> void:
 	base_dir = base_dir.replace("\\", "/")
 	if not base_dir.ends_with("/"):
 		base_dir += "/"
+	if mobile():
+		_unpack_mobile()
+	if OS.get_name() == "Android":
+		get_tree().node_added.connect(_watch_window)
+		_watch_window(get_tree().root)
 	for a in OS.get_cmdline_args() + OS.get_cmdline_user_args():
 		if a.to_upper() == "/DRY":
 			dry_run = true

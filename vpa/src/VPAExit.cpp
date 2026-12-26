@@ -54,7 +54,7 @@
 #include "VPAInit.h"
 namespace GodPlanet {
 namespace uVPAExit {
-constexpr int KnownTagN = 25;
+constexpr int KnownTagN = 26;
 void SaveData();
 void SaveGameData();
 void Greets();
@@ -64,10 +64,10 @@ void SaveActList();
 #pragma pack(push,1)
 struct PC {
   Bool CreatedNewBase = uAuxF::No;
-  rt::Arr<i32,-3,25> KnownTag = {{uVPAData::T_TAG, uVPAData::V_TAG, uVPAData::IM_TAG, uVPAData::MO_TAG, uVPAData::P_TAG, uVPAData::B_TAG, uVPAData::S_TAG, uVPAData::M_TAG, 
+  rt::Arr<i32,-3,26> KnownTag = {{uVPAData::T_TAG, uVPAData::V_TAG, uVPAData::IM_TAG, uVPAData::MO_TAG, uVPAData::P_TAG, uVPAData::B_TAG, uVPAData::S_TAG, uVPAData::M_TAG, 
         uVPAData::I_TAG, uVPAData::U_TAG, uVPAData::W_TAG, uVPAData::E_TAG, uVPAData::N_TAG, uVPAData::XY_TAG, uVPAData::A_TAG, uVPAData::OM_TAG, 
         uVPAData::PP_TAG, uVPAData::VE_TAG, uVPAData::PH_TAG, uVPAData::PW_TAG, uVPAData::SC_TAG, uVPAData::RE_TAG, uVPAData::SEXP_TAG, uVPAData::PEXP_TAG, 
-        uVPAData::BQ_TAG, uVPAData::NS_TAG, uVPAData::FL_TAG, uVPAData::RP_TAG, uVPAData::HX_TAG}};
+        uVPAData::BQ_TAG, uVPAData::NS_TAG, uVPAData::FL_TAG, uVPAData::RP_TAG, uVPAData::HX_TAG, uVPAData::MP_TAG}};
 };
 #pragma pack(pop)
 static PC pc;
@@ -420,6 +420,16 @@ void SaveData() {
       b.number = w1.repnum;
       rt::blockwrite(f, &b, (int)sizeof(uVPAData::DBlock));
       rt::blockwrite(f, w1.repair, b.size);
+      if (rt::ioresult() != 0) {
+        rt::runerror(252);
+      }
+    }
+    if (w1.passnum > 0 && w1.passage != nullptr) {         // 1.0.31
+      b.tag = uVPAData::MP_TAG;
+      b.size = (i32)w1.passnum * (int)sizeof(uVPAData::PassageRec);
+      b.number = w1.passnum;
+      rt::blockwrite(f, &b, (int)sizeof(uVPAData::DBlock));
+      rt::blockwrite(f, w1.passage, b.size);
       if (rt::ioresult() != 0) {
         rt::runerror(252);
       }

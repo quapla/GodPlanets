@@ -1070,7 +1070,7 @@ struct WriteReport_F {
       uScreen::WriteFreeMem();
       uScreen::MouseOff();
       uMouse::c.MouseDisabled = true;
-      uScreen::Clear(uScreen::MX0, 72, uScreen::SRX, 479);
+      uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 479);
     }
     CreateReport();
     if (grmode) {

@@ -137,6 +137,8 @@ func _screen_size() -> Vector2i:
 
 ## a window of its own for this screen; parent = node of the suite's window
 func open_window(parent: Node, title: String = "VPA64") -> Window:
+	if Suite.mobile():
+		return _open_mobile(parent)
 	_host = Window.new()
 	_host.title = title
 	_host.visible = false
@@ -159,7 +161,66 @@ func open_window(parent: Node, title: String = "VPA64") -> Window:
 	return _host
 
 
+## phone: no second window - the screen lies over the suite, dot for dot, beside the camera hole
+var _layer: CanvasLayer = null
+var _root_scale := 1.0
+var _leave: Label = null			## phone: "X" = Alt-X, the way out of VPA without a keyboard
+
+func _open_mobile(parent: Node) -> Window:
+	var root := parent.get_tree().root
+	_root_scale = root.content_scale_factor
+	root.content_scale_factor = 1.0
+	_layer = CanvasLayer.new()
+	_layer.layer = 50
+	root.add_child(_layer)
+	var black := ColorRect.new()
+	black.color = Color.BLACK
+	black.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_layer.add_child(black)
+	_layer.add_child(self)
+	_leave = Label.new()
+	_leave.text = "X"
+	_leave.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_leave.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.45, 0.1, 0.1, 0.85)
+	box.set_corner_radius_all(8)
+	_leave.add_theme_stylebox_override("normal", box)
+	_layer.add_child(_leave)
+	root.size_changed.connect(_mobile_area)
+	_mobile_area()
+	lw = logical_width(Vector2i(size))
+	return root
+
+
+func _mobile_area() -> void:
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	var all := Vector2(get_tree().root.size)
+	var r := Rect2(DisplayServer.get_display_safe_area()) if OS.get_name() == "Android" else Rect2()
+	if r.size.x < all.x / 2.0 or r.size.y < all.y / 2.0:
+		r = Rect2(Vector2.ZERO, all)
+	position = r.position
+	size = r.size
+	# beside the camera hole when there is room, else in the upper left corner of the map
+	var b := roundf(all.y / 13.0)
+	var left := r.position.x >= b
+	var right := not left and all.x - r.end.x >= b
+	_leave.size = Vector2(b, b)
+	_leave.position = Vector2((r.position.x - b) / 2.0 if left else (r.end.x + all.x - b) / 2.0 if right else r.position.x + b * 0.2, r.position.y + b * (1.0 if left or right else 0.2))
+	_leave.add_theme_font_size_override("font_size", int(b * 0.6))
+	_leave.modulate.a = 1.0 if left or right else 0.6
+
+
 func close_window() -> void:
+	if _layer != null:
+		var root := get_tree().root
+		root.size_changed.disconnect(_mobile_area)
+		root.content_scale_factor = _root_scale
+		DisplayServer.virtual_keyboard_hide()
+		_layer.queue_free()
+		_layer = null
+		_leave = null
+		return
 	if _host != null:
 		_host.queue_free()
 		_host = null
@@ -178,7 +239,7 @@ func toggle_full_screen() -> void:
 
 
 func set_full(on: bool) -> void:
-	if on == is_full:
+	if on == is_full or _layer != null:
 		return
 	is_full = on
 	if on and full_mode == 0:
@@ -222,7 +283,7 @@ func _set_filter() -> void:
 ## the drawing resolution (1..4) that suits the place the picture will have
 func best_scale() -> int:
 	var area := size
-	if full_mode != 0 and is_inside_tree():
+	if full_mode != 0 and is_inside_tree() and _layer == null:
 		area = Vector2(_screen_size())
 	var r := picture_rect(area, lw)
 	return clampi(ceili(r.size.y / H - 0.01), 1, 4)
@@ -319,6 +380,9 @@ func _ended() -> void:
 func _input(ev: InputEvent) -> void:
 	if not _active or core == null:
 		return
+	if _layer != null and _touch(ev):
+		get_viewport().set_input_as_handled()
+		return
 	if ev is InputEventWithModifiers:
 		_track_mods(ev)
 	if ev is InputEventKey:
@@ -337,6 +401,10 @@ func _input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseButton:
 		get_viewport().set_input_as_handled()
 		if _wait_key:
+			_wait_key = _leave == null or not ev.pressed		# phone: a tap is a key
+			return
+		if _leave != null and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT and _leave.get_global_rect().has_point(ev.position):
+			core.push_key(45 << 8)
 			return
 		var bit := 0
 		match ev.button_index:
@@ -351,9 +419,28 @@ func _input(ev: InputEvent) -> void:
 					core.push_wheel(-1)
 		if bit != 0:
 			_buttons = (_buttons | bit) if ev.pressed else (_buttons & ~bit)
-			_push_mouse(to_logical(ev.position))
+			_push_mouse(to_logical(ev.position - position if _layer != null else ev.position))
 	elif ev is InputEventMouseMotion:
-		_push_mouse(to_logical(ev.position))
+		_push_mouse(to_logical(ev.position - position if _layer != null else ev.position))
+
+
+## touch: long press = right button (project setting), two fingers = wheel, three fingers = keyboard on the screen
+var _pan := 0.0
+
+func _touch(ev: InputEvent) -> bool:
+	if ev is InputEventMagnifyGesture or ev is InputEventPanGesture:
+		_pan += (ev.factor - 1.0) * 8.0 if ev is InputEventMagnifyGesture else -ev.delta.y / 4.0
+		while absf(_pan) >= 1.0:
+			core.push_wheel(1 if _pan > 0 else -1)
+			_pan -= signf(_pan)
+		return true
+	if ev is InputEventScreenTouch and ev.index == 2 and ev.pressed:
+		if DisplayServer.virtual_keyboard_get_height() > 0:
+			DisplayServer.virtual_keyboard_hide()
+		else:
+			DisplayServer.virtual_keyboard_show("")
+		return true
+	return ev is InputEventScreenTouch or ev is InputEventScreenDrag
 
 
 ## the keys vpa2.pas asks Windows for directly (Ctrl-J and Ctrl-H look like Ctrl-Enter and Backspace)
@@ -414,7 +501,7 @@ func _push_mouse(p: Vector2i) -> void:
 func _warp(p: Vector2i) -> void:
 	_last_pos = p
 	var w := get_window()
-	if w != null and w.has_focus():
+	if w != null and w.has_focus() and _layer == null:
 		Input.warp_mouse(from_logical(p))
 
 

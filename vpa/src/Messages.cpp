@@ -3,6 +3,10 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 // If a copy of the MPL was not distributed with this file, You can obtain one at
 // https://mozilla.org/MPL/2.0/.
+#include <map>
+#include <string>
+#include <cctype>
+#include <cstdio>
 #include "Messages.h"
 #include "AuxF.h"
 #include "Building.h"
@@ -1792,6 +1796,188 @@ void NuVcrRules(u16 n, uVPAData::VCRData& vcr) {
         uTCombat::c.NuCrewDef[lr] = cd;
       }
     }
+  }
+}
+
+Bool AssumedShip(const uVPAData::SRec& h) {
+  return h.tow_ship == uMessages::ASSUMED && h.when == uVPAData::c.today && uVPAData::v.turn == uVPAData::c.today;
+}
+
+// the messages of this turn, one after the other, until fn says that it is enough
+template <class F> static void ForMessages(F fn) {
+  rt::File f;
+  if (!uVPAData::OpenRW(f, rt::PStr<24>(rt::cat(rt::lit("MDATA"), rt::sv(uVPAData::v.plstr), rt::lit(".DAT"))), uAuxF::No)) {
+    return;
+  }
+  std::string b((size_t)rt::filesize(f), 0);
+  rt::blockread(f, b.data(), (i32)b.size());
+  uVPAData::CloseData(f);
+  const auto word = [&](size_t p, int n) { u32 v = 0; for (int i = n; i-- > 0;) v = v << 8 | (u8)b[p + i]; return v; };
+  for (u32 i = 0, n = b.size() < 2 ? 0 : word(0, 2); i < n && 2 + i * 6 + 6 <= b.size(); i++) {
+    const u32 at = word(2 + i * 6, 4), len = word(6 + i * 6, 2);
+    if (at < 1 || at - 1 + len > b.size()) {
+      continue;
+    }
+    std::string t = b.substr(at - 1, len);
+    for (auto& c : t) {
+      c = (char)((u8)c - 13);
+    }
+    if (fn(t)) {
+      return;
+    }
+  }
+}
+
+// "(x, y)" of the first message of this turn that names ship id
+static Bool MessagePlace(i16 id, i16& x, i16& y) {
+  const std::string want = "ID#" + std::to_string(id);
+  bool ok = false;
+  ForMessages([&](const std::string& t) {
+    for (size_t p = t.find(want); p != std::string::npos; p = t.find(want, p + 1)) {
+      if (p + want.size() < t.size() && std::isdigit((u8)t[p + want.size()])) {
+        continue;
+      }
+      for (size_t q = t.find('('); q != std::string::npos; q = t.find('(', q + 1)) {
+        int xx, yy;
+        if (std::sscanf(t.c_str() + q, "(%d,%d)", &xx, &yy) == 2 && xx > 0 && yy > 0 && xx < 32000 && yy < 32000) {
+          x = xx;
+          y = yy;
+          return ok = true;
+        }
+      }
+    }
+    return false;
+  });
+  return ok;
+}
+
+void MinePassages() {
+  uVPAData::ClearPassages(uVPAData::c.TEnd);
+  if (uVPAData::v.Addon.NU || !uVPAData::c.DFiles) {
+    return;
+  }
+  ForMessages([&](const std::string& t) {
+    int id = 0, ly = 0;
+    if (std::sscanf(t.c_str(), "(-s%d)", &id) == 1 && t.find("last turn") != std::string::npos) {
+      for (size_t p = t.find("passed through"); p != std::string::npos; p = t.find("passed through", p + 1)) {
+        if (std::sscanf(t.c_str() + p + 14, "%d", &ly) == 1 && ly > 0 && ly < 10000) {
+          uVPAData::AddPassage(uVPAData::c.TEnd, {(i16)id, (i16)ly, 0, 0});
+          uVPAData::c.DataChg = uAuxF::Yes;
+          break;
+        }
+      }
+    }
+    return false;
+  });
+}
+
+void CombatShips() {
+  const i16 today = uVPAData::c.today;
+  if (!uVPAData::v.Addon.NU || !uVPAData::c.DFiles || uVPAData::v.TTurn == nullptr || uVPAData::v.TTurn->data == nullptr || uMessages::c.nmsg[uMessages::m_VCR] <= 0) {
+    return;
+  }
+  struct End { uVPAData::VCRData_dd_e d; i32 nu; i16 shield, x, y; };
+  std::map<i16, End> e;
+  uVPAData::TurnData& w = *uVPAData::v.TTurn->data;
+  uMessages::pv.nm[uMessages::m_VCR] = uMessages::c.nmsg[uMessages::m_VCR];
+  for (i16 n = 1; n <= uMessages::pv.nm[uMessages::m_VCR]; n++) {
+    uVPAData::VCRData r;
+    uMessages::GetVCR(n, r);
+    uVPAData::VCRData q = r;
+    for (int k = 0; k < 2; k++) {
+      q.dd[k].race = uVPAData::c.Race[q.dd[k].race];
+    }
+    uMessages::NuVcrRules(n, q);
+    uTCombat::Combat(q, uAuxF::No, 9, uAuxF::Off, uAuxF::No);       // to its end, as the message list does
+    uTCombat::NuCombatDefaults();
+    i16 x = -1, y = -1;
+    if (r.planet != 0 && r.dd[1].id >= 1 && r.dd[1].id <= uVPAData::NUM_PLANETS) {
+      x = w.xyplan[r.dd[1].id][1];
+      y = w.xyplan[r.dd[1].id][2];
+    }
+    for (int k = 0; k < (r.planet != 0 ? 1 : 2); k++) {
+      const i16 id = r.dd[k].id;
+      if (id < 1 || id > uVPAData::NUM_SHIPS) {
+        continue;
+      }
+      if (q.dd[k].pic == uTCombat::ExplPic || q.dd[k].pic == uTCombat::SurrPic) {
+        e.erase(id);
+        continue;
+      }
+      if (r.dd[k].race == uVPAData::v.player || r.dd[k].race < 1 || r.dd[k].race > 12) {
+        continue;
+      }
+      End z = {q.dd[k], n <= uNuGame::v.NuVcrN ? uNuGame::v.NuVcrHull[n][k] : 0, q.shld[k], x, y};
+      z.d.race = r.dd[k].race;
+      z.d.name = r.dd[k].name;
+      const uVPAData::SRec* o = k == 1 || r.planet == 0 ? w.ship[r.dd[1 - k].id] : nullptr;      // our ship lived: it stands there
+      if (z.x < 0 && o != nullptr && o->owner == uVPAData::v.player && o->when == today) {
+        z.x = o->x;
+        z.y = o->y;
+      }
+      if (z.x < 0 && e.count(id)) {
+        z.x = e[id].x;
+        z.y = e[id].y;
+      }
+      e[id] = z;
+    }
+  }
+  for (auto& [id, z] : e) {
+    uVPAData::SRec* s = w.ship[id];
+    const Bool seen = s != nullptr && s->when == today && s->tow_ship != uMessages::ASSUMED;
+    if (seen && (s->owner == uVPAData::v.player || uVPAData::c.IsData[s->owner] || s->owner != z.d.race)) {
+      continue;
+    }
+    i16 hull = -1;
+    for (i16 k = 1; k <= uVPAData::NUM_HULLS && hull < 0; k++) {
+      if (z.nu > 0 && uNuGame::NuHullOf(k) == z.nu) {
+        hull = k;
+      }
+    }
+    if (!seen && ((z.x < 0 && !MessagePlace(id, z.x, z.y)) || hull < 0)) {
+      continue;
+    }
+    uVPAData::SRec h;
+    if (seen) {
+      h = *s;
+    } else {
+      rt::fill(&h, (int)sizeof(h), 255);
+      if (s != nullptr && s->owner == z.d.race && (s->hull == hull || s->hull == -1)) {      // what was known before, as for a target
+        h.El = s->El;
+        h.px1 = s->when == today ? s->px1 : s->when == today - 1 ? s->x : -1;
+        h.py1 = s->when == today ? s->py1 : s->when == today - 1 ? s->y : -1;
+        h.px2 = s->when == today ? s->px2 : s->when == today - 1 ? s->px1 : -1;
+        h.py2 = s->when == today ? s->py2 : s->when == today - 1 ? s->py1 : -1;
+      }
+      h.when = today;
+      h.owner = z.d.race;
+      h.hull = hull;
+      h.x = z.x;
+      h.y = z.y;
+      h.warp = 0;
+      h.ship_id = id;
+      h.mission = -1;
+      h.enemy = -1;
+      h.tow_ship = uMessages::ASSUMED;
+      h.name = z.d.name;
+    }
+    h.weapons = z.d.weaps;
+    h.Wl = z.d.weaps > 0 ? z.d.wl : 0;
+    h.bays = z.d.bays;
+    h.launchers = z.d.launs;
+    h.Tl = z.d.launs > 0 ? z.d.tl : 0;
+    h.TFnum = z.d.bays > 0 || z.d.launs > 0 ? z.d.tfn : 0;
+    h.damage = z.d.dam;
+    h.crew = z.d.crew;
+    if (s == nullptr) {
+      uVPAData::CheckMem((int)sizeof(uVPAData::SRec));
+      rt::new_(w.ship[id]);
+      s = w.ship[id];
+    } else if (!uAuxF::Diff((void*)&h, (void*)s, (int)sizeof(h))) {
+      continue;
+    }
+    *s = h;
+    uVPAData::c.DataChg = uAuxF::Yes;
   }
 }
 

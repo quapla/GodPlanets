@@ -329,9 +329,45 @@ struct CheckPlanetsRegistration_F {
     }
   }
 };
+// S58: the registration in FIZZ.BIN of the game folder (e.g. a key of PlanetsCentral) counts when there is
+// neither a REG.KEY nor a registered PLANETS.EXE (this order).  No: none, damaged or the shareware one.
+static Bool FizzRegistration(rt::Arr<rt::Arr<Char,1,25>,1,2>& reg) {
+  rt::File f;
+  rt::Arr<rt::Arr<i32,1,25>,1,2> d;
+  i32 chk = 0;
+  i32 sum = 668;
+  if (!uVPAData::OpenRW(f, rt::PStr<24>(rt::sv(uVPAData::c.FIZZ_BIN)), uAuxF::No)) {
+    return uAuxF::No;
+  }
+  bool ok = rt::filesize(f) >= 340;
+  if (ok) {
+    rt::seek(f, 136);
+    rt::blockread(f, &d, 200);
+    rt::blockread(f, &chk, 4);
+  }
+  uVPAData::CloseData(f);
+  for (int j = 1; ok && j <= 2; ++j) {
+    for (int i = 1; ok && i <= 25; ++i) {
+      i32 v = d[j][i];
+      ok = v % (i * 13) == 0 && v / (i * 13) >= 32 && v / (i * 13) <= 255;
+      if (ok) {
+        reg[j][i] = (Char)(v / (i * 13));
+        sum += v;
+      }
+    }
+  }
+  return ok && sum == chk && memcmp(&reg[1][1], "VGA Planets shareware", 21) != 0 && memcmp(&reg[1][1], "                         ", 25) != 0;
+}
+
 void CheckPlanetsRegistration() {
   CheckPlanetsRegistration_F f_{};
   f_.run();
+  rt::Arr<rt::Arr<Char,1,25>,1,2> reg;
+  if (uVPAData::c.SWPlan && FizzRegistration(reg)) {
+    rt::writeln(rt::Output, {rt::fs(rt::lit("Registration found in FIZZ.BIN"))});
+    rt::move(&reg, &uVPAData::c.PlanetsRegInfo, 50);
+    uVPAData::c.SWPlan = uAuxF::No;
+  }
 }
 
 struct MakeTRN_F {

@@ -957,6 +957,25 @@ void NuCyborgTax() {
   }
 }
 
+// THost, PHost (IonStormsHideMines): a field is not reported when a storm larger than it covers its centre.  The host looks
+// for the fields before the storms move, so their former place counts too.  After VPA-Linux 60df4f9 (Pablo Romano, promano)
+static Bool HiddenByStorm(const uVPAData::MRec& m) {
+  if (uVPAData::v.Addon.NU || (uVPAData::c.PHOST && !uVPAData::c.IonStormsHideMines)) {
+    return false;
+  }
+  for (i16 i = 1; i <= 50; i++) {
+    const uVPAData::IRec* s = uVPAData::c.TEnd->data->ion[i];
+    if (s == nullptr || (i32)s->radius * s->radius <= m.units) {
+      continue;
+    }
+    const i32 r2 = (i32)s->radius * s->radius;
+    if (uVPAData::Distance2Wrap(s->x, s->y, m.x, m.y) <= r2 || (s->px1 >= 0 && uVPAData::Distance2Wrap(s->px1, s->py1, m.x, m.y) <= r2)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 void ReadData() {
   i16 i;
   i16 j;
@@ -1026,6 +1045,7 @@ void ReadData() {
     // copy last turn's data into today's
     rt::nn(uVPAData::v.TTurn)->data = nullptr;
     uVPAData::ClearRepairs(uVPAData::c.TEnd);
+    uVPAData::ClearPassages(uVPAData::c.TEnd);
   }
   if (uVPAData::v.TTurn != uVPAData::c.TEnd) {
     // init scores for new turn
@@ -1445,10 +1465,12 @@ void ReadData() {
         if (w4.ion[k] != nullptr) {
           {
             auto& w9 = (*rt::nn(w4.ion[k]));
-            w9.px2 = w9.px1;
-            w9.py2 = w9.py1;
-            w9.px1 = w9.x;
-            w9.py1 = w9.y;
+            if (uManager::c.MgrFresh) {          // 1.0.31: not when the same turn is read again (/M); VPA-Linux 741ee92
+              w9.px2 = w9.px1;
+              w9.py2 = w9.py1;
+              w9.px1 = w9.x;
+              w9.py1 = w9.y;
+            }
             w9.radius = 0;
           }
         }
@@ -1552,6 +1574,9 @@ void ReadData() {
         uMsgRead::ReadMessages(uAuxF::IIF(r == 12, uVPAData::v.player, r), uVPAData::c.NewTurn);
       }
     }
+    if (uVPAData::c.NewTurn) {
+      uMessages::MinePassages();
+    }
     if (uMsgRead::c.MCRC != nullptr) {
       rt::freemem((void*)uMsgRead::c.MCRC);
     }
@@ -1621,7 +1646,7 @@ void ReadData() {
                 // Calculate mine decay for this turn, since it is included in
                 // kore.dat but *not* in our mine-scan messages. TODO: Is this
                 // the same with PHost?
-                decayed = uExtFeat::DecayMineUnits(m.units, (m.web & 1) == 1);
+                decayed = uExtFeat::DecayMineUnits(m.units, (m.web & 1) == 1, m.x, m.y);
                 // Check whether kore.dat or message information is more precise.
                 if (m.when == uVPAData::c.today && (m.web & 2) == 0 && rt::round_(rt::sqrt_((double)decayed)) == mk.radius) {
                   // Message is more precise but does not contain this turn's mine decay.
@@ -1647,8 +1672,8 @@ void ReadData() {
     }
     if (uVPAData::c.NewTurn) {
       for (rt::Up f50(k, 1, 500); f50.go; f50.next()) {
-        // check old mines
-        if (w4.mines[k] != nullptr && rt::nn(w4.mines[k])->when != uVPAData::c.today) {
+        // check old mines; 1.0.31: no report does not mean gone when a storm hides the field
+        if (w4.mines[k] != nullptr && rt::nn(w4.mines[k])->when != uVPAData::c.today && !HiddenByStorm(*w4.mines[k])) {
           for (rt::Up f51(i, 1, uVPAData::NUM_SHIPS); f51.go; f51.next()) {
             {
               auto& w12 = (*rt::nn(w4.ship[i]));
@@ -2451,6 +2476,9 @@ Bool StartVPA() {
   uVPAData::StartLog(rt::PStr<255>(rt::lit("planet data read")));
   uVPAInit::ReadData();
   // includes CheckPHOST, ReadConfig2 and MapInit
+  if (uVPAData::v.Addon.NU) {
+    uVPAData::c.SWPlan = uAuxF::No;    // S58: planets.nu knows no registration, all tech levels
+  }
   // XYPLANn must not be sent in UTILn, because ReadMessages needs it
   uVPAData::StartLog(rt::PStr<255>(rt::lit("game data read (ReadData)")));
   uConfig::InitHullFunc();
@@ -2477,6 +2505,7 @@ Bool StartVPA() {
     uVPAInit::InitHelp();
     // PORT: DOS version switched CapsLock off here
     uVPAInit::OpenGraph();
+    uMessages::CombatShips();      // needs VPA64NU.INI, which OpenGraph reads
     uVPAData::c.StartShow = uAuxF::Yes;
     uVPAData::StartLog(rt::PStr<255>(rt::lit("graphics window open")));
     uVPAInit::InitMouse();

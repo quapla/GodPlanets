@@ -9,6 +9,7 @@ python3 -I "$P/tests/suite/make_fixture.py" "$T/de" DE; VPA64SUITE_DIR=$T/de run
 python3 -I "$P/tests/suite/make_fixture.py" "$T/li" EN; VPA64SUITE_DIR=$T/li run test_lights
 for t in test_server58 test_newfile test_markdown test_bios_keys test_vpa_screen test_check_turn; do run $t; done
 run test_godplanet
+mkdir -p "$T/xfer/vpa64"; VPA64SUITE_DIR=$T/xfer run test_transfer
 echo "== help of VPA"; python3 "$P/tools/help.py" --check || rc=1
 [ $rc = 0 ] && { echo "ALL GREEN"; rm -rf "$T"; } || echo "FAILED ($T)"
 exit $rc

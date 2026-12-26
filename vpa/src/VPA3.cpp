@@ -265,7 +265,7 @@ void FindPlanet() {
   uMouse::c.MouseDisabled = false;
   // MouseOn;
   if (rt::empty(s)) {
-    uScreen::Clear(uScreen::MX0, 72, uScreen::SRX, 111);
+    uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 111);
   } else {
     if (rt::in(s[1], {{'0','9'}})) {
       rt::val(rt::sv(s), i, a);
@@ -299,7 +299,7 @@ void FindShip() {
   // MouseOn;
   h = nullptr;
   if (rt::empty(s)) {
-    uScreen::Clear(uScreen::MX0, 72, uScreen::SRX, 111);
+    uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 111);
   } else {
     if (rt::in(s[1], {{'0','9'}})) {
       rt::val(rt::sv(s), i, a);
@@ -341,7 +341,7 @@ void GoTurn() {
   uMouse::c.MouseDisabled = false;
   // MouseOn;
   if (rt::empty(s)) {
-    uScreen::Clear(uScreen::MX0, 72, uScreen::SRX, 111);
+    uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 111);
   } else {
     if (rt::in(s[1], {{'0','9'}})) {
       rt::val(rt::sv(s), n_turn, a);
@@ -368,7 +368,7 @@ void DrawUserCircle() {
   uptcgraph::OutTextXY(uScreen::MX0, 88, rt::PStr<255>(rt::sv(uStrF::NStr(uVPA2::c.radius0))));
   rt::sassign(s, rt::sv(uScreen::GetStr(uScreen::MX0, 88, 18)));
   uScreen::MouseOff();
-  uScreen::Clear(uScreen::MX0, 72, uScreen::SRX, 111);
+  uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 111);
   rt::val(rt::sv(s), r, a);
   if (r >= 0) {
     if (r > 0) {

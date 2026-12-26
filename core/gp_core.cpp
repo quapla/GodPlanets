@@ -12,6 +12,9 @@
 #include <godot_cpp/variant/array.hpp>
 #include <thread>
 #include <atomic>
+#ifdef __ANDROID__
+#include <pthread.h>
+#endif
 #undef W
 #undef H
 namespace GodPlanet { namespace vpa { void reset_all(); void run_all(); void fini_all(); } }
@@ -34,7 +37,14 @@ public:
     static std::string a[256]; int n = 0; for (int i = 0; i < args.size() && n < 256; i++) a[n++] = args[i].utf8().get_data();
     G::rt::cwd = cwd.utf8().get_data(); G::rt::exedir = exe_dir.utf8().get_data(); for (auto* s : {&G::rt::cwd, &G::rt::exedir}) { for (auto& c : *s) if (c == '\\') c = '/'; while (s->size() > 1 && s->back() == '/') s->pop_back(); } G::rt::exename = "VPA64.EXE";
     G::scr::setscale(scale); G::scr::setwidth(width); G::host::begin(); G::rt::outhook = G::host::out; G::rt::inhook = G::host::inkey; G::rt::sleephook = G::host::sleep; g_run = true; g_code = 0;
-    g_th = std::thread([n] { g_code = G::rt::runprog(G::vpa::reset_all, G::vpa::run_all, G::vpa::fini_all, a, n); G::scr::gopen = false; g_run = false; }); return true; }
+    auto job = [n] { g_code = G::rt::runprog(G::vpa::reset_all, G::vpa::run_all, G::vpa::fini_all, a, n); G::scr::gopen = false; g_run = false; };
+#ifdef __ANDROID__   // std::thread has only 1 MB of stack there
+    g_th = std::thread([job] { pthread_attr_t t; pthread_attr_init(&t); pthread_attr_setstacksize(&t, 32 << 20); pthread_t h; auto f = [](void* p) -> void* { (*(decltype(&job))p)(); return nullptr; };
+      if (pthread_create(&h, &t, f, (void*)&job) == 0) pthread_join(h, nullptr); else { g_code = 255; g_run = false; } pthread_attr_destroy(&t); });
+#else
+    g_th = std::thread(job);
+#endif
+    return true; }
   String version() const { return GP_VERSION; }   // of this library: the suite compares it with its own (an update may leave an old DLL behind)
   // c2check: files = {name in small letters: PackedByteArray} -> [code, report]; code 0 = good, 2 = errors, 3 = cannot check
   Array check_turn(int player, const Dictionary& files) const {

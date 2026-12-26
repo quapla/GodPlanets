@@ -60,7 +60,11 @@ var vpa_screen: GPVpaScreen = null   ## GodPlanet: the built-in VPA64 while it r
 func _ready() -> void:
 	theme = _make_theme(Suite.gui_font)
 	get_window().title = "GodPlanets V" + app_version		# 0.56
-	get_window().min_size = Vector2i(900, 600)
+	if Suite.mobile():
+		_mobile_scale()
+		get_window().size_changed.connect(_mobile_scale)
+	else:
+		get_window().min_size = Vector2i(900, 600)
 	if Suite.dry_run:
 		get_window().title += L.t("   (Probelauf: Befehle werden nur angezeigt)", "   (dry run: commands are only shown)")
 	get_tree().auto_accept_quit = false	# GodPlanet: see _notification
@@ -71,6 +75,41 @@ func _ready() -> void:
 		_show_old_core.call_deferred()
 	if Suite.first_start:
 		_ask_language()
+	elif Suite.private_dir and not FileAccess.file_exists(OS.get_user_data_dir().path_join("no_folder")):
+		_ask_folder.call_deferred()
+
+
+## phone: about 600 dots high, so that the texts can be read
+func _mobile_scale() -> void:
+	if vpa_screen != null:
+		return
+	var w := get_window()
+	w.content_scale_factor = maxf(1.0, mini(w.size.x, w.size.y) / 600.0)
+	_safe_edges.call_deferred()
+
+
+## the camera hole and the round corners stay free
+func _safe_edges() -> void:
+	if root_box == null or OS.get_name() != "Android":
+		return
+	var k := get_window().content_scale_factor
+	var r := DisplayServer.get_display_safe_area()
+	if r.size.x < get_window().size.x / 2:
+		return
+	for c in [root_box, overlay]:
+		if c != null and is_instance_valid(c):
+			c.offset_left = r.position.x / k
+			c.offset_top = r.position.y / k
+			c.offset_right = -(get_window().size.x - r.end.x) / k
+			c.offset_bottom = -(get_window().size.y - r.end.y) / k
+
+
+## a dialog never larger than the screen
+func _fit(v: Vector2i) -> Vector2i:
+	if not Suite.mobile():
+		return v
+	var s := get_viewport().get_visible_rect().size
+	return Vector2i(mini(v.x, int(s.x) - 40), mini(v.y, int(s.y) - 70))
 
 
 ## 1.0.1: the library of VPA is from another version
@@ -88,6 +127,8 @@ func _show_old_core() -> void:
 
 ## GodPlanet: the built-in VPA64 would end with the suite - end it there first
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED and is_inside_tree() and Suite.private_dir:
+		_folder_granted.call_deferred()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
 		if vpa_screen != null:
 			log_add(L.t("VPA64 läuft noch – erst dort beenden.", "VPA64 is still running – end it there first."), C_GOLD)
@@ -165,8 +206,19 @@ func _make_theme(fs: int) -> Theme:
 	t.set_stylebox("background", "ProgressBar", _box(C_LINE, Color(0, 0, 0, 0), 4, 0))
 	t.set_stylebox("fill", "ProgressBar", _box(C_ACCENT, Color(0, 0, 0, 0), 4, 0))
 	t.set_color("default_color", "RichTextLabel", C_TEXT)
+	t.set_icon("unchecked", "CheckBox", _check_icon(false, fs))		# 1.0.29: the one of Godot is dark on dark
+	t.set_icon("checked", "CheckBox", _check_icon(true, fs))
 	t.set_stylebox("panel", "AcceptDialog", _box(C_PANEL, C_LINE, 10, 16))
 	return t
+
+
+func _check_icon(on: bool, n: int) -> ImageTexture:
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(C_TEXT)
+	img.fill_rect(Rect2i(2, 2, n - 4, n - 4), Color("#0b111c"))
+	if on:
+		img.fill_rect(Rect2i(4, 4, n - 8, n - 8), C_OK)
+	return ImageTexture.create_from_image(img)
 
 
 func _label(text: String, size: int = 0, color: Color = C_TEXT) -> Label:
@@ -182,7 +234,7 @@ func _button(text: String, cb: Callable, color: Color = Color(0, 0, 0, 0)) -> Bu
 	var b := Button.new()
 	b.text = text
 	b.pressed.connect(cb)
-	b.custom_minimum_size.y = 44
+	b.custom_minimum_size.y = 38 if Suite.mobile() else 44
 	if color.a > 0:
 		b.add_theme_stylebox_override("normal", _box(color.darkened(0.35), color, 8, 14))
 		b.add_theme_stylebox_override("hover", _box(color.darkened(0.2), color.lightened(0.2), 8, 14))
@@ -204,6 +256,8 @@ func _build() -> void:
 	root_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root_box.add_theme_constant_override("separation", 0)
 	add_child(root_box)
+	if Suite.mobile():
+		_safe_edges.call_deferred()
 	if overlay != null:
 		move_child(overlay, get_child_count() - 1)
 
@@ -213,7 +267,7 @@ func _build() -> void:
 	side.add_theme_stylebox_override("panel", _box(Color("#0f1726"), C_LINE, 0, 18))
 	root_box.add_child(side)
 	var sv := VBoxContainer.new()
-	sv.add_theme_constant_override("separation", 10)
+	sv.add_theme_constant_override("separation", 6 if Suite.mobile() else 10)
 	side.add_child(sv)
 	var title_row := HBoxContainer.new()
 	title_row.add_child(_label("GodPlanets", int(Suite.gui_font * 1.4)))
@@ -245,6 +299,12 @@ func _build() -> void:
 	nb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row1.add_child(nb)
 	row1.add_child(_button(L.t("Jetzt fragen", "Ask now"), _ask_now))
+	var row1b := HBoxContainer.new()		# 1.0.29: hand over a game as one file
+	sv.add_child(row1b)
+	for e in [[L.t("Importieren", "Import"), _import_dialog], [L.t("Exportieren", "Export"), _export_dialog]]:
+		var ib := _button(e[0], e[1])
+		ib.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row1b.add_child(ib)
 	var row2 := HBoxContainer.new()
 	sv.add_child(row2)
 	var sb := _button(L.t("Einstellungen", "Settings"), _open_settings.bind(Suite.ini_path(), "VPA64SUITE.INI.cat", ""))
@@ -282,11 +342,24 @@ func _build() -> void:
 	var main := MarginContainer.new()
 	main.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for s in ["left", "right", "top", "bottom"]:
-		main.add_theme_constant_override("margin_" + s, 26)
+		main.add_theme_constant_override("margin_" + s, 12 if Suite.mobile() else 26)
 	root_box.add_child(main)
 	var mv := VBoxContainer.new()
-	mv.add_theme_constant_override("separation", 16)
-	main.add_child(mv)
+	mv.add_theme_constant_override("separation", 8 if Suite.mobile() else 16)
+	if Suite.mobile():					# the report below the buttons is reached by scrolling
+		var ms := ScrollContainer.new()
+		ms.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		mv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mv.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		main.add_child(ms)
+		var mm := MarginContainer.new()
+		mm.add_theme_constant_override("margin_right", 12)
+		mm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mm.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		ms.add_child(mm)
+		mm.add_child(mv)
+	else:
+		main.add_child(mv)
 	var headline := HBoxContainer.new()
 	mv.add_child(headline)
 	var hl := VBoxContainer.new()
@@ -325,7 +398,7 @@ func _build() -> void:
 	var steps := PanelContainer.new()
 	mv.add_child(steps)
 	var stv := VBoxContainer.new()
-	stv.add_theme_constant_override("separation", 12)
+	stv.add_theme_constant_override("separation", 6 if Suite.mobile() else 12)
 	steps.add_child(stv)
 	var sth := HBoxContainer.new()
 	stv.add_child(sth)
@@ -373,12 +446,16 @@ func _build() -> void:
 			["game_settings", L.t("Spiel-Einstellungen", "Game settings")],
 			["vpa_settings", L.t("VPA64-Einstellungen", "VPA64 settings")], ["folder", L.t("Ordner öffnen", "Open folder")],
 			["remove", L.t("Aus der Liste nehmen", "Remove from list")]]:
+		if Suite.mobile() and e[0] in ["folder", "vcrsim"]:
+			continue
 		var eb := _button(e[1], _act.bind(e[0]))
 		extra_box.add_child(eb)
 		extra_btn[e[0]] = eb
 
 	var lp := PanelContainer.new()
 	lp.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if Suite.mobile():
+		lp.custom_minimum_size.y = 170
 	mv.add_child(lp)
 	log_view = RichTextLabel.new()
 	log_view.bbcode_enabled = true
@@ -780,6 +857,8 @@ func _run_vpa_screen(workdir: String, a: PackedStringArray) -> int:
 		log_add(rest[0], C_DIM)
 	vpa_screen.close_window()
 	vpa_screen = null
+	if Suite.mobile():
+		_mobile_scale()
 	get_window().grab_focus()
 	return code
 
@@ -820,6 +899,10 @@ func _act(what: String) -> void:
 		"catchup":
 			_catchup_dialog(g)
 			return
+	if what in ["fetch", "all", "list", "upload", "ready"] and not Suite.dry_run and Suite.builtin("c2nu") and not Suite.has_access(g):		# 1.0.29
+		log_add(L.t("Noch kein Zugang – zuerst anmelden.", "No access yet – log in first."), C_GOLD)
+		_login_dialog(g)
+		return
 	_set_busy(true, "…")
 	match what:
 		"fetch":
@@ -1365,9 +1448,16 @@ func _ask_language() -> void:
 	d.ok_button_text = "Deutsch"
 	d.cancel_button_text = "English"
 	add_child(d)
-	d.confirmed.connect(func(): Suite.create_ini("DE"); d.queue_free(); _build(); _open_guide())
-	d.canceled.connect(func(): Suite.create_ini("EN"); d.queue_free(); _build(); _open_guide())
+	d.confirmed.connect(func(): Suite.create_ini("DE"); d.queue_free(); _build(); _after_language())
+	d.canceled.connect(func(): Suite.create_ini("EN"); d.queue_free(); _build(); _after_language())
 	d.popup_centered()
+
+
+func _after_language() -> void:
+	if Suite.private_dir:
+		_ask_folder()
+	elif not Suite.mobile():
+		_open_guide()
 
 
 func _toggle_lang() -> void:
@@ -1380,10 +1470,30 @@ func _toggle_lang() -> void:
 ## c2nu.pl before 0.4.43 ended with code 0 even when the login failed, so the answer counts.
 ## The password goes to the script as an argument (as in the batch files);
 ## the log shows *** in its place, the suite stores it nowhere.
+## 1.0.29: to look at what was typed; keyboard on the screen without capitals and suggestions
+func _show_password(pw: LineEdit, user: LineEdit) -> CheckBox:
+	pw.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_PASSWORD
+	user.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_EMAIL_ADDRESS
+	var c := CheckBox.new()
+	c.text = L.t("Passwort anzeigen", "Show the password")
+	c.toggled.connect(func(on): pw.secret = not on)
+	return c
+
+
 func _do_login(g: Dictionary, u: String, p: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(Suite.game_path(g))
 	var rc := await run(Suite.game_path(g), Suite.exe_path(Suite.perl), [perl_script(g), "login", u, p], L.t("Melde an …", "Logging in …"), 3)
 	return rc == 0 and last_output.find("Login succeeded") >= 0
+
+
+## 1.0.29: said in a window, with the answer of the server, and once more
+func _login_failed(g: Dictionary) -> void:
+	var why := ""
+	for l in last_output.split("\n"):
+		if l.to_lower().find("login failed:") >= 0 or l.find("ERROR:") >= 0:
+			why = l.strip_edges()
+	if await _ask_yes(L.t("Anmeldung fehlgeschlagen", "Login failed"), L.t("Die Anmeldung hat nicht geklappt.\n%s\nBenutzername und Passwort prüfen („Passwort anzeigen“).", "The login did not work.\n%s\nCheck user name and password (“Show the password”).") % (why + "\n" if why != "" else ""), L.t("Noch einmal", "Once more"), L.t("Abbrechen", "Cancel")):
+		_login_dialog(g)
 
 
 ## 0.53: "Log in / switch account" - at any time, for NU and PCC: user name and
@@ -1406,6 +1516,7 @@ func _login_dialog(g: Dictionary) -> void:
 	var info := _label(L.t("Benutzername und Passwort gehen nur an %s; die Suite speichert sie nicht.\nIm Spielordner bleibt nur ein Zugangsschlüssel. Ein anderes Konto ersetzt den alten Zugang.",
 		"User name and password go to %s only; the suite does not store them.\nOnly an access key stays in the game folder. Another account replaces the old access.") % script, 0, C_DIM)
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size.x = 760				# without a width the window became far too high
 	v.add_child(info)
 	# planets.nu: the access key belongs to the account - take it from another game
 	var src := OptionButton.new()
@@ -1427,6 +1538,7 @@ func _login_dialog(g: Dictionary) -> void:
 	pw.secret = true
 	pw.placeholder_text = L.t("Passwort (wird nicht gespeichert)", "Password (is not stored)")
 	v.add_child(pw)
+	v.add_child(_show_password(pw, user))
 	src.item_selected.connect(func(i):
 		user.editable = i == 0
 		pw.editable = i == 0)
@@ -1451,7 +1563,11 @@ func _login_dialog(g: Dictionary) -> void:
 		_set_busy(true, "…")
 		var ok: bool = await _do_login(g, u, p)
 		log_add(L.t("Angemeldet als „%s“.", "Logged in as “%s”.") % u if ok else L.t("Anmeldung fehlgeschlagen – Benutzername und Passwort prüfen (der alte Zugang bleibt).", "Login failed – check user name and password (the old access stays)."), C_OK if ok else C_RED)
-		_set_busy(false))
+		_set_busy(false)
+		if ok:
+			_text_note(L.t("Angemeldet als „%s“. Als Nächstes: „1 · Zug holen“.", "Logged in as “%s”. Next: “1 · Fetch turn”.") % u, C_OK)
+		else:
+			_login_failed(g))
 	d.popup_centered()
 	if user.text == "":
 		user.grab_focus()
@@ -1512,6 +1628,8 @@ func _new_game_dialog() -> void:
 	pw.secret = true
 	pw.placeholder_text = L.t("wird nicht gespeichert", "is not stored")
 	add.call("pw", L.t("Passwort", "Password"), pw)
+	gr.add_child(_label(""))
+	gr.add_child(_show_password(pw, user))
 	if src_games.size() > 0:
 		src.selected = 1
 	var upd := func(_i = 0):
@@ -1554,6 +1672,8 @@ func _new_game_dialog() -> void:
 			var ok: bool = await _do_login(ng, u, p)		# 0.53
 			log_add(L.t("Angemeldet. Als Nächstes: „1 · Zug holen“.", "Logged in. Next: “1 · Fetch turn”.") if ok else L.t("Anmeldung fehlgeschlagen – „An-/Ummelden“.", "Login failed – “Log in / switch account”."), C_OK if ok else C_RED)
 			_set_busy(false)
+			if not ok:
+				_login_failed(ng)
 		elif h != "FILE":
 			log_add(L.t("Noch kein Zugang – „An-/Ummelden“.", "No access yet – “Log in / switch account”."), C_GOLD)
 		_show_game())
@@ -1685,6 +1805,289 @@ func _zip_tree(dir: String, zn: String) -> String:
 	if not FileAccess.file_exists(zn):
 		return L.t("FEHLER: ZIP fehlt: ", "ERROR: ZIP missing: ") + zn
 	return ""
+
+
+# ================================================================ 1.0.29: import / export
+
+const TRANSFER := "godplanets-game.json"		## in the ZIP: how the game stands in the list; the files lie in game/
+
+## never handed over: login and access key, exchange files of c2nu, other ZIPs (backups hold the login files)
+static func transfer_ok(rel: String, registration: bool) -> bool:
+	var low := rel.to_lower().replace("\\", "/")
+	var n := low.get_file()
+	if low.begins_with("arch/") or n.get_extension() in ["zip", "gz", "tmp", "log"]:
+		return false
+	if n.begins_with("c2nu.") or n.begins_with("c2connect.") or n.begins_with("c2rst") or n.begins_with("c2trn") or n.begins_with("c2sent"):
+		return false
+	if not registration and (n in ["reg.key", "key.reg", "fizz.bin", "planets.exe"] or n.get_extension() == "trn"):
+		return false					# the turn file holds the registration, too
+	return true
+
+
+static func _all_files(dir: String, rel: String = "") -> PackedStringArray:
+	var out := PackedStringArray()
+	for n in DirAccess.get_files_at(dir.path_join(rel)):
+		out.append(rel.path_join(n))
+	for d in DirAccess.get_directories_at(dir.path_join(rel)):
+		out.append_array(_all_files(dir, rel.path_join(d)))
+	return out
+
+
+static func export_game(g: Dictionary, to: String, registration: bool) -> int:
+	var z := ZIPPacker.new()
+	var tmp := OS.get_user_data_dir().path_join("transfer.zip")
+	if z.open(tmp) != OK:
+		return -1
+	var s := "Game%d" % g["n"]
+	var info := {"format": 1, "from": "GodPlanets " + str(ProjectSettings.get_setting("application/config/version", "")), "turn": Suite.game_turn(g), "registration": registration}
+	for k in ["Dir", "Title", "Host", "HostId", "Player", "HostDays", "HostTime"]:
+		info[k] = str(Suite.ini.get_value(s, k, ""))
+	info["Dir"] = str(info["Dir"]).replace("\\", "/").get_file()
+	z.start_file(TRANSFER)
+	z.write_file(JSON.stringify(info, "\t").to_utf8_buffer())
+	z.close_file()
+	var count := 0
+	for rel in _all_files(Suite.game_path(g)):
+		if transfer_ok(rel, registration):
+			z.start_file("game/" + rel)
+			z.write_file(FileAccess.get_file_as_bytes(Suite.game_path(g).path_join(rel)))
+			z.close_file()
+			count += 1
+	if g["host"] != "NU":						# 1.0.30: planet names, ship lists ... that the game shares with others
+		var have := {}
+		for n in DirAccess.get_files_at(Suite.game_path(g)):
+			have[n.to_upper()] = true
+		for dir in [Suite.base_dir + "vpa64/", Suite.base_dir]:
+			for n in DirAccess.get_files_at(dir):
+				if n.to_upper() in Suite.SHARED_FILES and not have.has(n.to_upper()):
+					have[n.to_upper()] = true
+					z.start_file("game/" + n)
+					z.write_file(FileAccess.get_file_as_bytes(dir + n))
+					z.close_file()
+					count += 1
+	z.close()
+	var b := FileAccess.get_file_as_bytes(tmp)
+	DirAccess.remove_absolute(tmp)
+	var f := FileAccess.open(to, FileAccess.WRITE)
+	if f == null:
+		return -1
+	f.store_buffer(b)
+	f.close()
+	return count if FileAccess.get_file_as_bytes(to) == b else -1
+
+
+## what is in a ZIP: {"info": {...} or {}, "names": {name in the ZIP: name in the game folder}}; {} = not readable
+static func read_transfer(z: ZIPReader) -> Dictionary:
+	var info := {}
+	var names := {}
+	var list := []
+	for n in z.get_files():
+		if n == "" or n.ends_with("/") or n.ends_with("\\") or n.find("..") >= 0 or n.find(":") >= 0 or n[0] == "/" or n[0] == "\\":
+			continue
+		list.append(n)
+	if TRANSFER in list:
+		var j: Variant = JSON.parse_string(z.read_file(TRANSFER).get_string_from_utf8())
+		if not (j is Dictionary):
+			return {}
+		info = j
+		for n in list:
+			if n.begins_with("game/"):
+				names[n] = n.substr(5)
+	else:									# any other ZIP: one folder around everything is left out
+		var top: String = list[0].get_slice("/", 0) + "/" if not list.is_empty() and list[0].find("/") > 0 else ""
+		if top != "" and not list.all(func(n): return n.begins_with(top)):
+			top = ""
+		for n in list:
+			names[n] = n.substr(top.length())
+	return {"info": info, "names": names}
+
+
+static func _write_files(z: ZIPReader, names: Dictionary, dir: String) -> int:
+	var n_ok := 0
+	for n in names:
+		var to: String = dir.path_join(names[n].replace("\\", "/"))
+		DirAccess.make_dir_recursive_absolute(to.get_base_dir())
+		var o := FileAccess.open(to, FileAccess.WRITE)
+		if o != null:
+			o.store_buffer(z.read_file(n))
+			o.close()
+			n_ok += 1
+	return n_ok
+
+
+func _download_dir() -> String:
+	if OS.get_name() == "Android":
+		return "/storage/emulated/0/Download"
+	return OS.get_user_data_dir().path_join("Download") if Suite.mobile() else OS.get_system_dir(OS.SYSTEM_DIR_DOWNLOADS)
+
+
+## in a small window, too: on a phone the report lies below the edge
+func _text_note(t: String, c: Color) -> void:
+	log_add(t.replace("\n", " "), c)
+	var d := _dialog("GodPlanets")
+	d.dialog_text = t
+	d.dialog_autowrap = true
+	d.min_size = Vector2i(560, 0)
+	d.confirmed.connect(d.queue_free)
+	d.popup_centered()
+
+
+func _file_dialog(save: bool, name: String, cb: Callable) -> void:
+	var fd := FileDialog.new()
+	fd.theme = theme
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	fd.file_mode = FileDialog.FILE_MODE_SAVE_FILE if save else FileDialog.FILE_MODE_OPEN_FILE
+	fd.use_native_dialog = true
+	fd.title = L.t("Spiel exportieren", "Export the game") if save else L.t("Spiel importieren", "Import a game")
+	fd.add_filter("*.zip", "ZIP")
+	fd.current_dir = _download_dir()
+	if save:
+		fd.current_file = name
+	fd.min_size = _fit(Vector2i(820, 560))
+	add_child(fd)
+	fd.canceled.connect(fd.queue_free)
+	fd.file_selected.connect(func(path: String):
+		fd.queue_free()
+		cb.call_deferred(path))
+	fd.popup_centered()
+
+
+func _export_dialog() -> void:
+	var g := _game()
+	if busy or g.is_empty():
+		return
+	var d := _dialog(L.t("Spiel exportieren", "Export the game"))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	d.add_child(v)
+	v.add_child(_label(L.t("„%s“ als eine Datei, zum Weitergeben oder für ein anderes Gerät.", "“%s” as one file, to hand over or for another device.") % g["title"]))
+	v.add_child(_label(L.t("Nicht dabei: Anmeldung, Zugangsschlüssel und Sicherungen.", "Not included: login, access key and backups."), 0, C_DIM))
+	if g["host"] == "NU":
+		v.add_child(_label(L.t("Offene Befehle vorher hochladen: Der Zug wird dort neu geholt.", "Upload open orders first: the turn is fetched again there."), 0, C_GOLD))
+	var reg := CheckBox.new()
+	reg.text = L.t("Registrierung mitnehmen (FIZZ.BIN, REG.KEY) – nur für dich selbst!", "Take the registration along (FIZZ.BIN, REG.KEY) – only for yourself!")
+	v.add_child(reg)
+	d.ok_button_text = L.t("Exportieren", "Export")
+	d.add_cancel_button(L.t("Abbrechen", "Cancel"))
+	d.confirmed.connect(func():
+		var with_reg := reg.button_pressed
+		d.queue_free()
+		var name: String = "GodPlanets-%s.zip" % str(g["dir"]).replace("\\", "/").get_file().validate_filename()
+		if Suite.mobile():
+			DirAccess.make_dir_recursive_absolute(_download_dir())
+			var t := Time.get_datetime_string_from_system().replace("-", "").replace(":", "").replace("T", "-").left(13)
+			_export_to.call_deferred(g, _download_dir().path_join(name.get_basename() + "-" + t + ".zip"), with_reg)
+		else:
+			_file_dialog(true, name, func(path): _export_to(g, path, with_reg)))
+	d.popup_centered()
+
+
+func _export_to(g: Dictionary, path: String, with_reg: bool) -> void:
+	if path.get_extension().to_lower() != "zip":
+		path += ".zip"
+	var n := export_game(g, path, with_reg)
+	if n < 0:
+		_text_note(L.t("FEHLER: Die Datei lässt sich nicht schreiben:\n%s", "ERROR: the file cannot be written:\n%s") % win(path), C_RED)
+	else:
+		_text_note(L.t("Exportiert (%d Dateien):\n%s", "Exported (%d files):\n%s") % [n, win(path)] + (L.t("\n\nMit deiner Registrierung – nicht weitergeben!", "\n\nWith your registration – do not hand it over!") if with_reg else ""), C_GOLD if with_reg else C_OK)
+
+
+func _import_dialog() -> void:
+	if busy:
+		return
+	if not Suite.mobile():
+		_file_dialog(false, "", import_file)
+		return
+	if OS.get_name() == "Android" and not Suite.all_files_access():
+		_ask_folder(true)
+		return
+	var dir := _download_dir()
+	var list := Array(DirAccess.get_files_at(dir)).filter(func(n): return n.to_lower().ends_with(".zip"))
+	list.sort_custom(func(x, y): return FileAccess.get_modified_time(dir.path_join(x)) > FileAccess.get_modified_time(dir.path_join(y)))
+	var d := _dialog(L.t("Spiel importieren", "Import a game"))
+	d.ok_button_text = L.t("Abbrechen", "Cancel")
+	d.confirmed.connect(d.queue_free)
+	var v := VBoxContainer.new()
+	d.add_child(v)
+	v.add_child(_label(L.t("ZIP-Dateien in „Download“, die neueste oben:", "ZIP files in “Download”, the newest first:") if not list.is_empty() else L.t("In „Download“ liegt keine ZIP-Datei.", "There is no ZIP file in “Download”."), 0, C_DIM))
+	for n in list.slice(0, 8):
+		var zb := _button(n, func():
+			d.queue_free()
+			import_file(dir.path_join(n)))
+		zb.clip_text = true
+		zb.custom_minimum_size.x = 640
+		v.add_child(zb)
+	d.popup_centered()
+
+
+func import_file(path: String) -> void:
+	var z := ZIPReader.new()
+	var tr := {}
+	if z.open(path) == OK:
+		tr = read_transfer(z)
+	if tr.is_empty() or tr["names"].is_empty():
+		_text_note(L.t("FEHLER: Das ist keine lesbare ZIP mit einem Spiel.", "ERROR: this is no readable ZIP with a game."), C_RED)
+		return
+	if tr["info"].is_empty():				# no export of GodPlanets: its files go into the selected game
+		var cur := _game()
+		if cur.is_empty():
+			_text_note(L.t("Diese ZIP ist kein Export von GodPlanets. Lege zuerst mit „+ Neues Spiel“ das Spiel an, dann kommen die Dateien dort hinein.", "This ZIP is no export of GodPlanets. First create the game with “+ New game”, then the files go in there."), C_GOLD)
+		elif await _ask_yes(L.t("Dateien übernehmen", "Take over files"), L.t("Diese ZIP ist kein Export von GodPlanets.\n%d Dateien in das Spiel „%s“ übernehmen?\nGleichnamige Dateien werden ersetzt.", "This ZIP is no export of GodPlanets.\nTake %d files into the game “%s”?\nFiles of the same name are replaced.") % [tr["names"].size(), cur["title"]]):
+			var c := _write_files(z, tr["names"], Suite.game_path(cur))
+			_text_note(L.t("%d von %d Dateien übernommen.", "%d of %d files taken over.") % [c, tr["names"].size()], C_OK if c == tr["names"].size() else C_RED)
+			_show_game()
+		return
+	var info: Dictionary = tr["info"]
+	var dir := str(info.get("Dir", "")).validate_filename().strip_edges()
+	if dir == "" or dir.begins_with("."):
+		dir = "import"
+	var name := dir
+	var k := 1
+	while DirAccess.dir_exists_absolute(Suite.game_path({"dir": name})) or Suite.games.any(func(x): return str(x["dir"]).to_lower() == name.to_lower()):
+		k += 1
+		name = "%s-%d" % [dir, k]
+	if k > 1 and not await _ask_yes(L.t("Spiel importieren", "Import a game"), L.t("Den Spielordner „%s“ gibt es schon, er bleibt unverändert.\nDas Spiel als „%s“ zusätzlich anlegen?", "The game folder “%s” is there already, it stays as it is.\nCreate the game as “%s” in addition?") % [dir, name]):
+		return
+	var host := str(info.get("Host", "FILE")).to_upper()
+	var title := str(info.get("Title", name))
+	Suite.add_game({"dir": name, "title": title if k == 1 else "%s (%d)" % [title, k], "host": host if host in ["NU", "PCC", "FILE"] else "FILE", "hostid": str(info.get("HostId", "")), "player": clampi(int(str(info.get("Player", "1"))), 1, 11)})
+	var g: Dictionary = Suite.games[Suite.games.size() - 1]
+	for key in ["HostDays", "HostTime"]:
+		if str(info.get(key, "")) != "":
+			Suite.ini.put("Game%d" % g["n"], key, str(info[key]))
+	Suite.reload()
+	var c := _write_files(z, tr["names"], Suite.game_path(g))
+	sel = Suite.games.size() - 1
+	_build()
+	var good: bool = c == tr["names"].size()
+	_text_note((L.t("„%s“ importiert, %d Dateien.", "“%s” imported, %d files.") % [title, c] if good else L.t("FEHLER: nur %d von %d Dateien geschrieben.", "ERROR: only %d of %d files written.") % [c, tr["names"].size()])
+		+ (L.t("\n\nJetzt mit dem eigenen Konto anmelden („An-/Ummelden“) und den Zug holen.", "\n\nNow log in with your own account (“Log in / switch account”) and fetch the turn.") if host != "FILE" else ""), C_OK if good else C_RED)
+
+
+# ---------------------------------------------------------------- Android: the folder GodPlanets
+
+func _ask_folder(needed: bool = false) -> void:
+	if await _ask_yes(L.t("Ordner „GodPlanets“", "Folder “GodPlanets”"), (L.t("Zum Importieren braucht GodPlanets den Dateizugriff.\n\n", "To import GodPlanets needs the access to files.\n\n") if needed else "")
+			+ L.t("Deine Spiele können in einem normalen Ordner „GodPlanets“ neben „Download“ liegen,\nerreichbar mit der Datei-App und vom PC. Android öffnet dafür die Einstellung\n„Zugriff auf alle Dateien“. Danach mit der Zurück-Geste hierher.", "Your games can lie in a normal folder “GodPlanets” next to “Download”, reachable\nwith the file app and from the PC. Android opens the setting “All files access”\nfor it. Then come back here with the back gesture."), L.t("Weiter", "Continue"), L.t("Jetzt nicht", "Not now")):
+		OS.request_permission("android.permission.MANAGE_EXTERNAL_STORAGE")
+	else:
+		var f := FileAccess.open(OS.get_user_data_dir().path_join("no_folder"), FileAccess.WRITE)
+		if f != null:
+			f.close()
+
+
+## back from the settings with the access: the games move to the visible folder
+func _folder_granted() -> void:
+	if not Suite.private_dir or busy or vpa_screen != null or not Suite.all_files_access():
+		return
+	if not Suite.to_shared_folder():
+		_text_note(L.t("FEHLER: Der Ordner „GodPlanets“ lässt sich nicht füllen. Die Spiele bleiben, wo sie sind.", "ERROR: the folder “GodPlanets” cannot be filled. The games stay where they are."), C_RED)
+		return
+	Suite._unpack_mobile()
+	Suite.load_all()
+	sel = 0
+	_build()
+	_text_note(L.t("Die Spiele liegen jetzt im Ordner „GodPlanets“ neben „Download“:\ngames = Spiele, vpa64 = Programmdateien.", "The games now lie in the folder “GodPlanets” next to “Download”:\ngames = games, vpa64 = program files."), C_OK)
 
 
 func _not_all_deleted(dir: String) -> String:
@@ -1935,7 +2338,7 @@ func _choose_help_file(row: Control, target: LineEdit, name_edit: LineEdit) -> v
 	fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	fd.title = L.t("Hilfedatei wählen", "Choose a help file")
 	fd.current_dir = Suite.base_dir
-	fd.min_size = Vector2i(820, 560)
+	fd.min_size = _fit(Vector2i(820, 560))
 	row.add_child(fd)
 	fd.canceled.connect(fd.queue_free)
 	fd.file_selected.connect(func(path: String):
@@ -1972,6 +2375,8 @@ func _open_md(de_name: String, en_name: String) -> void:
 	overlay = gs.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
+	if Suite.mobile():
+		_safe_edges()
 	overlay.font_size = Suite.gui_font
 	if overlay.has_signal("font_size_changed"):
 		overlay.font_size_changed.connect(_keep_font)
@@ -1992,6 +2397,8 @@ func _open_settings(file: String, cat: String, section_filter: String) -> void:
 	overlay = es.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
+	if Suite.mobile():
+		_safe_edges()
 	overlay.font_size = Suite.gui_font
 	if overlay.has_signal("font_size_changed"):
 		overlay.font_size_changed.connect(_keep_font)
@@ -2131,7 +2538,7 @@ func _log_new_messages(g: Dictionary) -> void:
 func _messages_dialog(g: Dictionary) -> void:
 	var msgs := _chat(g)
 	var d := _dialog(L.t("Nachrichten – ", "Messages – ") + g["title"])
-	d.min_size = Vector2i(900, 640)
+	d.min_size = _fit(Vector2i(900, 640))
 	var v := VBoxContainer.new()
 	d.add_child(v)
 	var opt := OptionButton.new()
@@ -2144,7 +2551,7 @@ func _messages_dialog(g: Dictionary) -> void:
 	rt.context_menu_enabled = true
 	rt.focus_mode = Control.FOCUS_CLICK
 	rt.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rt.custom_minimum_size = Vector2(860, 540)
+	rt.custom_minimum_size = Vector2(_fit(Vector2i(860, 540)))
 	rt.add_theme_font_override("normal_font", _mono())
 	v.add_child(rt)
 	var seen := Suite.seen_msg(g)
@@ -2242,6 +2649,7 @@ func _ask_yes(title: String, text: String, ok_text: String = "", cancel_text: St
 	d.popup_centered()
 	while not res[1]:
 		await get_tree().process_frame
+	d.hide()
 	d.queue_free()
 	return res[0]
 
@@ -2402,7 +2810,7 @@ func _text_dialog(title: String, text: String) -> AcceptDialog:
 	rt.selection_enabled = true
 	rt.context_menu_enabled = true
 	rt.focus_mode = Control.FOCUS_CLICK
-	rt.custom_minimum_size = Vector2(clampf(size.x - 80.0, 780.0, 1060.0), 540)
+	rt.custom_minimum_size = Vector2(clampf(size.x - 80.0, 780.0, 1060.0), 390 if Suite.mobile() else 540)
 	rt.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rt.add_theme_font_override("normal_font", _mono())
 	rt.add_text(text)
@@ -2641,7 +3049,7 @@ func _about_dialog() -> void:
 	rt.selection_enabled = true
 	rt.context_menu_enabled = true
 	rt.focus_mode = Control.FOCUS_CLICK
-	rt.custom_minimum_size = Vector2(860, 440)
+	rt.custom_minimum_size = Vector2(_fit(Vector2i(860, 440)))
 	rt.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rt.add_theme_font_override("normal_font", _mono())
 	v.add_child(rt)

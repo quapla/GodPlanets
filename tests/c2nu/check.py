@@ -99,6 +99,7 @@ def norm(name, b):
         b = UNIX.sub(b"\\1", b)
     if name == "VPA64PLAYERS.INI":
         b = b.replace(time.strftime("%Y-%m-%d", time.gmtime()).encode(), b"TODAY")
+        b = re.sub(rb"(?m)^(LastSeen = ).*?(?=\r?$)", rb"\1", b)        # some days before today
     if name == "VPA64CHAT.SNT":
         b = STAMP.sub(b"D\t", b)
     return b

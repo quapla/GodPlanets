@@ -70,6 +70,7 @@ Bool InOwnField(i16 owner, i16 x1, i16 y1, i16 x2, i16 y2);
 Bool InOwnWeb(i16 owner, i16 x, i16 y);
 Bool HarmonicFight(const uVPAData::SRec& own, const uVPAData::SRec& foe);
 void PlanetWarn(i16 planet, std::vector<Warn>& l);
+i16 RecyclePP(const uVPAData::SRec& s);
 void ShipWarn(i16 ship, std::vector<Warn>& l);
 void init_();
 void fini_();

@@ -1466,9 +1466,9 @@ void DrawRightScreen() {
 
 void ClearInfo() {
   if (uVPAData::c.distlock != 0) {
-    uScreen::Clear(uScreen::MX0 - 8, 72, uScreen::SRX, uVPAData::c.dll - 2);
+    uScreen::Clear(uScreen::MX0 - 8, 70, uScreen::SRX, uVPAData::c.dll - 2);
   } else {
-    uScreen::Clear(uScreen::MX0 - 8, 72, uScreen::SRX, 479);
+    uScreen::Clear(uScreen::MX0 - 8, 70, uScreen::SRX, 479);
     uScreen::DrawHelpPrompt();
   }
 }

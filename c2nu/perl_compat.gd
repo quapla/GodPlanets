@@ -81,9 +81,13 @@ func _finish() -> int:
 #  die, exit, output
 ######################################################################
 
+var quiet := false            # 1.0.28: no output (work done again in memory)
+
+
 func die_(msg: String) -> void:
 	if dead:
 		return
+	quiet = false
 	if catching:               # eval { ... }: see http_try in c2nu_state.gd
 		caught = msg
 		dead = true
@@ -114,7 +118,7 @@ func err(x: Variant) -> void:
 
 
 func _emit(s: String, i: int) -> void:
-	if dead or s == "":
+	if dead or s == "" or quiet:
 		return
 	if _raw_wanted:
 		raw_output.emit(to_bytes(s), i == 1)

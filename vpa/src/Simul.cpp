@@ -452,6 +452,8 @@ uVPAData::TurnData* CopyTD(uVPAData::TurnData* src) {
       w3.repair = nullptr;
       w3.repnum = 0;
     }
+    w3.passage = nullptr;                                  // 1.0.31: not needed in the simulation
+    w3.passnum = 0;
   }
   CopyTD_r = d;
   return CopyTD_r;
@@ -2050,7 +2052,7 @@ struct HostStep_F {
       if (rt::nn(w)->mines[i] != nullptr) {
         {
           auto& w24 = (*rt::nn(rt::nn(w)->mines[i]));
-          w24.units = uAuxF::MaxL(uExtFeat::DecayMineUnits(w24.units, (w24.web & 1) == 1), 0);
+          w24.units = uAuxF::MaxL(uExtFeat::DecayMineUnits(w24.units, (w24.web & 1) == 1, w24.x, w24.y), 0);
           if (w24.units <= 0) {
             rt::freemem((void*)rt::nn(w)->mines[i]);
             rt::nn(w)->mines[i] = nullptr;

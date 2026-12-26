@@ -70,5 +70,12 @@ struct C_ {
 };
 #pragma pack(pop)
 extern C_ c;
+// 1.0.30, planets.nu: what the recorded fights of this turn tell about foreign ships.  A winner that the host does not show
+// (ships at planets are hidden) gets a record of its own, marked in tow_ship; a ship in sight gets its weapons and state
+void CombatShips();
+// 1.0.31, THost and PHost: "We passed through N light years of mines last turn" of this turn, for the red part of the path
+void MinePassages();
+constexpr int ASSUMED = -2;
+Bool AssumedShip(const uVPAData::SRec& h);
 void init_(); void fini_(); void reset_();
 }}

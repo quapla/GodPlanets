@@ -3,6 +3,16 @@
 Laufende Liste zum Nachziehen in VPA64 (Stand dort: 4.1.85, c2nu 0.4.45, Suite 0.46/0.60). Neueste Fassung oben.
 Die C++-Dateien haben Namen, Aufbau und Kommentare der Pascal-Units: `vpa/src/Building.cpp` = `building.pas`.
 
+## V1.0.27
+
+| Nr. | Änderung | Stelle | Für VPA64 |
+|---|---|---|---|
+| 1.0.27-1 | Minensimulation: Error 207, wenn ein Feld beim Legen ganz explodiert | building.pas `MineSim`, Phase 5 | Fehler |
+| 1.0.27-2 | planets.nu: ohne Registrierung nur Tech 6 | vpainit.pas nach `ReadData`: `SWPlan` | Fehler |
+| 1.0.27-3 | FIZZ.BIN als Registrierung, nach REG.KEY und PLANETS.EXE | rst_trn.pas `CheckPlanetsRegistration` | sollte |
+| 1.0.27-4 | Wegpunkt: zweites Mal genau auf den Planeten, Ebene G | vpa2.pas `SetWayPoint` | sollte |
+| 1.0.27-5 | Rechner: Preise in Spalten | vpa4.pas `MyCalc` | sollte |
+
 ## V1.0.25
 
 | Nr. | Änderung | Stelle | Für VPA64 |

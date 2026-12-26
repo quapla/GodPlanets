@@ -17,4 +17,4 @@ their authors. All texts are in the folder `licenses`.
 | `vpa64/PICTURES.GP`: pictures of ships, planets and the starbase | From [Planets VCR Sim](https://github.com/Kecupo/planets-vcr-sim) by Kecupo, used with his permission; colours of the planets adapted. **Not** under the MPL: ask Kecupo before using them elsewhere. The explosion and the Aggregator Class Interdictor (`tools/ships`) are part of GodPlanets (MPL 2.0) |
 | Godot Engine 4.5.1, godot-cpp | MIT: `licenses/Godot-MIT.txt`, `licenses/Godot-third-party.txt`, `licenses/godot-cpp-MIT.md` |
 
-Randgen, Randmax, Perl and VGA Planets itself are not included. The game in the tests is made up.
+Randgen, Randmax, Perl and the programs of VGA Planets itself are not included. The game in the tests is made up.

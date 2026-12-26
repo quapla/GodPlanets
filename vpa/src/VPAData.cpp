@@ -1164,6 +1164,43 @@ void AddRepair(uVPAData::TRec* t, const uVPAData::RepairRec& r) {
   }
 }
 
+void ClearPassages(uVPAData::TRec* t) {
+  if (t != nullptr && t->data != nullptr) {
+    if (t->data->passage != nullptr) {
+      rt::freemem((void*)t->data->passage);
+    }
+    t->data->passage = nullptr;
+    t->data->passnum = 0;
+  }
+}
+
+uVPAData::PassageRec* FindPassage(uVPAData::TRec* t, i16 sid) {
+  if (t != nullptr && t->data != nullptr && t->data->passage != nullptr) {
+    for (i16 i = 1; i <= t->data->passnum; i++) {
+      if ((*t->data->passage)[i].sid == sid) {
+        return &(*t->data->passage)[i];
+      }
+    }
+  }
+  return nullptr;
+}
+
+void AddPassage(uVPAData::TRec* t, const uVPAData::PassageRec& r) {
+  if (t == nullptr || t->data == nullptr || r.sid < 1 || r.sid > uVPAData::NUM_SHIPS || r.ly < 1 || FindPassage(t, r.sid) != nullptr) {
+    return;
+  }
+  auto& d = *t->data;
+  uVPAData::PassageArr* p;
+  rt::getmem(p, (i32)(d.passnum + 1) * (int)sizeof(uVPAData::PassageRec));
+  if (d.passage != nullptr) {
+    rt::move(d.passage, p, (i32)d.passnum * (int)sizeof(uVPAData::PassageRec));
+    rt::freemem((void*)d.passage);
+  }
+  d.passage = p;
+  ++d.passnum;
+  (*d.passage)[d.passnum] = r;
+}
+
 // function  ExperienceLevelName(exp:int):string;
 // var  i : int;
 // s : string;
@@ -1598,6 +1635,7 @@ void DisposeTurnData(uVPAData::TRec* t) {
     }
   }
   uVPAData::ClearRepairs(t);
+  uVPAData::ClearPassages(t);
   // 4.1.71
   rt::freemem((void*)rt::nn(t)->data);
   rt::nn(t)->data = nullptr;
@@ -2150,6 +2188,16 @@ struct LoadTurnData_F {
             rt::blockread(f, &rep, (int)sizeof(uVPAData::RepairRec));
             rt::iochk();
             uVPAData::AddRepair(t, rep);
+          }
+          rt::seek(f, (i64)fp + b.size);
+          rt::iochk();
+        } else if (b.tag == uVPAData::MP_TAG) {              // 1.0.31
+          uVPAData::ClearPassages(t);
+          for (i32 n = std::min<i32>(b.number, b.size / (int)sizeof(uVPAData::PassageRec)); n > 0; n--) {
+            uVPAData::PassageRec pas;
+            rt::blockread(f, &pas, (int)sizeof(pas));
+            rt::iochk();
+            uVPAData::AddPassage(t, pas);
           }
           rt::seek(f, (i64)fp + b.size);
           rt::iochk();
@@ -3473,34 +3521,103 @@ i16 TimDist(i16 dx, i16 dy) {
   return f_.run();
 }
 
-i16 CalcMassMove(uVPAData::SRec*& _sh) {
-  i16 mkt = 0;                                             // 1.0.24: nothing built
-  i16 CalcMassMove_r;
-  {
-    auto& w21 = (*rt::nn(_sh));
-    // fighter building: mission=9 or FC=lfm for race 9 and 11
-    // no mission needed for race 10, ship must have bays
-    if (rt::in(uVPAData::c.Race[w21.owner], {{9,11}}) && w21.bays > 0 && w21.fuel > 0) {
-      if (((w21.mission == 9 && rt::in(uVPAData::c.Race[w21.owner], {{9,9}, {11,11}})) || uVPAData::FCEq(w21.fcode, rt::lit("lfm"))) || w21.mission == uVPAData::c.ExtMissionsStartAt + 12) {
-        mkt = uAuxF::Min(w21.T / 3, w21.M / 2);
-        mkt = uAuxF::Min(mkt, w21.Sup / 5);
-        if (w21.mission == uVPAData::c.ExtMissionsStartAt + 12) {
-          mkt = uAuxF::Min(mkt, w21.intr_ship);
-        }
-      }
-    }
-    // 'mkt' and mission 20
-    if (((uVPAData::FCEq(w21.fcode, rt::lit("mkt")) || w21.mission == uVPAData::c.ExtMissionsStartAt) || w21.mission == uVPAData::c.ExtMissionsStartAt + 12) && w21.launchers > 0) {
-      mkt = uAuxF::Min(w21.T, w21.D);
-      mkt = uAuxF::Min(mkt, w21.M);
-      mkt = uAuxF::Min(mkt, rt::idiv(w21.credits, uVPAData::v.Torps[w21.Tl].cost));
-      if (w21.mission == uVPAData::c.ExtMissionsStartAt + 12) {
-        mkt = uAuxF::Min(mkt, w21.intr_ship);
-      }
-    }
+static Bool PHostOnly() {
+  return uVPAData::c.PHOST && !uVPAData::v.Addon.NU;
+}
+
+// 1.0.31: friendly for the extended missions of PHost: the same owner or the same friendly code
+Bool FriendlyPlanet(const uVPAData::SRec& s, const uVPAData::PRec* p) {
+  return p != nullptr && (p->owner == s.owner || rt::cmp(rt::sv(p->fcode), rt::sv(s.fcode)) == 0);
+}
+
+// 1.0.31, PHost: missions 24 (torpedoes) and 32 (fighters) take the minerals from a friendly planet: for how many.  The
+// Intercept argument is the most, 0 = all.  Torpedoes are paid by the planet alone and only they must fit; for fighters the
+// minerals must fit.  After VPA-Linux 7890290 (Pablo Romano, promano) and phost.de, missions.html
+i32 GatherBuild(const uVPAData::SRec& s, const uVPAData::PRec* p) {
+  const Bool torps = s.mission == uVPAData::c.ExtMissionsStartAt + 4, ftrs = s.mission == uVPAData::c.ExtMissionsStartAt + 12;
+  if (!PHostOnly() || (!torps && !ftrs) || s.fuel < 1 || s.hull < 1 || !FriendlyPlanet(s, p)) {
+    return 0;
   }
-  CalcMassMove_r = mkt;
-  return CalcMassMove_r;
+  i32 n = 0;
+  const i32 room = (i32)uVPAData::v.Hulls[s.hull].cargo - s.T - s.D - s.M - s.Sup - s.colonists - s.TFnum;
+  if (torps && s.launchers > 0) {
+    n = std::min<i32>({(i32)p->T, (i32)p->D, (i32)p->M, room});
+    if (uVPAData::v.Torps[s.Tl].cost > 0) {
+      n = std::min<i32>(n, p->funds / uVPAData::v.Torps[s.Tl].cost);
+    }
+  } else if (ftrs && s.bays > 0 && rt::in(uVPAData::c.Race[s.owner], {{9,11}})) {
+    uVPAData::TFullPrice c_;
+    uVPAData::GetShipFighterCost(s.owner, c_);
+    const i32 k = c_.Tri + c_.Mol + c_.Supplies;
+    if (k < 1) {
+      return 0;
+    }
+    n = room / k;
+    n = c_.Tri > 0 ? std::min<i32>(n, p->T / c_.Tri) : n;
+    n = c_.Mol > 0 ? std::min<i32>(n, p->M / c_.Mol) : n;
+    n = c_.Supplies > 0 ? std::min<i32>(n, p->supplies / c_.Supplies) : n;
+  }
+  if (s.intr_ship > 0) {
+    n = std::min<i32>(n, s.intr_ship);
+  }
+  return std::max<i32>(n, 0);
+}
+
+Bool GatherDone = false;                                   // the forecast has loaded and built already
+
+i32 GatherHere(const uVPAData::SRec& s) {
+  if (GatherDone || !PHostOnly() || (s.mission != uVPAData::c.ExtMissionsStartAt + 4 && s.mission != uVPAData::c.ExtMissionsStartAt + 12)) {
+    return 0;
+  }
+  const i16 p = uVPAData::PSearchXY(s.x, s.y);
+  return p > 0 ? GatherBuild(s, uVPAData::v.TTurn->data->planet[p]) : 0;
+}
+
+Bool MayBuildFighters(i16 owner) {
+  return !PHostOnly() || owner < 1 || owner > 11 || uVPAData::c.AllowBuildFighters[owner] != 0;
+}
+
+// 1.0.31: fighters the ship makes from its cargo and from what it gathers (was CalcMassMove, together with the torpedoes)
+i32 FightersMade(const uVPAData::SRec& s, i32 gath) {
+  if (!rt::in(uVPAData::c.Race[s.owner], {{9,11}}) || s.bays <= 0 || s.fuel <= 0) {
+    return 0;
+  }
+  // 1.0.31: the Rebels need no order (planets.nu, THost, PHost); PHost: AllowBuildFighters
+  if (!uVPAData::MayBuildFighters(s.owner) || !((s.mission == 9 || uVPAData::c.Race[s.owner] == 10) || uVPAData::FCEq(s.fcode, rt::lit("lfm")) || (PHostOnly() && s.mission == uVPAData::c.ExtMissionsStartAt + 12))) {
+    return 0;
+  }
+  uVPAData::TFullPrice c_;
+  uVPAData::GetShipFighterCost(s.owner, c_);
+  i32 n = 10000;
+  n = c_.Tri > 0 ? std::min<i32>(n, s.T / c_.Tri + gath) : n;
+  n = c_.Mol > 0 ? std::min<i32>(n, s.M / c_.Mol + gath) : n;
+  n = c_.Supplies > 0 ? std::min<i32>(n, s.Sup / c_.Supplies + gath) : n;
+  n = c_.MC > 0 ? std::min<i32>(n, s.credits / c_.MC) : n;
+  return c_.Tri + c_.Mol + c_.Supplies < 1 ? 0 : std::max<i32>(n, 0);
+}
+
+// torpedoes made from the cargo: mkt, mission 20
+i32 TorpsMade(const uVPAData::SRec& s) {
+  if (s.launchers <= 0 || s.fuel <= 0 || !(uVPAData::FCEq(s.fcode, rt::lit("mkt")) || s.mission == uVPAData::c.ExtMissionsStartAt)) {
+    return 0;
+  }
+  return std::max<i32>(0, std::min<i32>({(i32)s.T, (i32)s.D, (i32)s.M, (i32)s.credits / std::max<i32>(uVPAData::v.Torps[s.Tl].cost, 1)}));
+}
+
+// 1.0.31, PHost: the ship starts a chunnel at the end of its turn (the conditions of the forecast in Building.cpp)
+Bool StartsChunnel(i16 id, const uVPAData::SRec& s) {
+  if (!uVPAData::c.Chunnel || s.warp != 0 || s.mission == uVPAData::c.ExtMissionsStartAt + 18 || uVPAData::UnderTow(id) != 0 || s.fuel < uVPAData::ChunnelMinFuel() || s.damage >= uVPAData::c.DamageLevelForChunnelFail) {
+    return false;
+  }
+  i16 n, bad;
+  rt::val(rt::sv(s.fcode), n, bad);
+  if (bad != 0 || n < 1 || n > uVPAData::NUM_SHIPS || n == id) {
+    return false;
+  }
+  const uVPAData::SRec* t = uVPAData::v.TTurn->data->ship[n];
+  return t != nullptr && t->when == uVPAData::v.turn && t->warp == 0 && t->fuel > 0 && t->damage < uVPAData::c.DamageLevelForChunnelFail && uVPAData::UnderTow(n) == 0 && uVPAData::ChunnelOwnerOK(s.owner, t->owner) &&
+      uVPAData::IsShipFunc3(s, uHullfunc::SPC_Chunneling, uHullfunc::SPC_ChunnelOthers, uHullfunc::SPC_ChunnelSelf) && uVPAData::IsShipFunc3(*t, uHullfunc::SPC_Chunneling, uHullfunc::SPC_ChunnelTarget, -1) &&
+      uVPAData::ChunnelDistOK(uVPAData::Distance2Wrap(s.x, s.y, t->x, t->y), &s);
 }
 
 Bool NuExtraAlchemy(const uVPAData::fcstr& fc) {
@@ -3609,18 +3726,14 @@ struct CalcMove_F {
       if (uVPAData::c.Race[w22.owner] == 6 && w22.mission == 9 && _damage > 0 && w22.fuel > 0) {
         _damage = _damage - uAuxF::Min(_damage, 10);
       }
-      // fighter building: mission=9 or FC=lfm for race 9 and 11
-      // no mission needed for race 10
-      // ship must have bays
-      if (rt::in(uVPAData::c.Race[w22.owner], {{9,11}}) && w22.bays > 0 && w22.fuel > 0) {
-        if (((w22.mission == 9 && rt::in(uVPAData::c.Race[w22.owner], {{9,9}, {11,11}})) || uVPAData::FCEq(w22.fcode, rt::lit("lfm"))) || w22.mission == uVPAData::c.ExtMissionsStartAt + 12) {
-          _mass = (i64)_mass - uVPAData::CalcMassMove(p) * 9;
-        }
-      }
-      // 'mkt' and mission 20
-      if (((uVPAData::FCEq(w22.fcode, rt::lit("mkt")) || w22.mission == uVPAData::c.ExtMissionsStartAt) || w22.mission == uVPAData::c.ExtMissionsStartAt + 12) && w22.launchers > 0) {
-        _mass = (i64)_mass - uVPAData::CalcMassMove(p) * 2;
-      }
+      // fighter and torpedo building; 1.0.31: what missions 24 and 32 load from the planet weighs too
+      const i32 gath = GatherHere(w22);
+      uVPAData::TFullPrice fc;
+      uVPAData::GetShipFighterCost(w22.owner, fc);
+      const i32 kt = fc.Tri + fc.Mol + fc.Supplies;
+      _mass += w22.mission == uVPAData::c.ExtMissionsStartAt + 12 ? gath * kt : gath;
+      _mass -= FightersMade(w22, w22.mission == uVPAData::c.ExtMissionsStartAt + 12 ? gath : 0) * (kt - 1);
+      _mass -= TorpsMade(w22) * 2;
       // using supplies for ship repair
       if (_damage > 0 && w22.Sup > 0) {
         mkt = uAuxF::Min(_damage, w22.Sup / 5);
@@ -5958,6 +6071,10 @@ void GetShipFighterCost(i16 player, uVPAData::TFullPrice& c_) {
     c_.Dur = 0;
     c_.Mol = 2;
     c_.Supplies = 5;
+    if (uVPAData::v.Addon.NUNS) {                          // 1.0.31: planets.nu without supplies: money instead
+      c_.Supplies = 0;
+      c_.MC = 5;
+    }
   }
 }
 

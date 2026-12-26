@@ -8,6 +8,9 @@ extends Node
 ##   optional before the player: --dir=FOLDER (working folder) --shots=FOLDER (picture every 2 s, for tests)
 
 func _ready() -> void:
+	if Suite.mobile():
+		get_tree().change_scene_to_file.call_deferred("res://suite/main.tscn")
+		return
 	# updates bring VPA64.INI only as a template, so that the settings of the player stay
 	var ini := OS.get_executable_path().get_base_dir().path_join("vpa64/VPA64.INI")
 	if not FileAccess.file_exists(ini) and FileAccess.file_exists(ini + ".vorlage"):

@@ -35,6 +35,7 @@ struct MapMark;
 struct MineExplosionRecord;
 struct ShipSortRecord;
 struct RepairRec;
+struct PassageRec;
 struct TurnData;
 struct TRec;
 struct HullType;
@@ -126,6 +127,7 @@ constexpr int BQ_TAG = 1363430466;
 constexpr int NS_TAG = 1129534798;
 constexpr int FL_TAG = 1162627398;
 constexpr int RP_TAG = 1380992338;
+constexpr int MP_TAG = 1396789325;                         // 1.0.31: MPAS, as in VPA-Linux
 constexpr int HX_TAG = 1481397576;
 constexpr int DBFileN = 6;
 constexpr int LockLo = 2047;
@@ -361,6 +363,16 @@ struct RepairRec {
 #pragma pack(pop)
 static_assert(sizeof(RepairRec)==10);
 using RepairArr = rt::Arr<uVPAData::RepairRec,1,2047>;
+// 1.0.31: a ship that flew through mines of others (message of the host).  After VPA-Linux e590072 (Pablo Romano, promano)
+#pragma pack(push,1)
+struct PassageRec {
+  i16 sid, ly;
+  i16 msg;
+  i16 fromend;                                             // 1: counted back from the arrival
+};
+#pragma pack(pop)
+static_assert(sizeof(PassageRec)==8);
+using PassageArr = rt::Arr<uVPAData::PassageRec,1,NUM_SHIPS>;
 using boolptr = Bool*;
 using tdptr = uVPAData::TurnData*;
 #pragma pack(push,1)
@@ -387,9 +399,11 @@ struct TurnData {
   uVPAData::BuildQData* buildQ;
   i16 repnum;
   uVPAData::RepairArr* repair;
+  i16 passnum;
+  uVPAData::PassageArr* passage;
 };
 #pragma pack(pop)
-static_assert(sizeof(TurnData)==86803);
+static_assert(sizeof(TurnData)==86813);
 using Score4 = rt::Arr<i16,1,4>;
 using ScoreList = rt::Arr<uVPAData::Score4,1,11>;
 using PBPList = rt::Arr<i16,1,11>;
@@ -659,7 +673,14 @@ Bool OwnShipDesign(u8 owner, u8 hull);
 rt::PStr<20> FuelCargoMass(uVPAData::SRec* h);
 uVPAData::SRec* StdTowPtr(uVPAData::SRec h);
 uVPAData::SRec* StdTowPtrID(i16 id);
-i16 CalcMassMove(uVPAData::SRec*& _sh);
+Bool FriendlyPlanet(const uVPAData::SRec& s, const uVPAData::PRec* p);
+i32 GatherBuild(const uVPAData::SRec& s, const uVPAData::PRec* p);
+extern Bool GatherDone;
+i32 GatherHere(const uVPAData::SRec& s);
+Bool MayBuildFighters(i16 owner);
+i32 FightersMade(const uVPAData::SRec& s, i32 gath);
+i32 TorpsMade(const uVPAData::SRec& s);
+Bool StartsChunnel(i16 id, const uVPAData::SRec& s);
 rt::PStr<20> BaseOrdName(i16 o);
 Bool NuExtraAlchemy(const uVPAData::fcstr& fc);
 void CalcMove(uVPAData::SRec& sh, uVPAData::SRec* tow_sh, Bool limit_fuel);
@@ -735,6 +756,9 @@ i16 BuildQ(i16 pid);
 void NewBuildQData(uVPAData::TRec* t);
 void PutBuildQ(i16 pid, i16 exp);
 void ClearRepairs(uVPAData::TRec* t);
+void ClearPassages(uVPAData::TRec* t);
+void AddPassage(uVPAData::TRec* t, const uVPAData::PassageRec& r);
+uVPAData::PassageRec* FindPassage(uVPAData::TRec* t, i16 sid);
 void AddRepair(uVPAData::TRec* t, const uVPAData::RepairRec& r);
 i32 ControlPosition(uVPAData::xtype xt, i16 id);
 i16 UnderTow(i16 id);
@@ -1045,8 +1069,8 @@ struct C_ {
   i16 EPShipMovement100LY = 40;
   uVPAData::IArr11 EPTrainingScale = {{70, 70, 70, 70, 70, 70, 70, 70, 70, 70, 70}};
   uVPAData::IArr11 EPAcademyScale = {{400, 400, 400, 400, 400, 400, 400, 400, 400, 400, 400}};
-  i16 EPShipBuild10Fighters = 0;
-  i16 EPShipBuild1000TorpUnits = 0;
+  uVPAData::IArr11 EPShipBuild10Fighters = {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
+  uVPAData::IArr11 EPShipBuild1000TorpUnits = {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};
   rt::PStr<255> ExperienceLevelNames = rt::PStr<255>(rt::lit("Recruit,Soldier,Experienced,Elite,Ultra Elite"));
   Bool AllowAlternativeCombat = uAuxF::No;
   Bool StarbaseCostSet = uAuxF::No;
@@ -1109,6 +1133,7 @@ struct C_ {
   Bool PlanetsAttackRebels = uAuxF::No;
   Bool AllowESBonusAgainstPlanets = uAuxF::Yes;
   Bool AllowRegisteredFunctions = uAuxF::Yes;
+  uVPAData::IArr11 AllowBuildFighters = {{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}};     // PHost
   uVPAData::IArr11 UseBaseTorpsInCombat = {{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}};
   uVPAData::IArr11 PlanetaryTorpsPerTube = {{3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3}};
   uVPAData::IArr11 ExtraFighterBays = {{3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}};

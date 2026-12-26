@@ -35,7 +35,7 @@ static func old_core() -> String:
 
 static func old_core_text() -> String:
 	var want := str(ProjectSettings.get_setting("application/config/core_version", ""))
-	var lib := "libgodplanet.windows.x86_64.dll" if OS.get_name() == "Windows" else "libgodplanet.linux.x86_64.so"
+	var lib := "libgodplanet.android.so" if OS.get_name() == "Android" else "libgodplanet.windows.x86_64.dll" if OS.get_name() == "Windows" else "libgodplanet.linux.x86_64.so"
 	var v := old_core()
 	return L.t("Der Rechenkern von VPA ist nicht aktuell: %s gehört zu %s, nötig ist %s.\n\nGodPlanets ganz schließen und die ZIP noch einmal über den Ordner entpacken (die Datei lag vermutlich noch im Zugriff), oder in einen neuen, leeren Ordner.",
 		"The core of VPA is out of date: %s belongs to %s, needed is %s.\n\nClose GodPlanets completely and unpack the ZIP over the folder again (the file was probably still in use), or into a new, empty folder.") % [lib, L.t("einer älteren Fassung", "an older version") if v == "?" else v, want]

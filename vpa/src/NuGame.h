@@ -47,11 +47,15 @@ i32 NuRadiationPath(i32 x1, i32 y1, i32 x2, i32 y2, double speed);
 i32 NuWormEntry(i32 x, i32 y);
 Bool NuWormTwoWay(i32 i);
 Bool NuNeutronStar(i32 i);
+// 1.0.31, planets.nu: in the radiation of a neutron star cluster
+Bool NuInNeutrino(i32 x, i32 y);
 i32 NuRadiationAt(i32 x, i32 y);
 i32 NuRadiationSeg(i32 x1, i32 y1, i32 x2, i32 y2);
 i32 NuNebulaIntensity(i32 x, i32 y);
 i32 NuNebulaVisibility(i32 intensity);
 i32 NuBlackHoleBand(i32 x, i32 y);
+Bool NuFieldInNebula(i32 x, i32 y, i32 units);
+i32 NuBlackHoleNear(i32 x, i32 y, i32 range);
 i32 NuCoreOnCourse(i32 x1, i32 y1, i32 x2, i32 y2);
 double NuSegDist(double cx, double cy, double x1, double y1, double x2, double y2);
 void NuLoad(const rt::AStr& fn);

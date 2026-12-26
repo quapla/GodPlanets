@@ -5,4 +5,6 @@ reloadable = false
 
 [libraries]
 linux.x86_64 = "res://bin/libgodplanet.linux.x86_64.so"
+android.arm64 = "res://bin/libgodplanet.android.arm64.so"
+android.x86_64 = "res://bin/libgodplanet.android.x86_64.so"
 windows.x86_64 = "res://bin/libgodplanet.windows.x86_64.dll"

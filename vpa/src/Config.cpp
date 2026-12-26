@@ -490,6 +490,8 @@ struct PHostKey73_F {
       uVPAData::c.AllowESBonusAgainstPlanets = YN(s);
     } else if (rt::cmp(rt::sv(key), rt::lit("ALLOWREGISTEREDFUNCTIONS")) == 0) {
       uVPAData::c.AllowRegisteredFunctions = YN(s);
+    } else if (rt::cmp(rt::sv(key), rt::lit("ALLOWBUILDFIGHTERS")) == 0) {
+      GB(uVPAData::c.AllowBuildFighters);      // 1.0.31
     } else if (rt::cmp(rt::sv(key), rt::lit("USEBASETORPSINCOMBAT")) == 0) {
       GB(uVPAData::c.UseBaseTorpsInCombat);
     } else if (rt::cmp(rt::sv(key), rt::lit("PLANETARYTORPSPERTUBE")) == 0) {
@@ -1386,11 +1388,11 @@ struct ReadConfigFile_F {
               break;
             }
             case uConfig::kEPShipBuild10Fighters: {
-              uVPAData::c.EPShipBuild10Fighters = uStrF::Value(rt::PStr<20>(rt::sv(s)));
+              GetArray(uVPAData::c.EPShipBuild10Fighters);     // 1.0.31: one value for each player
               break;
             }
             case uConfig::kEPShipBuild1000TorpUnits: {
-              uVPAData::c.EPShipBuild1000TorpUnits = uStrF::Value(rt::PStr<20>(rt::sv(s)));
+              GetArray(uVPAData::c.EPShipBuild1000TorpUnits);     // 1.0.31: one value for each player
               break;
             }
             case uConfig::kpStarbaseCost: {

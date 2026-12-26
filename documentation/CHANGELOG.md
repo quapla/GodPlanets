@@ -1,5 +1,48 @@
 # Änderungen
 
+## V1.0.31 (26.12.2026)
+
+- S73: Rebellen bauen Jäger ohne Auftrag (`FightersMade`, Building Schritt 3); alle Hosts (help.planets.nu/adv-build-fighters, c2ng shippredictor.cpp); PHost `AllowBuildFighters`; ohne Vorräte (NUNS) Geld statt Vorräte.
+- S13 Schritt 1 (nur NU): `NuInNeutrino`; Kampfsimulator `NeutrinoSide`, Schild 150 %; Hinweise an Basis und Schiff. Reichweite offen.
+- S72 (THost, PHost): `MinePassages` liest die Meldung, Datenbankblock `MPAS` wie in VPA-Linux, `MinePath`, Alt+M. Nach VPA-Linux e590072 (Pablo Romano, promano).
+- PHost: Missionen 24 und 32 laden vom befreundeten Planeten (`GatherBuild`), Obergrenze ist die Intercept-Zahl; 24 baut Torpedos, 32 nur Jäger. Vorschau von Planet und Schiff, Masse und Treibstoff rechnen damit. Nach VPA-Linux 7890290 (Pablo Romano, promano).
+- PHost: Erfahrung je Runde: Chunnel zählt (`StartsChunnel`), Training auch bei gleichem Friendly Code, `EPShipBuild10Fighters` und `EPShipBuild1000TorpUnits` je Spieler. Nach VPA-Linux db5ba22 und phost.de (exp.html).
+- THost, PHost: ein vom Ionensturm verdecktes Minenfeld bleibt bekannt (`HiddenByStorm`; PHost: `IonStormsHideMines`). Nach VPA-Linux 60df4f9.
+- THost, PHost: `nat/nad/nam` ohne PHost und `ABT/ABD/ABM` ohne Unity rechnen wie ohne Code.
+- `/M`: die frühere Position der Ionenstürme bleibt. Nach VPA-Linux 741ee92.
+- Reste der kleinen Schrift über der obersten Zeile rechts werden gelöscht.
+
+## V1.0.30 (26.12.2026)
+
+- 1.0.30-0 S66 (nur NU): `uMessages::CombatShips` rechnet nach dem Laden von VPA64NU.INI die Kämpfe des Zugs still nach; fremde Sieger ohne Ziel bekommen einen Satz mit Kennzeichen `tow_ship = ASSUMED`. Ort: Planet des Kampfs, eigenes überlebendes Schiff oder die Meldung mit „ID#n“. Zugdateien bleiben unberührt.
+- 1.0.30-1 S62 (nur NU): `DecayMineUnits`/`AgedMineUnits` mit Ort, am Nebel dreifacher Zerfall (help.planets.nu/minefields).
+- 1.0.30-2 S63 (nur NU): Hinweis an Feld und Sturm nahe einem schwarzen Loch, ohne Betrag.
+- 1.0.30-3 S41 (nur NU, Campaign): Advanced Cloning (52), Enhanced Recycle (74), Rob Fighters (69), Red Wind (89).
+- 1.0.30-4 S56: Löschen ab y=360 statt 359, zweite Zeile der Leiste „Schiffe des nächsten Zugs“.
+- 1.0.30-5 S70 Android: Knopf „X“ = Alt+X in `ui/vpa_screen.gd`.
+- 1.0.30-6 `suite/standard.zip` entfällt; Export nimmt `Suite.SHARED_FILES` mit (außer NU).
+
+## V1.0.29 (26.12.2026)
+
+- 1.0.29-0 Suite: `export_game`, `import_file` (ZIP mit `godplanets-game.json` und `game/`); `transfer_ok` lässt Anmeldung, Austauschdateien von c2nu, `ARCH`, ZIPs, Registrierung und TRN weg. Test `tests/suite/test_transfer.gd`.
+- 1.0.29-1 Stammdaten von VGA Planets 3 in `suite/standard.zip` (aus dem Quellpaket von PCC2, share/specs); beim Start nach `vpa64/`, nur was dort und im Hauptordner fehlt.
+- 1.0.29-2 Anmelden: Passwort anzeigen, Fenster bei Fehler, Holen ohne Zugang öffnet die Anmeldung; Dialog war zu hoch.
+- 1.0.29-3 Android (Testfassung, nicht veröffentlicht): `tools/build/android.sh`, `Suite.mobile()`, sichtbarer Ordner, Berührung, AltGr.
+
+## V1.0.28 (25.12.2026)
+
+- 1.0.28-0 c2nu `maketurn`: nur geänderte Aufträge (`mkt_items`, `mkt_base_texts`: Vergleich mit den aus c2rst.txt im Speicher neu erzeugten Dateien), Pakete bis 15500 Zeichen (`mkt_packages`, wie der Client von planets.nu: Schiff und Lager mit Planet, Planet mit Basis, ein Ort bleibt zusammen). `c2sent.txt` merkt sich je geholtem Zug, was gesendet ist („?“ = ohne Antwort). Wartezeit je Paket 120 s. Anlass: 30 s keine Antwort auf einen Block mit 60 Planeten und 28 Schiffen, auch ohne Änderung.
+- 1.0.28-1 Lagerposten verbündeter Basen werden nicht mehr mitgeschickt (unverändert).
+- 1.0.28-2 Tipps und Tricks ergänzt.
+
+## V1.0.27 (25.12.2026)
+
+- 1.0.27-0 `MineSim`, Phase 5: Felder mit 0 Einheiten explodieren nicht mehr (wurden -1, Wurzel daraus: Laufzeitfehler 207).
+- 1.0.27-1 `SetWayPoint`: `MouseMove` nur ohne gewähltes Objekt (V1.0.18 löschte den Planeten vor `AlignWayPoint`). Ausrichtung mit `AutoUseGravity` oder Ebene G; steht der Wegpunkt schon dort, kommt die Planetenmitte. Warp 1 des Zielmodus zählt.
+- 1.0.27-2 `FizzRegistration` (RST_TRN): Registrierung aus FIZZ.BIN, Stellen 136 bis 339, nach REG.KEY und PLANETS.EXE. planets.nu: `SWPlan` aus.
+- 1.0.27-3 Rechner: Namen und Preise in Spalten.
+- 1.0.27-4 Anleitung überarbeitet, `tools/readme.py` setzt sie in die Startseiten.
+
 ## V1.0.26 (25.12.2026)
 
 - 1.0.26-0 `vpa64/FCODES.TXT` an die eingebaute Tabelle angeglichen (Kennzeichen V, N, C; `mda`, `EDF`, `con`, `LFM`). Die Datei hat Vorrang vor der Tabelle.

@@ -12,6 +12,10 @@
 # Port: GodPlanet project, 2026, same MIT licence (licenses/LICENSE-c2nu.txt).
 extends "res://c2nu/c2nu_unpack.gd"
 
+const PACKAGE_SIZE := 15500        ## characters of orders in one request, as in the planets.nu client
+const SAVE_LIMIT := 120            ## seconds to wait for the answer to one package
+const SENT_FILE := "c2sent.txt"
+
 ######################################################################
 #
 #  Maketurn
@@ -39,36 +43,20 @@ func do_make_turn() -> void:
 	var p_bases := mkt_load_bases(race)
 	if dead:
 		return
-	mkt_load_base11(race, p_bases, parsed_reply)    # 0.4.14
 
-	# Complete data
-	mkt_complete_planets(parsed_reply, p_planets)
-	mkt_complete_flows(parsed_reply, p_ships, p_planets, p_bases)
-
-	# Nu client uploads:
-	# - changed planets
-	# - changed ships
-	# - changed bases
-	# - all stocks if any stock changed
-	# - all relations if any relation changed
-	# - changed notes
-	# To ensure that we always have consistent data at the host, it
-	# makes sense to group items.
-	# - all bases, planets, stocks, and ships orbiting
-	# - planets, ships orbiting
-	# - remaining ship groups
-
-	# Ah, crap, just serialize everything into one big blob for now.
-	var turn := []
-	for x: Dictionary in p_planets:
-		turn.append(mkt_pack_planet(parsed_reply, x))
-	for x: Dictionary in p_ships:
-		turn.append(mkt_pack_ship(parsed_reply, x))
-	for x: Dictionary in p_bases:
-		turn.append(mkt_pack_base(parsed_reply, x))
-	turn.append_array(mkt_pack_stocks(parsed_reply, p_bases))
-
-	var p_turn := [{"type": "commands", "data": turn}]
+	# 1.0.28: like the planets.nu client: only what changed, and in small packages.
+	# Everything in one block (as before) grows with the empire; the server gave no
+	# answer to it any more in a large game.
+	# "Changed" = different from what the fetched turn itself gives, or from what was
+	# sent for the same object since then (c2sent.txt).
+	var items := mkt_items(parsed_reply, race, p_ships, p_planets, p_bases)
+	if dead:
+		return
+	var known := mkt_base_texts(parsed_reply, race)
+	known.merge(mkt_load_sent(), true)
+	var p_turn := []
+	for part: Array in mkt_packages(items, known):
+		p_turn.append({"type": "commands", "data": part})
 	# 0.4.24: diplomacy goes to the server apart from the orders, one request
 	# for each relation - the way the planets.nu client saves it.  If the
 	# server refuses it, the orders are in all the same.
@@ -85,23 +73,168 @@ func do_make_turn() -> void:
 		f.close()
 
 
+# 1.0.28: all orders as [{"name": "Ship12", "place": "P45", "text": "Ship12=..."}]; place = own planet, else x-y
+func mkt_items(parsed_reply: Variant, base_race: String, p_ships: Array, p_planets: Array, p_bases: Array) -> Array:
+	mkt_load_base11(base_race, p_bases, parsed_reply)    # 0.4.14
+	mkt_complete_planets(parsed_reply, p_planets)
+	mkt_complete_flows(parsed_reply, p_ships, p_planets, p_bases)
+	var rst: Variant = G(parsed_reply, "rst")
+	var at := {}
+	for p: Dictionary in p_planets:
+		at["%s-%s" % [S(p["x"]), S(p["y"])]] = "P" + S(p["id"])
+	var result := []
+	for p: Dictionary in p_planets:
+		result.append(_mkt_item("P" + S(p["id"]), mkt_pack_planet(parsed_reply, p)))
+	for s: Dictionary in p_ships:
+		var xy := "%s-%s" % [S(s["x"]), S(s["y"])]
+		result.append(_mkt_item(at.get(xy, xy), mkt_pack_ship(parsed_reply, s)))
+	for b: Dictionary in p_bases:
+		result.append(_mkt_item("P" + S(b["id"]), mkt_pack_base(parsed_reply, b)))
+	var place_of := {}
+	for b: Variant in L(G(rst, "starbases")):
+		place_of[S(G(b, "id"))] = "P" + S(G(b, "planetid"))
+	for t: String in mkt_pack_stocks(parsed_reply, p_bases):
+		var r := m(t, "StarbaseId:::(\\d+)")
+		result.append(_mkt_item(place_of.get(r.get_string(1) if r else "", "?"), t))
+	return result
+
+
+func _mkt_item(place: String, text: String) -> Dictionary:
+	return {"name": text.get_slice("=", 0), "place": place, "text": text}
+
+
+# 1.0.28: name -> text of every order as the fetched turn itself gives it: the files of
+# unpack, made again in memory.  (The .dis files are the beginning of the turn, not this.)
+func mkt_base_texts(parsed_reply: Variant, race: String) -> Dictionary:
+	var player: Variant = G3(parsed_reply, "rst", "player", "id")
+	var old_quiet := quiet
+	var b11 := g_base11
+	var h48 := g_hull48
+	quiet = true
+	g_base11 = {}
+	var control := replicate(2499, 0)
+	var adjust := {}
+	var fb: PackedByteArray = unp_pack_bases(parsed_reply, player, control, adjust)[0]
+	var fp: PackedByteArray = unp_pack_planets(parsed_reply, player, control, adjust)[0]
+	var fs: PackedByteArray = unp_pack_ships(parsed_reply, player, control, adjust)[0]
+	var result := {}
+	for x: Dictionary in mkt_items(parsed_reply, "", mkt_load_ships(race, fs), mkt_load_planets(race, fp), mkt_load_bases(race, fb)):
+		result[x["name"]] = x["text"]
+	g_base11 = b11
+	g_hull48 = h48
+	quiet = old_quiet
+	return result
+
+
+# 1.0.28: the changed orders in packages.  As in the planets.nu client: with a ship or
+# the stock of a base goes its planet, with a planet its base; what is at one place
+# stays in one package.
+func mkt_packages(items: Array, known: Dictionary) -> Array:
+	var send := {}                 # places where something changed
+	for x: Dictionary in items:
+		if x["text"] != known.get(x["name"]):
+			send[x["place"]] = true
+	var groups := {}
+	var count := 0
+	for x: Dictionary in items:
+		var changed: bool = x["text"] != known.get(x["name"])
+		count += 1 if changed else 0
+		if changed or (send.has(x["place"]) and m(x["name"], "^(Planet|Starbase)\\d")):
+			if not groups.has(x["place"]):
+				groups[x["place"]] = []
+			groups[x["place"]].append(x["text"])
+	out("%d of %d orders changed.\n" % [count, items.size()])
+	var result := []
+	var now := []
+	var size := 0
+	for k: String in groups:
+		var n := 0
+		for t: String in groups[k]:
+			n += t.length() + 1
+		if size > 0 and size + n > PACKAGE_SIZE:
+			result.append(now)
+			now = []
+			size = 0
+		now.append_array(groups[k])
+		size += n
+	if size > 0:
+		result.append(now)
+	return result
+
+
+# 1.0.28: c2sent.txt: what was sent since the turn was fetched ("?" = sent, but no answer).  It
+# belongs to one c2rst.txt; there are no keys in it.
+func mkt_load_sent() -> Dictionary:
+	if not file_exists(SENT_FILE):
+		return {}
+	var d: Variant = json_try(read_file(SENT_FILE))
+	return d["items"] if is_hash(d) and S(d.get("rst")) == _rst_sum() and is_hash(d.get("items")) else {}
+
+
+func mkt_save_sent(items: Dictionary) -> void:
+	var f := open_write(SENT_FILE, true)
+	if f:
+		json_dump(f, {"rst": _rst_sum(), "items": items}, "")
+		f.close()
+
+
+func _rst_sum() -> String:
+	return FileAccess.get_md5(path_of(opt_rst))
+
+
 func do_upload_turn() -> void:
 	if dead:
 		return
 	# Load the turn file
 	out("Loading turn file...\n")
 	var p_turn: Variant = json_parse(read_file(opt_trn))
+	if dead:
+		return
+	var parts := L(p_turn).filter(func(x: Variant) -> bool: return S(G(x, "type")) == "commands" and S(G(x, "what")) != "diplomacy").size()
+	var part := 0
+	var told := false
 
 	# Process it
 	for cmd: Variant in L(p_turn):
 		if dead:
 			return
+		# 1.0.28: the orders in packages, one line for all when they are in
+		if S(G(cmd, "type")) == "commands" and S(G(cmd, "what")) != "diplomacy" and not g_upload_failed:
+			part += 1
+			mkt_upload_package(cmd, part, parts)
+			continue
+		if not told and not g_upload_failed:
+			told = true
+			_mkt_told(parts)
 		if S(G(cmd, "type")) == "commands":
 			if g_upload_failed:            # 0.4.24: no diplomacy when the orders failed
 				break
 			mkt_upload_one_command(cmd)
 		else:
 			die_("ERROR: turn file contains invalid section '%s'\n" % S(G(cmd, "type")))
+	if not told and not dead and not g_upload_failed:
+		_mkt_told(parts)
+
+
+func _mkt_told(parts: int) -> void:
+	out("++ Upload succeeded ++\n" if parts else "++ Nothing changed, nothing to upload ++\n")
+
+
+# 1.0.28: one package.  What it holds counts as unknown until the server has said yes.
+func mkt_upload_package(cmd: Dictionary, part: int, parts: int) -> void:
+	var data := L(cmd.get("data"))
+	var names := data.map(func(t: String) -> String: return t.get_slice("=", 0))
+	out("Package %d of %d: %s\n" % [part, parts, ", ".join(names)])
+	var sent := mkt_load_sent()
+	for n: String in names:
+		sent[n] = "?"
+	mkt_save_sent(sent)
+	mkt_upload_one_command(cmd)
+	if dead or g_upload_failed:
+		return
+	for i in names.size():
+		sent[names[i]] = data[i]
+	mkt_save_sent(sent)
 
 
 func mkt_upload_one_command(cmd: Dictionary) -> void:
@@ -123,12 +256,16 @@ func mkt_upload_one_command(cmd: Dictionary) -> void:
 		var r := m(S(aget(p_commands, 0)), "^(\\w+)=")
 		what = "Diplomacy (" + (r.get_string(1) if r else "?") + ")"
 	# 0.4.43: when only the diplomacy fails, the orders are in all the same
+	var limit := read_limit
+	read_limit = maxi(limit, SAVE_LIMIT)
 	var parsed_reply: Variant = http_try("POST /game/save HTTP/1.0\n", query) if dip \
 			else http_parse(http_call("POST /game/save HTTP/1.0\n", query))
+	read_limit = limit
 	if dead:
 		return
 	if T(G(parsed_reply, "success")):
-		out("++ " + what + " succeeded ++\n")
+		if dip:
+			out("++ " + what + " succeeded ++\n")
 		return
 	out("++ " + what + " failed ++\n")
 	_print_answer(parsed_reply)
@@ -630,16 +767,16 @@ func mkt_complete_planets(parsed_reply: Variant, p_planets: Array) -> void:
 		p["y"] = G(op, "y")
 
 
-func mkt_load_ships(race: String) -> Array:
+func mkt_load_ships(race: String, data: Variant = null) -> Array:
 	return mkt_load_file("ship%s.dat" % race, race, 107, "v2A3v19A20v21",
 		["id", "player", "fcode", "warp", "dx", "dy", "x", "y", "engine", "hull", "beam", "nbeams", "nbays", "torp", "ammo", "ntubes", "mission", "enemy", "towid",
 		"damage", "crew", "clans", "name", "neutronium", "tritanium", "duranium", "molybdenum", "supplies",
 		"unloadneutronium", "unloadtritanium", "unloadduranium", "unloadmolybdenum", "unloadclans", "unloadsupplies", "unloadid",
 		"transferneutronium", "transfertritanium", "transferduranium", "transfermolybdenum", "transferclans", "transfersupplies", "transferid",
-		"intid", "money"])
+		"intid", "money"], data)
 
 
-func mkt_load_planets(race: String) -> Array:
+func mkt_load_planets(race: String, data: Variant = null) -> Array:
 	return mkt_load_file("pdata%s.dat" % race, race, 85, "v2A3v3V11v9Vv3",
 		["player", "id", "fcode", "mines", "factories", "defense",
 		"neutronium", "tritanium", "duranium", "molybdenum",
@@ -649,10 +786,10 @@ func mkt_load_planets(race: String) -> Array:
 		"colonisttaxrate", "nativetaxrate", "colonisthappypoints", "nativehappypoints",
 		"nativegovernment",
 		"nativeclans",
-		"nativeracename", "temperature", "buildbase"])
+		"nativeracename", "temperature", "buildbase"], data)
 
 
-func mkt_load_bases(race: String) -> Array:
+func mkt_load_bases(race: String, data: Variant = null) -> Array:
 	var names := ["id", "player", "defense", "damage",
 		"enginetechlevel", "hulltechlevel", "beamtechlevel", "torptechlevel"]
 	for e: Array in [["engine", 9], ["hull", 20], ["beam", 10], ["tube", 10], ["torp", 10]]:
@@ -667,17 +804,22 @@ func mkt_load_bases(race: String) -> Array:
 		"buildbeamid", "buildbeamcount",
 		"buildtorpedoid", "buildtorpcount",
 		"zero"])
-	return mkt_load_file("bdata%s.dat" % race, race, 156, "v78", names)
+	return mkt_load_file("bdata%s.dat" % race, race, 156, "v78", names, data)
 
 
 # Load a file
-func mkt_load_file(f: String, race: String, size: int, pattern: String, names: Array) -> Array:
+func mkt_load_file(f: String, race: String, size: int, pattern: String, names: Array, data: Variant = null) -> Array:
 	var result := []
 	if dead:
 		return result
 
 	# Open file, read count
-	var h := open_read(f)
+	var h: PerlFile
+	if data == null:
+		h = open_read(f)
+	else:                          # 1.0.28: not from the disk
+		h = PerlFile.new()
+		h.data = data
 	if h == null:
 		die_("%s: %s\n" % [f, strerror()])
 		return result
