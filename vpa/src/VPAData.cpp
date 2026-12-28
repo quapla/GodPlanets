@@ -9,6 +9,8 @@
 // * ${Id}: vpadata.pas,v 1.119 2016/07/16 07:55:40 sfplanets Exp $
 // *
 // *******************************************************************
+#include <cmath>
+#include <map>
 #include <algorithm>
 #include <vector>
 #include "VPAData.h"
@@ -2847,7 +2849,7 @@ i16 CHappyChange(i16 id, Bool accurate) {
         if (uVPAData::GetShipsOverPlanet(id, 4) > 0) {
           i = i - 10;
         }
-        // Pillage
+        // Pillage (above): -10.  PILLAGE-CHECK: see the note in Building.cpp (13a)
         if (uVPAData::GetShipsOverPlanet(id, 10) > 0) {
           i = i - 60;
         }
@@ -2954,7 +2956,7 @@ void CalcMaxPop(uVPAData::PRec* plan, i32& colo, i32& ming, i32& maxc, i32& grow
         assim = -(i64)colo;
       }
     }
-    // Pillage/RGA Colonists
+    // Pillage/RGA Colonists.  PILLAGE-CHECK: before growth here - see the note in Building.cpp (13a)
     if (uVPAData::GetShipsOverPlanet(uVPAData::PlanetID(plan), 4) > 0) {
       colo = colo - rt::trunc_((double)colo * 0.2 + 20.9);
       newnat = w18.natives - rt::trunc_((double)w18.natives * 0.2 + 120.9);   // 1.0.24: was taken from the colonists
@@ -3849,19 +3851,21 @@ struct CalcMove_F {
       if (_move == _sdist) {
         dx = sh.wx;
         dy = sh.wy;
+      } else if (uVPAData::v.Addon.NU) {
+        // 1.0.34: the long axis is rounded first, the short one follows from it (as HostMove; flights of three games)
+        const double ax = rt::abs32(sh.wx), ay = rt::abs32(sh.wy), ma = std::floor((double)_move * std::max(ax, ay) / (double)_sdist + 0.5);
+        const double mi = std::floor(ma * std::min(ax, ay) / std::max(ax, ay) + 0.5);
+        dx = (i16)(ax >= ay ? ma : mi) * uAuxF::Sign(sh.wx);
+        dy = (i16)(ax >= ay ? mi : ma) * uAuxF::Sign(sh.wy);
       } else {
         if (sh.wx == 0) {
           dx = 0;
-        } else if (uVPAData::v.Addon.NU) {
-          dx = rt::round_((double)rt::fdiv((float)sh.wx * _move, _sdist));
         } else {
           dx = RoundAway((double)rt::fdiv((float)sh.wx * _move, _sdist));
         }
         // 4.1.73
         if (sh.wy == 0) {
           dy = 0;
-        } else if (uVPAData::v.Addon.NU) {
-          dy = rt::round_((double)rt::fdiv((float)sh.wy * _move, _sdist));
         } else {
           dy = RoundAway((double)rt::fdiv((float)sh.wy * _move, _sdist));
         }
@@ -5668,6 +5672,122 @@ void EscSpecial(i16 n) {
   f_.run();
 }
 
+// 1.0.34: all in one list, at warp 9: green = in this turn into the warp well of a planet where an interceptor (same
+// place, same warp, aimed at the planet) stops short; red = over two turns; yellow = the other points
+static std::vector<EscMore> EscList;
+const EscMore& EscInfo(i16 i) {
+  static const EscMore none;
+  return i >= 1 && i <= (i16)EscList.size() ? EscList[i - 1] : none;
+}
+
+void EscAll(i16 n) {
+  EscList.clear();
+  uVPAData::EscCompute(n, 9);
+  const uVPAData::SRec* sh = uVPAData::v.TTurn->data->ship[n];
+  if (sh == nullptr) {
+    return;
+  }
+  const auto& w = *uVPAData::v.TTurn->data;
+  const int tr = uVPAData::v.Addon.NU && uNuGame::NuHullGravitonic(sh->hull) ? 162 : 81, g = uVPAData::c.GravityRange;
+  const double most = uVPAData::v.Addon.NU ? tr + 0.5 : tr + 0.99;       // an ordinary waypoint of one turn
+  const auto diff = [](i32 a, i32 b) {
+    i32 d = a - b;
+    if (uScreen::c.MapWrap) {
+      const i32 m = uScreen::c.MapSize;
+      d = d > m / 2 ? d - m : d < -(m / 2) ? d + m : d;
+    }
+    return d;
+  };
+  const auto well = [&](int a, int b) {
+    return uVPAData::c.RoundWells ? a * a + b * b <= g * g : std::abs(a) <= g && std::abs(b) <= g;
+  };
+  // the nearest point of the well of a planet at px,py that a ship at 0,0 reaches with an ordinary waypoint
+  const auto into = [&](int px, int py, int& qx, int& qy) {
+    double best = 1e9;
+    for (int a = -g; a <= g; a++) {
+      for (int b = -g; b <= g; b++) {
+        const double d = std::hypot(px + a, py + b);
+        i16 ex, ey;
+        if (!well(a, b) || d > most || d >= best) {
+          continue;
+        }
+        uVPAData::HostMove(px + a, py + b, tr, ex, ey);
+        if (ex == px + a && ey == py + b) {
+          best = d;
+          qx = ex;
+          qy = ey;
+        }
+      }
+    }
+    return best < 1e9;
+  };
+  struct P { EscMore m; int x, y, wx, wy; };
+  std::vector<P> yellow, red, green;
+  for (int i = 1; i <= uVPAData::v.EscN; i++) {
+    yellow.push_back({EscMore(), uVPAData::v.EscX[i], uVPAData::v.EscY[i], uVPAData::v.EscWX[i], uVPAData::v.EscWY[i]});
+  }
+  const int bx = sh->x + EscDX, by = sh->y + EscDY;
+  if (uVPAData::c.Gravity) {
+    for (i16 p = 1; p <= uVPAData::NUM_PLANETS; p++) {
+      if (w.xyplan[p][1] <= 0 || uVPAData::NuPlanetoid(p)) {
+        continue;
+      }
+      const int px = diff(w.xyplan[p][1], bx), py = diff(w.xyplan[p][2], by);
+      const double d = std::hypot(px, py);
+      int qx, qy;
+      i16 ex, ey;
+      if (d > tr && d < tr + 2 * g + 3 && into(px, py, qx, qy)) {
+        uVPAData::HostMove(px, py, tr, ex, ey);
+        if (!well(ex - px, ey - py)) {
+          EscMore m;
+          m.kind = 1;
+          m.planet = p;
+          green.push_back({m, qx, qy, qx, qy});
+        }
+      }
+    }
+    uVPAData::EscSpecial(n);                               // the interceptor has no way into that well
+    for (int i = 1; i <= uVPAData::v.EscN; i++) {
+      const i16 p = uVPAData::v.EscPl[i];
+      int qx, qy;
+      if (!into(diff(w.xyplan[p][1], bx + uVPAData::v.EscX[i]), diff(w.xyplan[p][2], by + uVPAData::v.EscY[i]), qx, qy)) {
+        continue;                                          // only with a longer waypoint: not counted on
+      }
+      EscMore m;
+      m.kind = 2;
+      m.planet = p;
+      m.nx = bx + uVPAData::v.EscX[i] + qx;
+      m.ny = by + uVPAData::v.EscY[i] + qy;
+      m.nd = std::hypot(qx, qy);
+      red.push_back({m, uVPAData::v.EscX[i], uVPAData::v.EscY[i], uVPAData::v.EscWX[i], uVPAData::v.EscWY[i]});
+    }
+  }
+  int k = 0;
+  const auto put = [&](const P& q) {
+    if (k < uVPAData::EscMax) {
+      ++k;
+      uVPAData::v.EscX[k] = q.x;
+      uVPAData::v.EscY[k] = q.y;
+      uVPAData::v.EscWX[k] = q.wx;
+      uVPAData::v.EscWY[k] = q.wy;
+      uVPAData::v.EscPl[k] = q.m.planet;
+      EscList.push_back(q.m);
+    }
+  };
+  for (const P& q : green) {
+    put(q);
+  }
+  for (const P& q : red) {
+    put(q);
+  }
+  for (const P& q : yellow) {
+    if (std::none_of(red.begin(), red.end(), [&](const P& r) { return r.x == q.x && r.y == q.y; })) {
+      put(q);
+    }
+  }
+  uVPAData::v.EscN = k;
+}
+
 // 4.1.84: the database keeps the mass that was seen, not the one the player has set for planning
 void MassSwap() {
   i16 i;
@@ -5710,6 +5830,42 @@ Bool HardenedMines(i16 mineowner) {
   Bool HardenedMines_r;
   HardenedMines_r = uVPAData::v.Addon.NU && mineowner >= 1 && mineowner <= 11 && uVPAData::c.Race[mineowner] == 9 && uNuGame::NuSetOn(rt::AStr(rt::lit("hardenedmines")));
   return HardenedMines_r;
+}
+
+static std::map<i16, uVPAData::fcstr> OrgCodes;            // 1.0.33
+void PutOrgCode(i16 id, const uVPAData::fcstr& fc) {
+  if (id < 1) {
+    OrgCodes.clear();
+  } else {
+    OrgCodes[id] = fc;
+  }
+}
+
+Bool JustTaken(i16 id) {
+  uVPAData::TRec* t = uVPAData::v.TTurn;
+  if (t == nullptr || t->data == nullptr || uVPAData::v.SimActive || uVPAData::v.turn != uVPAData::c.today || id < 1 || id > uVPAData::NUM_PLANETS) {
+    return false;
+  }
+  const uVPAData::PRec* p = t->data->planet[id];
+  if (p == nullptr || p->owner != uVPAData::v.player || t->prev == nullptr) {
+    return false;
+  }
+  if (t->prev->data == nullptr) {
+    uVPAData::LoadTurnData(t->prev);
+  }
+  if (t->prev->data == nullptr) {
+    return false;
+  }
+  const uVPAData::PRec* q = t->prev->data->planet[id];
+  return q == nullptr || q->owner != uVPAData::v.player;
+}
+
+Bool OldCode(i16 id) {
+  if (!JustTaken(id)) {
+    return false;
+  }
+  const auto o = OrgCodes.find(id);
+  return o != OrgCodes.end() && rt::cmp(rt::sv(o->second), rt::sv(uVPAData::v.TTurn->data->planet[id]->fcode)) == 0;
 }
 
 void ChangeData(uVPAData::xtype xt, i16 n) {
@@ -6148,7 +6304,7 @@ Bool NuQuantumShown(uVPAData::BRec* b) {
   if (!uVPAData::v.Addon.NU) {
     return NuQuantumShown_r;
   }
-  if (uVPAData::c.Race[uVPAData::v.player] == 1 && (uNuGame::NuSetOn(rt::AStr(rt::lit("quantumtorpedos"))) || !uNuGame::v.NuInfo)) {
+  if (uVPAData::c.Race[uVPAData::v.player] == 1 && (uNuGame::NuSetOn(rt::AStr(rt::lit("quantumtorpedos"))) || !uNuGame::v.NuInfo) && (!uNuGame::v.NuAdvKnown || uNuGame::v.NuAdv[79])) {
     NuQuantumShown_r = uAuxF::Yes;
   } else if (b != nullptr) {
     NuQuantumShown_r = rt::nn(b)->LL[11] > 0 || rt::nn(b)->TT[11] > 0;

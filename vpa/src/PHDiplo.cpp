@@ -1249,6 +1249,7 @@ struct THostDiplomacy_F {
       }
       if (i <= 11) {
         uPHDiplo::SendTAlliance(rt::open(t));
+        uConfig::AutoAllies();                             // 1.0.34
         uVPAData::c.DataChg = uAuxF::Yes;
       }
     }
@@ -1912,6 +1913,12 @@ rt::PStr<255> FCDesc(i16 i) {
   Bool adj;
   rt::PStr<255> FCDesc_r;
   rt::sassign(s, rt::sv(rt::nn(uPHDiplo::pv.FCList[i])->desc));
+  if (uVPAData::v.Addon.NU) {                              // 1.0.35: planets.nu: gs and the number of the player, not of the race
+    if (const rt::PStr<40> t = uNuRules::GiveName(rt::tochars<uVPAData::fcstr>(rt::sv(uPHDiplo::pv.FCList[i]->code))); t.len > 0) {
+      rt::sassign(FCDesc_r, rt::cat(rt::lit("Give ship to "), rt::sv(t)));
+      return FCDesc_r;
+    }
+  }
   p = rt::pos(rt::lit("%"), rt::sv(s));
   while (p > 0 && p < s.len) {
     adj = s[p + 1] == '-';
@@ -2010,7 +2017,7 @@ struct FCPick_F {
       {
         auto& w3 = (*rt::nn(uPHDiplo::pv.FCList[i]));
         rt::sassign(f, rt::sv(w3.flags));
-        if ((uPHDiplo::FCHas(f, 'u') || !uPHDiplo::FCHostOK(f)) || !uPHDiplo::FCRaceOK(f, uVPAData::v.player)) {
+        if ((uPHDiplo::FCHas(f, 'u') || !uPHDiplo::FCHostOK(f)) || !(uVPAData::v.Addon.NU && uVPAData::FCPre(rt::tochars<uVPAData::fcstr>(rt::sv(uPHDiplo::pv.FCList[i]->code)), 'g', 's') ? uNuRules::GiveTo(rt::tochars<uVPAData::fcstr>(rt::sv(uPHDiplo::pv.FCList[i]->code))) > 0 : uPHDiplo::FCRaceOK(f, uVPAData::v.player))) {      // 1.0.35: gs: number of the player
           continue;
         }
         if (forship) {

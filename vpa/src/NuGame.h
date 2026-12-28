@@ -60,7 +60,10 @@ i32 NuCoreOnCourse(i32 x1, i32 y1, i32 x2, i32 y2);
 double NuSegDist(double cx, double cy, double x1, double y1, double x2, double y2);
 void NuLoad(const rt::AStr& fn);
 rt::AStr NuSet(const rt::AStr& key);
-rt::PStr<255> NuShipName(i16 id);   // the whole name of a ship from planets.nu, if it is longer than 20 letters
+rt::PStr<255> NuShipName(i16 id);
+i16 ShipExp(i16 id);                                       // 1.0.32: experience of an own ship, 0 = none or not known
+rt::PStr<255> OwnShipName(i16 id);                         // 1.0.32
+void SetShipName(i16 id, const rt::PStr<255>& name);   // the whole name of a ship from planets.nu, if it is longer than 20 letters
 Bool NuSetOn(const rt::AStr& key);
 i32 NuSetInt(const rt::AStr& key);
 i32 NuFofInfo(i32 turn, i32 planets, rt::PStr<255>& txt);
@@ -81,6 +84,7 @@ struct V_ {
   rt::Arr<uNuGame::TNuRel,1,12> NuRel;
   Bool NuInfo;
   rt::Arr<Bool,0,255> NuAdv;
+  Bool NuAdvKnown;                   // the section [ADVANTAGES] was there
   rt::Arr<i32,1,255> NuHullId;
   i32 NuArtifacts;
   i32 NuWormholes;

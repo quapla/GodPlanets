@@ -6,7 +6,8 @@ var PKG: String = OS.get_environment("VPA64_REF") + "/" if OS.get_environment("V
 
 
 func _initialize() -> void:
-	create_timer(40.0).timeout.connect(func() -> void: quit(2))
+	create_timer(140.0).timeout.connect(func() -> void: quit(2))
+	RenderingServer.render_loop_enabled = false		# drawn only for the picture
 	var args: Dictionary = {}
 	for a: String in OS.get_cmdline_user_args():
 		var kv: PackedStringArray = a.split("=", true, 1)
@@ -17,7 +18,9 @@ func _initialize() -> void:
 	root.add_child(g)
 	if args.has("size"):
 		g.font_size = int(args["size"])
-	if args.has("en"):
+	if args.has("page"):			# page=TIPPS.md jump=empire
+		g.open(args["page"] if args["page"].begins_with("/") else "res://suite/guide/" + args["page"])
+	elif args.has("en"):
 		g.open(PKG + "README.md", PKG + "LIESMICH.md")
 	else:
 		g.open(PKG + "LIESMICH.md", PKG + "README.md")
@@ -26,14 +29,19 @@ func _initialize() -> void:
 	if args.has("scroll"):
 		var vsb: VScrollBar = g._text.get_v_scroll_bar()
 		vsb.value = float(args["scroll"]) * (vsb.max_value - vsb.page)
+	if args.has("jump"):
+		g._on_meta_clicked("#" + args["jump"])
 	if args.has("find"):
 		g._search.text = args["find"]
 		g._find(args["find"], true)
 	if args.has("toc"):
 		g._toc_btn.show_popup()
 	for _k: int in 12:
+		if _k == 8:
+			RenderingServer.render_loop_enabled = true
+			print("drawing")
 		await process_frame
-	await RenderingServer.frame_post_draw
+	RenderingServer.force_draw()
 	var out: String = args.get("out", "/tmp/guide_shot.png")
 	root.get_texture().get_image().save_png(out)
 	print("saved ", out)

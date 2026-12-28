@@ -384,7 +384,9 @@ struct Parameters_F {
     // 4.0a5: was VPAn.DB
     for (rt::Up f1(i, 2, rt::paramcount()); f1.go; f1.next()) {
       rt::sassign(parm, rt::sv(rt::paramstr(i)));
-      if (parm[1] == '/') {
+      if (parm.len == 3 && parm[1] == '/' && uStrF::c.UChr[(u8)parm[2]] == 'A' && uStrF::c.UChr[(u8)parm[3]] == 'I') {
+        uVPAData::c.AiRun = uVPAData::c.Batch = uAuxF::Yes;   // Batch: no questions until the graphics
+      } else if (parm[1] == '/') {
         switch (uStrF::c.UChr[(u8)parm[2]]) {
         case 'B': {
           if ((u8)parm[0] > 5 && uStrF::c.UChr[(u8)parm[3]] == 'G' && uStrF::c.UChr[(u8)parm[4]] == 'I') {
@@ -957,6 +959,42 @@ void NuCyborgTax() {
   }
 }
 
+// 1.0.38: planets.nu: a game may switch off advantages of a race.  HCONFIG.INI has the usual numbers of the races, so the host
+// paid the Fed without "200% Taxing" half of what we showed.  Known is it for our own race only
+static void NuRaceRates() {
+  const i16 me = uVPAData::v.player;
+  if (!uNuGame::v.NuAdvKnown || me < 1 || me > 11) {
+    return;
+  }
+  auto& c = uVPAData::c;
+  const auto on = [](i16 n) { return uNuGame::v.NuAdv[n]; };
+  switch (uVPAData::NuR(me)) {
+  case 1:
+    if (!on(2)) {
+      c.TaxRate[me] = c.TaxCRate[me] = c.TaxNRate[me] = 100;
+    } else if (c.TaxRate[me] == 100) {
+      c.TaxRate[me] = c.TaxCRate[me] = c.TaxNRate[me] = 200;
+    }
+    if (!on(4) && c.MinRate[me] == 70) c.MinRate[me] = 100;
+    break;
+  case 2:
+    if (!on(31) && c.MinRate[me] == 200) c.MinRate[me] = 100;
+    if (!on(6)) c.GroundKillFactor[me] = 1;
+    if (!on(7)) c.GroundDefenseFactor[me] = 1;
+    break;
+  case 4:
+    if (!on(12)) c.GroundKillFactor[me] = 1;
+    if (!on(13)) c.GroundDefenseFactor[me] = 1;
+    break;
+  case 8:
+    if (!on(23)) c.FreeFighters[me] = 0;
+    break;
+  case 9:
+    if (!on(24) && c.UnitsPerTorpRate[me] == 400) c.UnitsPerTorpRate[me] = 100;
+    break;
+  }
+}
+
 // THost, PHost (IonStormsHideMines): a field is not reported when a storm larger than it covers its centre.  The host looks
 // for the fields before the storms move, so their former place counts too.  After VPA-Linux 60df4f9 (Pablo Romano, promano)
 static Bool HiddenByStorm(const uVPAData::MRec& m) {
@@ -1001,6 +1039,7 @@ void ReadData() {
   i16 web_race;
   rt::Arr<Bool,1,12> kore_r;
   rt::Arr<i16,1,500> kore_m;
+  std::vector<char> dry = std::vector<char>(uVPAData::NUM_SHIPS + 1);      // 1.0.41: ships without fuel
   Bool LargeSXY;
   Bool CanDelete;
   uVPAData::ScoreList tmpscore;
@@ -1296,6 +1335,9 @@ void ReadData() {
           }
           uVPAInit::BackTrack(w4.ship[k], h, k, uVPAData::c.NewTurn && uVPAData::c.RWMode && uVPAInit::c.KeepWayPoints && h.owner == uVPAData::v.player);
           uVPAData::SetShipMass(h);
+          // 1.0.41, every host: without fuel nobody looks for mines, so no report says nothing.  A ship that ran dry in this turn
+          // has looked.  After VPA-Linux 3e9d92a (Pablo Romano, promano)
+          dry[k] = h.fuel <= 0 && (w4.ship[k] == nullptr || w4.ship[k]->when == uVPAData::c.today || w4.ship[k]->fuel <= 0);
           if (w4.ship[k] == nullptr || uAuxF::Diff((void*)&h, (void*)(w4.ship[k]), 121)) {
             if (w4.ship[k] == nullptr) {
               uVPAData::CheckMem((int)sizeof(uVPAData::SRec));
@@ -1510,11 +1552,13 @@ void ReadData() {
       k = n * (int)sizeof(uVPAData::PDRec);
       uVPAData::CheckMem(k);
       rt::getmem(uVPAData::c.PDis, k);
+      uVPAData::PutOrgCode(0, p.fcode);                    // 1.0.33
       for (rt::Up f43(i, 1, n); f43.go; f43.next()) {
         rt::blockread(f, &p.owner, 2);
         // owner MUST BE = player here
         rt::blockread(f, &k, 2);
         rt::blockread(f, &p.fcode, 81);
+        uVPAData::PutOrgCode(k, p.fcode);
         {
           auto& w10 = (*rt::nn(uVPAData::c.PDis))[i];
           w10.id = k;
@@ -1677,7 +1721,7 @@ void ReadData() {
           for (rt::Up f51(i, 1, uVPAData::NUM_SHIPS); f51.go; f51.next()) {
             {
               auto& w12 = (*rt::nn(w4.ship[i]));
-              if (w4.ship[i] != nullptr && w12.when == uVPAData::c.today && (w12.owner == uVPAData::v.player || uVPAData::c.IsData[w12.owner]) && w12.mission == 2 && w12.px1 != -1 && rt::sqrt_((double)uVPAData::Distance2(w12.px1, w12.py1, rt::nn(w4.mines[k])->x, rt::nn(w4.mines[k])->y)) <= rt::sqrt_((double)rt::nn(w4.mines[k])->units) + (double)uVPAData::c.DetectMineRange) {
+              if (w4.ship[i] != nullptr && w12.when == uVPAData::c.today && !dry[i] && (w12.owner == uVPAData::v.player || uVPAData::c.IsData[w12.owner]) && w12.mission == 2 && w12.px1 != -1 && rt::sqrt_((double)uVPAData::Distance2(w12.px1, w12.py1, rt::nn(w4.mines[k])->x, rt::nn(w4.mines[k])->y)) <= rt::sqrt_((double)rt::nn(w4.mines[k])->units) + (double)uVPAData::c.DetectMineRange) {
                 rt::freemem((void*)w4.mines[k]);
                 w4.mines[k] = nullptr;
                 break;
@@ -1931,6 +1975,7 @@ struct OpenGraph_F {
     // 4.0a12
     if (uVPAData::v.Addon.NU) {
       uVPAInit::NuCyborgTax();
+      uVPAInit::NuRaceRates();
     }
     // GP 1.0.1
     if (uVPAData::v.Addon.NU) {
@@ -2488,6 +2533,9 @@ Bool StartVPA() {
     uMessages::CheckPHOSTMessage();
   }
   uVPAInit::CheckPassword();
+  if (uVPAData::c.AiRun) {
+    uVPAData::c.Batch = uAuxF::No;
+  }
   if (!uVPAData::c.PHOST) {
     uVPAInit::LoadDistanceTable();
   }
@@ -2505,6 +2553,8 @@ Bool StartVPA() {
     uVPAInit::InitHelp();
     // PORT: DOS version switched CapsLock off here
     uVPAInit::OpenGraph();
+    uConfig::AutoAllies();         // 1.0.34
+    uMessages::DecloakedShips();   // 1.0.41
     uMessages::CombatShips();      // needs VPA64NU.INI, which OpenGraph reads
     uVPAData::c.StartShow = uAuxF::Yes;
     uVPAData::StartLog(rt::PStr<255>(rt::lit("graphics window open")));

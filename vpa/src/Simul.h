@@ -21,6 +21,8 @@ Bool SimStart();
 void DrawStartHint();
 Bool GameOverScreen();
 void SimComparePage(Bool auto_);
+void AiCheck(std::string& out);                  // an answer of the AI in the folder: what of it can not be carried out, as text
+void AiChanges(std::string& out);                 // the changes since the turn before and the simulation against the real turn, as text
 rt::PStr<255> SimTowNote(i16 id, u8& c_);
 #pragma pack(push,1)
 struct V_ {

@@ -688,6 +688,10 @@ void CalcMovement(uVPAData::SRec* h, uVPAData::SRec* tow_h, i16& burn, i16& time
 void SetShipMass(uVPAData::SRec& h);
 void RandomFCode(uVPAData::fcstr& s);
 void ChangeData(uVPAData::xtype xt, i16 n);
+// 1.0.33: own planet that belonged to nobody or somebody else a turn ago and has still the code it came with
+Bool OldCode(i16 id);
+Bool JustTaken(i16 id);
+void PutOrgCode(i16 id, const uVPAData::fcstr& fc);        // the code as in the file of the host
 Bool IonDragAt(i16 sx, i16 sy, i16 moves, uVPAData::TIonDrag& d);
 i16 IonDecloak(i16 n, uVPAData::TIonDrag& d);   // V1.0.2: 0 = no, 1 = next turn, 2 = flies into a storm, the turn after
 i16 IonWarpRange(uVPAData::IRec* ion, i16& w1, i16& w2);
@@ -695,6 +699,13 @@ i16 IonWarpChance(uVPAData::IRec* ion, i16 w);
 void IonNextPos(uVPAData::IRec* ion, i16 moves, i16& px, i16& py);
 Bool IonDrags(uVPAData::IRec* ion);
 Bool IonFixed(i16 sh, i16& dx, i16& dy);
+struct EscMore {                                           // 1.0.34: more about an escape point
+  i16 kind = 0, planet = 0;                                // 0 yellow, 1 green (planet in this turn), 2 red (in the next one)
+  i16 nx = 0, ny = 0;                                      // red: the waypoint of the next turn, nd ly away
+  double nd = 0;
+};
+const EscMore& EscInfo(i16 i);
+void EscAll(i16 n);
 extern i16 EscDX, EscDY;                                   // 1.0.25: the drag of a storm before the escape move
 void IonFixSet(i16 sh, i16 dx, i16 dy, Bool on);
 Bool InterdictField(i16 n, i32& range, i32& strength, Bool& sure);
@@ -930,6 +941,7 @@ struct C_ {
   Bool DFiles = uAuxF::Yes;
   Bool GPause = uAuxF::No;
   Bool Batch = uAuxF::No;
+  Bool AiRun = uAuxF::No;            // /AI: write the turn for an analysis and end
   Bool MaySave = uAuxF::No;
   Bool PHOST = uAuxF::No;
   uVPAData::TDistanceTable* distance_table = nullptr;

@@ -3,6 +3,8 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 // If a copy of the MPL was not distributed with this file, You can obtain one at
 // https://mozilla.org/MPL/2.0/.
+#include <algorithm>
+#include <vector>
 #include "Config.h"
 #include "AuxF.h"
 #include "Building.h"
@@ -158,9 +160,13 @@ void AddColorProfile(uConfig::ColorProfile& cp) {
   (*rt::nn(cpp)) = cp;
 }
 
+static Bool RaceAuto[12];
 void InitColorProfiles() {
   uConfig::ColorProfile cp;
   uConfig::pv.cproot = nullptr;
+  for (Bool& q : RaceAuto) {
+    q = uAuxF::Yes;
+  }
   rt::sassign(cp.name, rt::lit("OWN"));
   cp.colors[uScreen::_P_] = uptcgraph::LightBlue;
   cp.colors[uScreen::_B_] = uptcgraph::LightCyan;
@@ -182,10 +188,15 @@ void InitColorProfiles() {
   rt::fill(&uScreen::v.RaceColor, 56, (int)0);
 }
 
+// 1.0.34: AUTO in VPA64CLRn.INI: own race OWN, an alliance ALLY, everybody else ENEMY
+static uScreen::ColorProf AutoCol[3];                      // OWN, ENEMY, ALLY as VPA64.INI has them
 void AssignRaceColors(u8 r, rt::PStr<20> s) {
   uConfig::ColorProfile* cpp;
   uStrF::Trim(rt::as<rt::PStr<255>>(s));
   uStrF::Upper(rt::as<rt::PStr<255>>(s));
+  if (r >= 1 && r <= 11) {
+    RaceAuto[r] = rt::cmp(rt::sv(s), rt::lit("AUTO")) == 0;
+  }
   cpp = uConfig::pv.cproot;
   while (cpp != nullptr && rt::cmp(rt::sv(rt::nn(cpp)->name), rt::sv(s)) != 0) {
     cpp = rt::nn(cpp)->next;
@@ -1913,10 +1924,16 @@ void FinishColorSetup() {
   uScreen::v.RaceColor[0][uScreen::_B_] = uScreen::c.cmPNeut;
   uScreen::v.RaceColor[0][uScreen::_S_] = uptcgraph::LightGray;
   uScreen::v.RaceColor[0][uScreen::_M_] = uptcgraph::LightGray;
+  uConfig::AssignRaceColors(12, rt::PStr<20>(rt::lit("OWN")));      // 1.0.34: kept for AutoAllies
+  AutoCol[0] = uScreen::v.RaceColor[12];
+  uConfig::AssignRaceColors(12, rt::PStr<20>(rt::lit("ALLY")));
+  AutoCol[2] = uScreen::v.RaceColor[12];
   uConfig::AssignRaceColors(12, rt::PStr<20>(rt::lit("ENEMY")));
+  AutoCol[1] = uScreen::v.RaceColor[12];
   uConfig::AssignRaceColors(uVPAData::RACE_UNKNOWN, rt::PStr<20>(rt::lit("ENEMY")));
   for (rt::Up f11(r, 1, 11); f11.go; f11.next()) {
     if (uScreen::v.RaceColor[r][uScreen::_P_] == 0) {
+      const Bool was = RaceAuto[r];
       if (r == uVPAData::v.player) {
         uConfig::AssignRaceColors(r, rt::PStr<20>(rt::lit("OWN")));
       } else if (uVPAData::c.IsData[r]) {
@@ -1924,6 +1941,7 @@ void FinishColorSetup() {
       } else {
         uConfig::AssignRaceColors(r, rt::PStr<20>(rt::lit("ENEMY")));
       }
+      RaceAuto[r] = was;
     }
   }
   cpp = uConfig::pv.cproot;
@@ -1947,18 +1965,232 @@ void FinishColorSetup() {
   if (rt::ioresult() != 0) {
     return;
   }
+  rt::writeln(f, {rt::fs(rt::lit("; AUTO = OWN for yourself, ALLY for an alliance, else ENEMY. Or set ENEMY, ALLY, OWN here"))});
   for (rt::Up f12(r, 1, 11); f12.go; f12.next()) {
     uStrF::ItemStr((void*)&uConfig::pc.KeyNames, 21 + r - 1, rt::as<rt::PStr<255>>(s));
-    if (r == uVPAData::v.player) {
-      rt::sassign(s1, rt::lit("OWN"));
-    } else if (uVPAData::c.IsData[r]) {
-      rt::sassign(s1, rt::lit("ALLY"));
-    } else {
-      rt::sassign(s1, rt::lit("ENEMY"));
-    }
+    rt::sassign(s1, rt::lit("AUTO"));                     // 1.0.34
     rt::writeln(f, {rt::fs(rt::sv(s)), rt::fs(rt::lit(" = ")), rt::fs(rt::sv(s1))});
   }
   rt::close(f);
+}
+
+// 1.0.34: a VPA64CLRn.INI just as VPA has written it before (own race OWN, all others ENEMY) becomes AUTO, once: with the
+// remark in it the file is the player's
+static void ClrToAuto() {
+  rt::PStr<79> fn(rt::cat(rt::sv(uVPAData::c.addir), rt::sv(uConfig::v.VPACLR_INI)));
+  std::vector<rt::PStr<255>> l;
+  rt::Text f;
+  if (rt::ioresult() != 0) {
+    ;
+  }
+  rt::assign(f, rt::sv(fn));
+  rt::reset(f);
+  if (rt::ioresult() != 0) {
+    return;
+  }
+  int n = 0;
+  while (!rt::eof(f) && l.size() < 1000) {
+    rt::PStr<255> s;
+    rt::rd(f, s); rt::readln(f);
+    if (rt::ioresult() != 0) {
+      break;
+    }
+    l.push_back(s);
+  }
+  rt::close(f);
+  if (rt::ioresult() != 0) {
+    ;
+  }
+  for (rt::PStr<255>& q : l) {
+    rt::PStr<255> u = q;
+    uStrF::Upper(u);
+    if (rt::pos(rt::lit("AUTO"), rt::sv(u)) > 0) {
+      return;
+    }
+    const int p = rt::pos(rt::lit("="), rt::sv(u));
+    if (rt::pos(rt::lit("RACECOLOR"), rt::sv(u)) != 1 || p < 11) {
+      continue;
+    }
+    rt::PStr<255> k(rt::copy(rt::sv(u), 10, p - 10)), v_(rt::copy(rt::sv(u), p + 1, 255));
+    uStrF::Trim(k);
+    uStrF::Trim(v_);
+    const i32 r = uStrF::Value(rt::PStr<20>(rt::sv(k)));
+    if (r < 1 || r > 11) {
+      continue;
+    }
+    if (rt::cmp(rt::sv(v_), r == uVPAData::v.player ? rt::lit("OWN") : uVPAData::c.IsData[r] ? rt::lit("ALLY") : rt::lit("ENEMY")) != 0) {
+      return;
+    }
+    q = rt::PStr<255>(rt::cat(rt::sv(rt::copy(rt::sv(q), 1, p)), rt::lit(" AUTO")));
+    ++n;
+  }
+  if (n != 11 || !uVPAData::c.RWMode) {
+    return;
+  }
+  rt::rewrite(f);
+  if (rt::ioresult() != 0) {
+    return;
+  }
+  rt::writeln(f, {rt::fs(rt::lit("; AUTO = OWN for yourself, ALLY for an alliance, else ENEMY. Or set ENEMY, ALLY, OWN here"))});
+  for (const rt::PStr<255>& q : l) {
+    rt::writeln(f, {rt::fs(rt::sv(q))});
+  }
+  rt::close(f);
+  if (rt::ioresult() != 0) {
+    ;
+  }
+}
+
+// THost tells no alliances: VPA64ALYn.INI keeps what was offered (ffX, FFX) until eeX: "turn = n", "race = before this turn"
+static void THostAllies(Bool (&ally)[12]) {
+  static_assert(sizeof(ally) == 12 * sizeof(Bool));
+  int base[12] = {}, now[12] = {};
+  i32 ft = 0, old = 0;
+  rt::Text f;
+  const rt::PStr<79> fn(rt::cat(rt::sv(uVPAData::c.addir), rt::lit("VPA64ALY"), rt::sv(uVPAData::v.plstr), rt::lit(".INI")));
+  if (rt::ioresult() != 0) {
+    ;
+  }
+  rt::assign(f, rt::sv(fn));
+  const auto fm = rt::filemode;
+  rt::filemode = 0;
+  rt::reset(f);
+  rt::filemode = fm;
+  if (rt::ioresult() == 0) {
+    while (!rt::eof(f)) {
+      rt::PStr<255> s;
+      rt::rd(f, s); rt::readln(f);
+      if (rt::ioresult() != 0) {
+        break;
+      }
+      const int p = rt::pos(rt::lit("="), rt::sv(s));
+      if (p < 2) {
+        continue;
+      }
+      rt::PStr<255> k(rt::copy(rt::sv(s), 1, p - 1)), v_(rt::copy(rt::sv(s), p + 1, 20));
+      uStrF::Trim(k);
+      uStrF::Trim(v_);
+      const i32 q = uStrF::Value(rt::PStr<20>(rt::sv(v_)));
+      if (rt::cmp(rt::sv(k), rt::lit("turn")) == 0) {
+        ft = q;
+      } else if (const i32 r = uStrF::Value(rt::PStr<20>(rt::sv(k))); r >= 1 && r <= 11) {
+        base[r] = q % 10;                                  // tens: the command of that turn
+        now[r] = q / 10;
+      }
+    }
+    rt::close(f);
+    if (rt::ioresult() != 0) {
+      ;
+    }
+  }
+  old = ft;
+  if (ft > uVPAData::c.today) {
+    ft = 0;
+    std::fill(base, base + 12, 0);
+    std::fill(now, now + 12, 0);
+  }
+  const auto apply = [](int& b, int c) {
+    b = c == 0 ? b : c == 3 ? 0 : 1;
+  };
+  const auto code = [](const uVPAData::fcstr& c, int (&to)[12]) {
+    const int r = rt::pos(rt::chs(rt::upcase(c[3])), rt::sv(uVPACC::c.Elf));
+    if (r < 1 || r > 11 || r == uVPAData::v.player || c[1] != c[2]) {
+      return;
+    }
+    if (c[1] == 'f' || c[1] == 'F') {
+      to[r] = 1;
+    } else if (c[1] == 'e') {
+      to[r] = 3;
+    }
+  };
+  const auto ships = [&](uVPAData::TRec* t, int (&to)[12]) {
+    for (i16 i = 1; i <= uVPAData::NUM_SHIPS; i++) {
+      const uVPAData::SRec* s = t->data->ship[i];
+      if (s != nullptr && s->owner == uVPAData::v.player && s->when == t->turn) {
+        code(s->fcode, to);
+      }
+    }
+  };
+  if (ft < uVPAData::c.today) {
+    for (int r = 1; r <= 11; r++) {
+      apply(base[r], now[r]);
+      now[r] = 0;
+    }
+    std::vector<uVPAData::TRec*> past;                     // the codes of the ships in the turns since then
+    for (uVPAData::TRec* t = uVPAData::c.TEnd != nullptr ? uVPAData::c.TEnd->prev : nullptr; t != nullptr && t->turn >= std::max<i32>(ft, uVPAData::c.today - 30); t = t->prev) {
+      if (t->data == nullptr) {
+        uVPAData::LoadTurnData(t);
+      }
+      if (t->data != nullptr) {
+        past.push_back(t);
+      }
+    }
+    for (auto t = past.rbegin(); t != past.rend(); ++t) {
+      int c[12] = {};
+      ships(*t, c);
+      for (int r = 1; r <= 11; r++) {
+        apply(base[r], c[r]);
+      }
+    }
+  }
+  std::fill(now, now + 12, 0);
+  if (uVPAData::c.TEnd != nullptr && uVPAData::c.TEnd->data != nullptr) {
+    ships(uVPAData::c.TEnd, now);
+  }
+  rt::Arr<u8,1,11> t0;
+  rt::fill(&t0, 11, (int)0);
+  uPHDiplo::ReadTAlliance(rt::open(t0));
+  bool any = old > 0;
+  for (int r = 1; r <= 11; r++) {
+    if (t0[r] != 0) {
+      now[r] = t0[r] == 3 ? 3 : 1;
+    }
+    any = any || base[r] != 0 || now[r] != 0;
+    int b = base[r];
+    apply(b, now[r]);
+    ally[r] = b != 0;
+  }
+  if (!any || !uVPAData::c.RWMode) {
+    return;
+  }
+  rt::rewrite(f);
+  if (rt::ioresult() != 0) {
+    return;
+  }
+  rt::writeln(f, {rt::fs(rt::lit("turn = ")), rt::fs(rt::sv(uStrF::NStr0(uVPAData::c.today)))});
+  for (int r = 1; r <= 11; r++) {
+    if (base[r] != 0 || now[r] != 0) {
+      rt::writeln(f, {rt::fs(rt::sv(uStrF::NStr0(r))), rt::fs(rt::lit(" = ")), rt::fs(rt::sv(uStrF::NStr0(now[r] * 10 + base[r])))});
+    }
+  }
+  rt::close(f);
+  if (rt::ioresult() != 0) {
+    ;
+  }
+}
+
+// the colours of the races with AUTO.  planets.nu: both sides at least Safe Passage; PHost: both sides Ship or Combat; THost: ffX given
+void AutoAllies() {
+  Bool ally[12] = {};
+  if (uVPAData::v.Addon.NU) {
+    for (int r = 1; r <= 11; r++) {
+      const auto& q = uNuGame::v.NuRel[r];
+      ally[r] = q.known && q.lto >= 2 && q.lfrom >= 2;
+    }
+  } else if (uVPAData::c.PHOST) {
+    const auto& a = uPHostM::v.PAlliance;
+    const int lev = uPHostM::pha_Ship | uPHostM::pha_Combat;      // Ship: no attacks, like a safe passage
+    for (int r = 1; r <= 11; r++) {
+      ally[r] = uPHostM::v.PAllyValid && (a.OfferedTo[r] & a.OfferedFrom[r] & uPHostM::pha_Valid) != 0 && (a.OfferedTo[r] & a.OfferedFrom[r] & lev) != 0;
+    }
+  } else {
+    THostAllies(ally);
+  }
+  for (int r = 1; r <= 11; r++) {
+    if (RaceAuto[r]) {
+      uScreen::v.RaceColor[r] = AutoCol[r == uVPAData::v.player ? 0 : ally[r] || uVPAData::c.IsData[r] ? 2 : 1];
+    }
+  }
 }
 
 void ReadConfig1() {
@@ -1980,6 +2212,7 @@ void ReadConfig1() {
   if (uVPAData::c.addir[0] != 0x00) {
     uConfig::ReadConfigFile(rt::PStr<79>(rt::cat(rt::sv(uVPAData::c.addir), rt::sv(uConfig::pc.VPA_INI))), uConfig::sUnknown);
   }
+  ClrToAuto();
   uConfig::ReadConfigFile(rt::PStr<79>(rt::cat(rt::sv(uVPAData::c.addir), rt::sv(uConfig::v.VPACLR_INI))), uConfig::sColor);
   uConfig::FinishColorSetup();
   uConfig::ReadConfigFile(rt::PStr<79>(rt::cat(rt::sv(uVPAData::c.addir), rt::lit("MAP.INI"))), uConfig::sMap);

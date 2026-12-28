@@ -15,6 +15,7 @@ void MgrTurnStart();
 Bool MgrOn();
 Bool MgrKept(i16 pid);
 void MgrEdit(i16 pid);
+rt::PStr<255> MgrWay(i16 pid, Bool& own);
 rt::PStr<255> MgrWants(i16 pid);
 void MgrDrawLayer();
 void MgrAuto();

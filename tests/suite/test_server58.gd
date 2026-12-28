@@ -59,6 +59,10 @@ func _run() -> void:
 	ok(list.size() >= 6 and list[0]["path"] == "https://planets.nu/#/howtoplay", "defaults shown: %d" % list.size())
 	ok(not suite._has_section("Helps"), "reading writes nothing")
 	ok(suite.save_helps([{"title": "My | rules", "path": "help\\rules.htm"}]) and suite.helps().size() == 1 and suite.helps()[0]["title"] == "My / rules", "own list saved")
+	ok(suite.save_helps([{"title": "a", "path": "x\\a.txt"}, {"title": "b", "path": "b.MD", "ext": true}, {"title": "c", "path": "https://a.b/c.md"}, {"title": "d", "path": "d.pdf"}])
+			and suite.helps().map(func(h): return suite.help_kind(h)) == ["", "ext", "web", "ext"] and suite.helps()[1]["path"] == "b.MD", "opens in the suite, in a program, in the browser")
+	var gv: Script = load("res://suite/scripts/guide_view.gd")
+	ok(gv._decode("größe".to_utf8_buffer()) == "größe" and gv._decode(PackedByteArray([0x67, 0x72, 0xF6, 0xDF, 0x65])) == "größe" and gv._decode(PackedByteArray([0x67, 0x72, 0x94, 0x81, 0x65])) == "gröüe", "text files: UTF-8, Windows, DOS")
 	ok(suite.help_store_target(suite.base_dir + "help/x.htm") == "help\\x.htm" and suite.help_store_target("\"https://a.b/c\"") == "https://a.b/c", "targets")
 	# 0.59: a turn marked done on planets.nu counts as done here, never the other way round
 	var g: Dictionary = {}

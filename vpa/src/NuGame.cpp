@@ -3,6 +3,7 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 // If a copy of the MPL was not distributed with this file, You can obtain one at
 // https://mozilla.org/MPL/2.0/.
+#include <string>
 #include <map>
 #include "NuGame.h"
 #include "AuxF.h"
@@ -56,9 +57,99 @@
 namespace GodPlanet {
 namespace uNuGame {
 static std::map<i32, rt::PStr<255>> ShipNames;
+static std::map<i32, i32> ShipExps;                        // 1.0.32
 rt::PStr<255> NuShipName(i16 id) {
   auto i = ShipNames.find(id);
   return i == ShipNames.end() ? rt::PStr<255>() : i->second;
+}
+
+i16 ShipExp(i16 id) {
+  auto i = ShipExps.find(id);
+  return i == ShipExps.end() ? 0 : (i16)i->second;
+}
+
+// 1.0.32: the names given with N, up to 30 letters; the ship files take 20 only.
+// VPA64NAM<player>.INI: "turn = n", then "ship = name"; c2nu reads it for the turn file
+static std::map<i32, rt::PStr<255>> OwnNames;
+static i32 OwnTurn = -1;
+
+static void OwnFile(rt::Text& f) {
+  if (rt::ioresult() != 0) {
+    ;
+  }
+  rt::assign(f, rt::cat(rt::sv(uVPAData::c.addir), rt::lit("VPA64NAM"), rt::sv(uStrF::NStr0(uVPAData::v.player)), rt::lit(".INI")));
+}
+
+static void OwnLoad() {
+  if (OwnTurn == uVPAData::c.today) {
+    return;
+  }
+  OwnTurn = uVPAData::c.today;
+  OwnNames.clear();
+  rt::Text f;
+  OwnFile(f);
+  const auto fm = rt::filemode;
+  rt::filemode = 0;
+  rt::reset(f);
+  rt::filemode = fm;
+  if (rt::ioresult() != 0) {
+    return;
+  }
+  i32 turn = 0;
+  while (!rt::eof(f)) {
+    rt::PStr<255> l;
+    rt::rd(f, l); rt::readln(f);
+    if (rt::ioresult() != 0) {
+      break;
+    }
+    const int q = rt::pos(rt::lit(" = "), rt::sv(l));
+    if (q < 2) {
+      continue;
+    }
+    const rt::PStr<255> k(rt::copy(rt::sv(l), 1, q - 1)), w(rt::copy(rt::sv(l), q + 3, 40));
+    i32 n = 0;
+    i16 code = 0;
+    if (rt::cmp(rt::sv(k), rt::lit("turn")) == 0) {
+      rt::val(rt::sv(w), turn, code);
+    } else if (turn == OwnTurn) {
+      rt::val(rt::sv(k), n, code);
+      if (code == 0) {
+        OwnNames[n] = w;
+      }
+    }
+  }
+  rt::close(f);
+  if (rt::ioresult() != 0) {
+    ;
+  }
+}
+
+rt::PStr<255> OwnShipName(i16 id) {
+  if (!uVPAData::v.Addon.NU) {
+    return rt::PStr<255>();
+  }
+  OwnLoad();
+  auto i = OwnNames.find(id);
+  return i == OwnNames.end() ? rt::PStr<255>() : i->second;
+}
+
+void SetShipName(i16 id, const rt::PStr<255>& name) {
+  OwnLoad();
+  OwnNames[id] = name;
+  rt::Text f;
+  OwnFile(f);
+  rt::rewrite(f);
+  if (rt::ioresult() != 0) {
+    return;
+  }
+  rt::writeln(f, {rt::fs(rt::lit("turn = ")), rt::fs(rt::sv(uStrF::NStr0(OwnTurn)))});
+  for (const auto& [n, w] : OwnNames) {
+    rt::writeln(f, {rt::fs(rt::sv(uStrF::NStr0(n))), rt::fs(rt::lit(" = ")), rt::fs(rt::sv(w))});
+  }
+  rt::close(f);
+  if (rt::ioresult() != 0) {
+    ;
+  }
 }
 V_ v;
 C_ c;
@@ -88,6 +179,7 @@ void Reset0() {
   i32 i;
   uNuGame::v.NuInfo = false;
   rt::fill(&uNuGame::v.NuAdv, 256, (int)0);
+  uNuGame::v.NuAdvKnown = false;
   for (rt::Up f1(i, 1, uNuGame::NuMaxHull); f1.go; f1.next()) {
     if (i <= 105) {
       uNuGame::v.NuHullId[i] = i;
@@ -134,6 +226,7 @@ void Reset0() {
   rt::fill(&uNuGame::v.NuVcrHull, 4800, (int)0);
   rt::fill(&uNuGame::v.NuMineFC, 2000, (int)0);
   ShipNames.clear();
+  ShipExps.clear();
   rt::fill(&uNuGame::v.NuMineShip, 2000, (int)0);
   rt::fill(&uNuGame::v.NuNatTax, (int)sizeof(uNuGame::v.NuNatTax), (int)0);
   rt::fill(&uNuGame::v.NuInfoTurn, (int)sizeof(uNuGame::v.NuInfoTurn), (int)0);
@@ -658,6 +751,7 @@ void NuLoad(const rt::AStr& fn) {
       rt::val(rt::sv(k), n, code);
       if (code == 0 && n >= 0 && n <= 255) {
         uNuGame::v.NuAdv[n] = uNuGame::IsOn(v_);
+        uNuGame::v.NuAdvKnown = true;
       }
     } else if (rt::cmp(rt::sv(sec), rt::lit("HULLS")) == 0) {
       rt::val(rt::sv(k), n, code);
@@ -722,6 +816,14 @@ void NuLoad(const rt::AStr& fn) {
       rt::val(rt::sv(k), n, code);
       if (code == 0 && n >= 1 && n <= uVPAData::NUM_SHIPS) {
         rt::sassign(ShipNames[n], rt::sv(v_));
+      }
+    } else if (rt::cmp(rt::sv(sec), rt::lit("SHIPEXP")) == 0) {
+      rt::val(rt::sv(k), n, code);                         // 1.0.32
+      if (code == 0 && n >= 1 && n <= uVPAData::NUM_SHIPS) {
+        rt::val(rt::sv(v_), p, code);
+        if (code == 0 && p > 0 && p < 10000) {
+          ShipExps[n] = p;
+        }
       }
     } else if (rt::cmp(rt::sv(sec), rt::lit("WORMHOLES")) == 0) {
       uNuGame::AddWorm(k, v_);

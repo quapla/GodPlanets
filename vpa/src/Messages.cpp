@@ -1871,6 +1871,98 @@ void MinePassages() {
   });
 }
 
+static std::map<i16, std::string> decloaked;
+
+void DecloakedShips() {
+  decloaked.clear();
+  if (!uVPAData::c.DFiles || uVPAData::v.TTurn == nullptr || uVPAData::v.TTurn->data == nullptr) {
+    return;
+  }
+  ForMessages([&](const std::string& m) {
+    std::string t;                                         // in one line: c2nu wraps the text where it likes
+    for (const char c : m) {
+      const char k = (u8)c <= 32 ? ' ' : c;
+      if (k != ' ' || (!t.empty() && t.back() != ' ')) {
+        t += k;
+      }
+    }
+    int id = 0;
+    if (std::sscanf(t.c_str(), "(-s%d)", &id) != 1 || id < 1 || id > uVPAData::NUM_SHIPS || t.find("tachyon field") == std::string::npos || t.find("cloaking device has failed") == std::string::npos || decloaked.count((i16)id)) {
+      return false;
+    }
+    std::string by;
+    if (size_t p = t.find("detected by a"); p != std::string::npos && (p = t.find(' ', p + 12)) != std::string::npos) {      // a, an
+      size_t e = t.find(" class", p + 1);
+      if (e == std::string::npos) {
+        e = t.find('.', p + 1);
+      }
+      if (e != std::string::npos && e > p + 1) {
+        by = t.substr(p + 1, e - p - 1);
+      }
+    }
+    decloaked[(i16)id] = by;
+    return false;
+  });
+  if (uVPAData::v.Addon.NU) {
+    return;
+  }
+  // PHost: UTIL.DAT, record 35 = cloak failure (ship, reason; 5 = tachyon pulse), 36 = who has done it (to the owner of the ship since 3.5c)
+  rt::File f;
+  if (!uVPAData::OpenRW(f, rt::PStr<24>(rt::cat(rt::lit("UTIL"), rt::sv(uVPAData::v.plstr), rt::lit(".DAT"))), uAuxF::No)) {
+    return;
+  }
+  std::string b((size_t)rt::filesize(f), 0);
+  rt::blockread(f, b.data(), (i32)b.size());
+  uVPAData::CloseData(f);
+  const auto word = [&](size_t p) { return (i16)((u8)b[p] | (u8)b[p + 1] << 8); };
+  std::map<i16, std::string> e;
+  for (size_t p = 0; p + 4 <= b.size();) {
+    const i16 type = word(p);
+    const size_t n = (u16)word(p + 2), d = p + 4;
+    if (d + n > b.size()) {
+      break;
+    }
+    if (type == 13 && n >= 20 && word(d + 18) != uVPAData::c.today) {      // of another turn
+      return;
+    }
+    if (type == 35 && n >= 4 && word(d + 2) == 5) {
+      e.try_emplace(word(d));
+    } else if (type == 36 && n >= 12) {                                    // 14 bytes since 3.5c: before or after the movement
+      const i16 by = word(d + (n >= 14 ? 10 : 8));
+      std::string& name = e[word(d)];
+      const uVPAData::SRec* s = by >= 1 && by <= uVPAData::NUM_SHIPS ? uVPAData::v.TTurn->data->ship[by] : nullptr;
+      if (s != nullptr && s->hull >= 1 && s->hull <= uVPAData::NUM_HULLS) {
+        const rt::PStr<40> h = rt::PStr<40>(rt::sv(uVPAData::v.Hulls[s->hull].name));
+        std::string t;
+        for (int i = 1; i <= h.len; i++) {
+          t += (char)(i == 1 || h[i - 1] == ' ' ? std::toupper((u8)h[i]) : std::tolower((u8)h[i]));
+        }
+        name = t.substr(0, t.find(" Class"));
+      } else if (name.empty()) {
+        name = "Loki";
+      }
+    }
+    p = d + n;
+  }
+  for (const auto& [id, by] : e) {
+    if (id >= 1 && id <= uVPAData::NUM_SHIPS && !decloaked.count(id)) {
+      decloaked[id] = by;
+    }
+  }
+}
+
+rt::PStr<40> DecloakedBy(i16 ship) {
+  rt::PStr<40> r;
+  r.len = 0;
+  if (const auto q = decloaked.find(ship); q != decloaked.end()) {
+    const std::string s = q->second.empty() ? "Decloaked" : "Decloaked by " + q->second;
+    for (size_t i = 0; i < s.size() && i < 40; i++) {
+      rt::sassign(r, rt::cat(rt::sv(r), rt::chs((Char)s[i])));
+    }
+  }
+  return r;
+}
+
 void CombatShips() {
   const i16 today = uVPAData::c.today;
   if (!uVPAData::v.Addon.NU || !uVPAData::c.DFiles || uVPAData::v.TTurn == nullptr || uVPAData::v.TTurn->data == nullptr || uMessages::c.nmsg[uMessages::m_VCR] <= 0) {

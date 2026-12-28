@@ -521,7 +521,12 @@ i32 MenuSize(u16 x, u16 y, u16 x2, u8 h, Bool SaveScr) {
   return MenuSize_r;
 }
 
+std::vector<std::string>* MenuTap = nullptr;
 void AddMenuItem(rt::PStr<50> t, u8 color, Bool sort) {
+  if (MenuTap != nullptr) {
+    MenuTap->push_back(std::string((const char*)t.s, t.len));
+    return;
+  }
   uScreen::item* i;
   uScreen::item* i1;
   if (uTPCompat::MaxAvail() < (int)sizeof(uScreen::item)) {
@@ -906,6 +911,10 @@ struct ChooseMenu_F {
   }
 };
 void ChooseMenu(u16 x, u16 y, u16 x1, u16 x2, u8 h, u8 c_, u8 c1, u8 v0, Bool AskVal, Bool SaveScr, i16 hlp) {
+  if (MenuTap != nullptr) {
+    uScreen::v.MenuKey = 27;
+    return;
+  }
   ChooseMenu_F f_{x, y, x1, x2, h, c_, c1, v0, AskVal, SaveScr, hlp};
   f_.run();
 }
@@ -1474,6 +1483,9 @@ void ClearInfo() {
 }
 
 void PressAnyKey() {
+  if (uVPAData::c.AiRun) {                                 // 1.0.38: nobody is there to press one
+    return;
+  }
   while (uKeyboard::KeyPressed()) {
     uKeyboard::ReadKey();
   }
@@ -1512,7 +1524,7 @@ void ScrToBuf() {
   uScreen::v.ScrBuf.showF = (int)uScreen::c.showF;
   uScreen::v.ScrBuf.showY = uScreen::c.showY;
   uScreen::v.ScrBuf.showW = uScreen::c.showW;
-  uScreen::v.ScrBuf.showN = (int)uScreen::c.showN;
+  uScreen::v.ScrBuf.showN = (int)uScreen::c.showN | (uScreen::c.showCore ? 0 : 2);
   uScreen::v.ScrBuf.showV = (int)uScreen::c.showV;
   uScreen::v.ScrBuf.res3 = uScreen::c.showR3;
   uScreen::v.ScrBuf.res4 = uScreen::c.showR4;
@@ -1538,7 +1550,8 @@ void ScrFromBuf() {
   uScreen::c.showF = uScreen::v.ScrBuf.showF != 0;
   uScreen::c.showY = uScreen::v.ScrBuf.showY;
   uScreen::c.showW = uScreen::v.ScrBuf.showW;
-  uScreen::c.showN = uScreen::v.ScrBuf.showN != 0;
+  uScreen::c.showN = (uScreen::v.ScrBuf.showN & 1) != 0;
+  uScreen::c.showCore = (uScreen::v.ScrBuf.showN & 2) == 0;
   uScreen::c.showV = uScreen::v.ScrBuf.showV != 0;
   uScreen::c.showR3 = uScreen::v.ScrBuf.res3;
   uScreen::c.showR4 = uScreen::v.ScrBuf.res4;

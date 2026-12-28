@@ -454,7 +454,7 @@ void MoreInfoOnMinefield(i32 Y0, i32 units) {
   uptcgraph::OutTextXY(uScreen::MX0, (i64)Y0 + 32, rt::cat(rt::sv(uStrF::NStr(rr)), rt::lit(" LY travel prob")));
   p = (double)((100.0f - (float)uVPAData::c.MineHitOdds * (float)uNuRules::MineDensity(units, uAuxF::No)) / 100.0f);
   safe1 = rt::exp_((double)rr * rt::ln_(p));
-  p = (double)((100.0f - (float)uVPAData::c.MineHitOddsWhenCloakedX10 / 10.0f * (float)uNuRules::MineDensity(units, uAuxF::No)) / 100.0f);
+  p = (double)((100.0f - (float)uNuRules::CloakOdds() * (float)uNuRules::MineDensity(units, uAuxF::No)) / 100.0f);
   safe2 = rt::exp_((double)rr * rt::ln_(p));
   rt::str(rt::fr(safe1 * 100.0, 5, 2), s);
   rt::str(rt::fr(safe2 * 100.0, 5, 2), s1);
@@ -1013,6 +1013,9 @@ void SetFCode(uVPAData::xtype p_s, Bool rnd) {
   uScreen::WriteFCode(fx, l0, uAuxF::IIF(p_s == uVPAData::Sh, uScreen::c.cSInfo, uScreen::c.cPInfo), rs);
   if (p_s == uVPAData::Sh) {
     uVPA2::ShipInfo();
+  } else {
+    uptcgraph::SetColor(uVPAData::OldCode(uVPAData::c.lock & uVPAData::LockLo) ? uptcgraph::Yellow : uptcgraph::White);      // 1.0.33
+    uptcgraph::OutTextXY(uScreen::MX0, 112, rt::PStr<255>(rt::lit("F")));
   }
   if (uVPAData::v.Addon.Unity || uVPAData::v.Addon.Teleport) {
     uVPAData::c.force = uVPAData::c.lock;
@@ -1128,13 +1131,24 @@ void PBPInfo() {
 void SetName() {
   rt::PStr<20> s;
   rt::PStr<20> s0;
+  const Bool nu = uVPAData::v.Addon.NU;                    // 1.0.32: planets.nu takes more than 20 letters
   if (((uVPAData::v.turn != uVPAData::c.today || uVPAData::v.lship == nullptr) || rt::nn(uVPAData::v.lship)->owner != uVPAData::v.player) || rt::nn(uVPAData::v.lship)->when != uVPAData::c.today) {
     return;
   }
   uMouse::c.MouseDisabled = true;
   rt::sassign(s0, rt::sv(rt::nn(uVPAData::v.lship)->name));
-  rt::sassign(s, rt::sv(uScreen::GetStr(uScreen::MX0, 96, 20)));
-  if (rt::as<u8>(s) != 0 && rt::cmp(rt::sv(s), rt::sv(s0)) != 0) {
+  uScreen::Clear(uScreen::MX0, 96, uScreen::SRX, 103);
+  uptcgraph::SetColor(uptcgraph::LightGray);
+  uptcgraph::OutTextXY(uScreen::MX0, 96, uVPA2::FullName(uVPAData::c.lock & uVPAData::LockLo));
+  rt::PStr<255> whole(rt::sv(uScreen::GetStr(uScreen::MX0, 96, nu ? 30 : 20)));
+  while (whole.len > 0 && whole[whole.len] == ' ') {
+    whole.len--;
+  }
+  rt::sassign(s, rt::copy(rt::sv(whole), 1, 20));
+  if (rt::as<u8>(s) != 0 && (rt::cmp(rt::sv(s), rt::sv(s0)) != 0 || (nu && rt::cmp(rt::sv(whole), rt::sv(uVPA2::FullName(uVPAData::c.lock & uVPAData::LockLo))) != 0))) {
+    if (nu) {
+      uNuGame::SetShipName(uVPAData::c.lock & uVPAData::LockLo, whole);
+    }
     while (rt::as<u8>(s) < 20) {
       rt::sassign(s, rt::cat(rt::sv(s), rt::lit(" ")));
     }
@@ -1143,7 +1157,7 @@ void SetName() {
   }
   uScreen::Clear(uScreen::MX0, 96, uScreen::SRX, 103);
   uptcgraph::SetColor(uptcgraph::LightGray);
-  uptcgraph::OutTextXY(uScreen::MX0, 96, rt::PStr<255>(rt::sv(rt::nn(uVPAData::v.lship)->name)));
+  uptcgraph::OutTextXY(uScreen::MX0, 96, uVPA2::FullName(uVPAData::c.lock & uVPAData::LockLo));
   uVPA2::ObjList();
   uMouse::c.MouseDisabled = false;
 }
@@ -1690,6 +1704,7 @@ void SetEnemy() {
       uScreen::Clear(uScreen::MX0 + uScreen::PVal, yy, uScreen::SRX, 207);
       uptcgraph::SetColor(uScreen::c.cSInfo);
       uptcgraph::OutTextXY(uScreen::MX0 + uScreen::PVal, yy, rt::PStr<255>(rt::sv(uVPAData::v.RaceName[w5.enemy])));
+      uVPA2::ShipInfo();                                   // 1.0.36: the hint about cloak and enemy
     }
   }
   uVPAData::LockReservedMemory();
@@ -4491,7 +4506,12 @@ struct DrawWarpCircles_F {
     if (grav) {
       r = r * 2;
     }
-    r = rt::trunc_(rt::fdiv(((double)r + 0.9) * (double)uScreen::v.ratio2, (double)uScreen::v.ratio1));
+    // 1.0.33: planets.nu: one turn at warp 9 is 81.5 ly at most; THost cuts the distance to whole ly
+    if (uVPAData::v.Addon.NU) {
+      r = rt::round_(rt::fdiv(((double)r + 0.5) * (double)uScreen::v.ratio2, (double)uScreen::v.ratio1));
+    } else {
+      r = rt::trunc_(rt::fdiv(((double)r + 0.9) * (double)uScreen::v.ratio2, (double)uScreen::v.ratio1));
+    }
     uptcgraph::SetLineStyle(uAuxF::IIF(solid == warp || solid < 0, uptcgraph::SolidLn, uptcgraph::DottedLn), 0, uptcgraph::NormWidth);
     uVPA2::DrawWXCircle(DWx, DWy, r);
   }
@@ -4601,14 +4621,14 @@ void DrawWarpCirclesSelect() {
 }
 
 void PlanetYnfoSelect() {
-  constexpr int maxline = 10;
+  constexpr int maxline = 11;
   constexpr int maxwidth = 33;
   rt::Arr<u8,1,20> code;
   i16 l;
   u8 c_;
   rt::Arr<Char,1,7> s;
   uScreen::NewMenu();
-  uVPAData::UnLockReservedMemory(uScreen::MenuSize(10, 10, 274, maxline, uAuxF::Yes));
+  uVPAData::UnLockReservedMemory(uScreen::MenuSize(10, 10, 298, maxline, uAuxF::Yes));
   l = 0;
   l = l + 1;
   code[l] = 0;
@@ -4688,10 +4708,13 @@ void PlanetYnfoSelect() {
   l = l + 1;
   code[l] = 255;
   uScreen::AddMenuItem(rt::PStr<50>(rt::lit("Show all")), uptcgraph::Yellow, uAuxF::No);
-  uScreen::ChooseMenu(10, 10, 10, 274, maxline, uptcgraph::White, uptcgraph::Yellow, 1, uAuxF::No, uAuxF::Yes, -1);
+  uScreen::AddMenuItem(rt::PStr<50>(rt::cat(uScreen::c.showCore ? uVPA3::Srem : uVPA3::Sshow, rt::lit("Minerals in Core (full line)"))), uptcgraph::White, uAuxF::No);      // 1.0.33
+  uScreen::ChooseMenu(10, 10, 10, 298, maxline, uptcgraph::White, uptcgraph::Yellow, 1, uAuxF::No, uAuxF::Yes, -1);
   if (uScreen::v.MenuKey != 27) {
     if (uScreen::v.MenuValue == 1) {
       uScreen::c.showY = 0;
+    } else if (uScreen::v.MenuValue == maxline) {
+      uScreen::c.showCore = !uScreen::c.showCore;
     } else {
       uScreen::c.showY = uScreen::c.showY ^ code[uScreen::v.MenuValue];
     }
@@ -4705,7 +4728,7 @@ struct DrawPlanetYnfos_F {
   i16 i;
   Bool mdr;
   uptcgraph::ViewPortType vp;
-  void DrawYnfoCircle(i16 x, i16 y, i16 r, i16 clr) {
+  void DrawYnfoCircle(i16 x, i16 y, i16 r, i16 clr, Bool core = false) {
     i16 DWx;
     i16 DWy;
     if (x < 0) {
@@ -4713,7 +4736,7 @@ struct DrawPlanetYnfos_F {
     }
     uScreen::Abs2Scr(x, y, DWx, DWy);
     r = rt::trunc_(rt::fdiv(((double)r + 0.9) * (double)uScreen::v.ratio2, (double)uScreen::v.ratio1));
-    uptcgraph::SetLineStyle(uptcgraph::UserBitLn, 12336, uptcgraph::NormWidth);
+    uptcgraph::SetLineStyle(core ? uptcgraph::SolidLn : uptcgraph::UserBitLn, core ? 0 : 12336, uptcgraph::NormWidth);
     uptcgraph::SetColor(clr);
     uVPA2::DrawWXCircle(DWx, DWy, r);
   }
@@ -4726,6 +4749,14 @@ struct DrawPlanetYnfos_F {
     if (rt::nn(rt::nn(uVPAData::v.TTurn)->data)->planet[planet] != nullptr) {
       {
         auto& w41 = (*rt::nn(rt::nn(rt::nn(uVPAData::v.TTurn)->data)->planet[planet]));
+        if (uScreen::c.showCore) {                         // 1.0.33: in the core, same colour and scale
+          const struct { int bit; i32 kt; i16 clr; } core[4] = {{uVPA3::showYN, w41.Nc, 2}, {uVPA3::showYT, w41.Tc, 3}, {uVPA3::showYD, w41.Dc, 4}, {uVPA3::showYM, w41.Mc, 5}};
+          for (const auto& q : core) {
+            if ((uScreen::c.showY & q.bit) > 0 && q.kt > 0) {
+              DrawYnfoCircle(x, y, rt::trunc_(rt::sqrt_((double)q.kt)), q.clr, true);
+            }
+          }
+        }
         if ((uScreen::c.showY & uVPA3::showYN) > 0 && w41.N > 0) {
           DrawYnfoCircle(x, y, rt::trunc_(rt::sqrt_((double)w41.N)), 2);
         }

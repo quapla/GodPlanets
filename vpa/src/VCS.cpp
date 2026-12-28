@@ -406,6 +406,9 @@ struct CombatSimulation_F {
           }
           // freighters have no shields
           bonus = uVPAData::c.ExtraFighterBays[pl] + PhEMod(uVPAData::c.EModExtraFighterBays, lvl);
+          if (h >= 1 && uVPAData::v.Addon.NU && rt::pos(rt::lit("Emork"), rt::sv(uNuGame::NuHullSpecial(h))) > 0) {
+            bonus += uVPA2::HomeworldsOf(v_[lr].owner);   // 1.0.35: one bay more for each homeworld
+          }
           if (w1.bays != 0) {
             w1.bays += bonus;
           }

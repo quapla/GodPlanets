@@ -45,6 +45,28 @@ func _run() -> void:
 	ok(t == "[ADDON]\r\nUnity = No\r\nStarbase+ = No\r\nTeleport = No\r\nOrbiter = No\r\n[STARBASE+]\r\nMaxMoney = 0000\r\n[HOST]\r\nNU = No\r\nNU-UnlimitedFuel = No\r\nNU-UnlimitedAmmo = No\r\nNU-NoSupplies = No\r\nNU-DirectTransferAmmo = No\r\nNU-DirectTransferMC = No\r\nNU-NuIonStorms = No\r\n", "ADDON exactly like VPA64")
 	ed.open(TMP + "VPA64.INI", PKG + "help/VPA64.INI.cat")
 	ok(not ed.is_dirty(), "missing VPA64.INI: no template")
+	# 1.0.34: VPA64CLR<n>.INI: missing = all AUTO; as VPA64 wrote it = AUTO; changed by the player = stays
+	var clr := TMP + "VPA64CLR3.INI"
+	var cat := "res://suite/help/VPA64CLR.INI.cat"
+	DirAccess.remove_absolute(clr)
+	ed.names = {"RACECOLOR3": "The Birds (3)"}
+	ed.open(clr, cat)
+	ok(ed.save(), "CLR saved")
+	t = FileAccess.get_file_as_string(clr)
+	ok(t.count("= AUTO") == 11 and t.contains("RACECOLOR11 = AUTO"), "CLR all AUTO")
+	ok(ed.cat.entries[2].short_de == "The Birds (3)", "CLR with the name of the race")
+	for mine in [false, true]:
+		var o := ""
+		for r in range(1, 12):
+			o += "RACECOLOR%d = %s\r\n" % [r, "OWN" if r == 3 else "ALLY" if mine and r == 5 else "ENEMY"]
+		var f := FileAccess.open(clr, FileAccess.WRITE)
+		f.store_string(o)
+		f.close()
+		ed.open(clr, cat)
+		ok(ed.is_dirty() != mine, "CLR as VPA64 wrote it becomes AUTO" if not mine else "CLR of the player stays")
+		if not mine:
+			ed.save()
+			ok(FileAccess.get_file_as_string(clr).contains("RACECOLOR3 = AUTO\r\nRACECOLOR4 = AUTO"), "CLR lines changed")
 	print(FileAccess.get_file_as_string(TMP + "VPA64CM3.INI"))
 	print("fails: ", fails)
 	quit(1 if fails > 0 else 0)

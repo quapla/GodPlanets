@@ -40,7 +40,11 @@ func make_vpa_files(parsed_reply: Variant) -> void:
 	if sizew == N(G(sett, "mapheight")):						# only square maps supported
 		out("Updating MAP.INI...\n")
 		state_vpa("MAP", "Size", sizew + 20)  # Need for correct work
-	state_vpa("MAP", "Wrap", yes.call("sphere")) # Wrap?
+	if sizew != N(G(sett, "mapheight")) and T(G(sett, "sphere")):		# GodPlanets 1.0.35: VPA64 has one size for both directions
+		out("WARNING: this map is a sphere, but not a square (%s x %s). VPA64 cannot count the way over the edge: switched off.\n" % [S(sizew), S(G(sett, "mapheight"))])
+		state_vpa("MAP", "Wrap", "No")
+	else:
+		state_vpa("MAP", "Wrap", yes.call("sphere")) # Wrap?
 	# VPA64 4.0a5: the file is called VPA64ADDON.INI; an existing VPAADDON.INI is taken over once
 	if not file_exists("VPA64ADDON.ini") and file_exists("VPAADDON.ini"):
 		var i := open_read("VPAADDON.ini")
@@ -826,6 +830,14 @@ func make_vpa64_nu_file(parsed_reply: Variant) -> void:
 			var t := rs(S(G(x, "name")), "[^ -:<>-~]", "?")
 			if t.length() > 20:
 				o.p(S(G(x, "id")) + " = " + t.substr(0, 40) + NL)
+
+	# GodPlanets 1.0.32: experience, it counts against ion storms; only if there is any
+	var exps := ""
+	for x: Variant in sort_by(L(O(G(rst, "ships"), [])), "id"):
+		if is_hash(x) and I(O(x.get("experience"), 0)) > 0:
+			exps += S(x["id"]) + " = " + str(I(x["experience"])) + NL
+	if exps != "":
+		o.p(NL + "; ship = experience" + NL + "[SHIPEXP]" + NL + exps)
 
 	# GodPlanets 1.0.20: educator ships raise the tax value of the natives by 5 each turn, the government has steps of 20
 	o.p(NL + "; planet = tax value of the natives in percent (between two levels of government, too)" + NL)

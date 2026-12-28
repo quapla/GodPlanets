@@ -24,6 +24,7 @@ namespace GodPlanet {
 namespace uPHDiplo {
 using TWinTrailerKeys = rt::Arr<u8,0,107>;
 void ClassicDiplomacy();
+void ReadTAlliance(rt::Open<u8> t);
 void PHostCommandList();
 Bool FCIsSpecial(const rt::PStr<255>& s);
 Bool FCAllowedRandom(const uVPAData::fcstr& s);

@@ -479,6 +479,8 @@ Schlüssel = Wert, Kommentar mit `;` oder `#`; Groß- und Kleinschreibung egal (
 | VPA64HELP.INI | [List-Program], [Help1..9] | vpa4.pas:2564 |
 | HCONFIG.INI | Hosteinstellungen, ohne Abschnitt | config.pas:795 |
 | RACES.INI, VPA64DATn.INI, VPA64CLRn.INI | PLAYERRACE1..11, ACCEPTDATA0..11, RACECOLOR1..11; werden nur angelegt, wenn sie fehlen | config.pas:889 |
+| VPA64ALYn.INI | THost: `turn = n`, `Rasse = 10*Befehl dieses Zugs + Stand davor` (1 = ffX/FFX, 3 = eeX) | Config.cpp THostAllies |
+| VPA64NAMn.INI | planets.nu: lange Schiffsnamen des laufenden Zugs | NuGame.cpp SetShipName |
 | MAP.INI | Kartengröße (500..4000), Umlauf, Erkundungskarte | config.pas:781 |
 | PCONFIG.SRC, SHIPLIST.TXT, HULLFUNC.TXT | PHost | config.pas:658, hullfunc.pas:1198 |
 | CMDn.TXT | PHost-Befehle, 2 Kopfzeilen: Kommentar, `$time` + Zeitstempel | phostm.pas:400 |

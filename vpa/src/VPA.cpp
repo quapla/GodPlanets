@@ -4,6 +4,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at
 // https://mozilla.org/MPL/2.0/.
 #include "VPA.h"
+#include "AiExport.h"
 #include "AuxF.h"
 #include "Building.h"
 #include "ccFileUtil.h"
@@ -131,6 +132,11 @@ void init_() {
       uVPA2::DrawMap(uAuxF::Yes);
     } else {
       uVPA2::DrawMap(uAuxF::Yes);
+    }
+    if (uVPAData::c.AiRun) {
+      uAiExport::Write();
+      rt::exitproc = uVPA::pv.ExitPr0;                     // nothing is saved
+      rt::halt(0);
     }
     // 4.1.63: the start line goes
     if (!uSimul::GameOverScreen()) {

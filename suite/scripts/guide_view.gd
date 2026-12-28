@@ -328,6 +328,10 @@ func _apply_font_size() -> void:
 	_text.add_theme_font_size_override(&"mono_font_size", maxi(MIN_FONT, font_size - 1))
 	# generous line spacing for tired eyes
 	_text.add_theme_constant_override("line_separation", maxi(4, roundi(font_size * 0.45)))
+	# 1.0.35: a wide table is wider than the text by the padding of its cells (three columns): keep that free
+	var box := _flat_box(COL_BG, 0, 0)
+	box.content_margin_right = roundi(font_size * 0.7) * 6 + 4
+	_text.add_theme_stylebox_override("normal", box)
 	_text.add_theme_constant_override("table_h_separation", 0)
 	_text.add_theme_constant_override("table_v_separation", 0)
 
@@ -398,7 +402,9 @@ func _load() -> void:
 			# strip a UTF-8 BOM
 			if buf.size() >= 3 and buf[0] == 0xEF and buf[1] == 0xBB and buf[2] == 0xBF:
 				buf = buf.slice(3)
-			_md = buf.get_string_from_utf8()
+			_md = _decode(buf)
+			if _path.get_extension().to_lower() == "txt" and _md.strip_edges() != "":		# 1.0.36: as it is, fixed width
+				_md = "# " + _path.get_file() + "\n\n```\n" + _md.replace("\r", "").replace("```", "´´´") + "\n```\n"
 	if _md == "":
 		_missing = true
 		var shown: String = _path if _path != "" else "?"
@@ -408,6 +414,33 @@ func _load() -> void:
 	_search_term = ""
 	_hits.clear()
 	_hit_index = -1
+
+
+## 1.0.36: help files of others are UTF-8, Windows (ANSI) or DOS (CP437)
+static func _decode(b: PackedByteArray) -> String:
+	var utf := true
+	var i := 0
+	while i < b.size() and utf:
+		var c := b[i]
+		var n := 0 if c < 0x80 else 1 if c >= 0xC2 and c < 0xE0 else 2 if c >= 0xE0 and c < 0xF0 else 3 if c >= 0xF0 and c < 0xF5 else -1
+		utf = n >= 0 and i + n < b.size()
+		for k in range(1, n + 1):
+			utf = utf and (b[i + k] & 0xC0) == 0x80
+		i += 1 + maxi(n, 0)
+	if utf:
+		return b.get_string_from_utf8()
+	var dos := 0
+	for c in b:		# umlauts and frames of DOS against the letters of Windows
+		if c in [0xE4, 0xF6, 0xFC, 0xDF, 0xC4, 0xD6, 0xDC, 0xE8, 0xE9]:
+			dos -= 1
+		elif (c >= 0x80 and c < 0xA0) or (c >= 0xB0 and c < 0xE0):
+			dos += 1
+	if dos > 0:
+		return load("res://ui/bios_keys.gd").from_cp437(b)
+	var s := PackedStringArray()
+	for c in b:
+		s.append(String.chr(c))
+	return "".join(s)
 
 
 ## Renders the Markdown.  keep_scroll keeps the reading position (as a
@@ -423,7 +456,7 @@ func _render(keep_scroll: bool) -> void:
 	if w < 50 and is_inside_tree():
 		w = int(get_viewport_rect().size.x) - 38  # not laid out yet: margins
 	_rendered_width = w
-	w -= 24  # minus the scroll bar
+	w -= 24 + roundi(font_size * 0.7) * 6 + 4  # minus the scroll bar and the free margin (see _apply_font_size)
 	var r: Dictionary = MarkdownBBCode.convert(_md, font_size, _search_term, maxi(w, 0))
 	_headings = r.headings
 	_text.text = r.bbcode
@@ -456,7 +489,10 @@ func _index_text() -> void:
 	_heading_pos.clear()
 	var from: int = 0
 	for h: Dictionary in _headings:
-		var p: int = plain.find(String(h.text), from)
+		# a line of its own: a menu at the top of the page has the same words (1.0.35)
+		var p: int = ("\n" + plain).find("\n" + String(h.text) + "\n", from)
+		if p < 0:
+			p = plain.find(String(h.text), from)
 		if p < 0:
 			p = plain.find(String(h.text))
 		_heading_pos.append(p)
@@ -489,7 +525,7 @@ func _scroll_to_char(pos: int) -> void:
 		return
 	var line: int = _text.get_character_line(pos)
 	if line >= 0:
-		_text.scroll_to_line(maxi(0, line))
+		_text.get_v_scroll_bar().value = maxf(0.0, _text.get_paragraph_offset(_text.get_character_paragraph(pos)) - 34.0)		# 1.0.35: the whole heading
 
 
 func _on_toc_id(id: int) -> void:
@@ -577,6 +613,15 @@ func _on_meta_clicked(meta: Variant) -> void:
 	var s: String = str(meta)
 	if s.begins_with("https://") or s.begins_with("http://"):
 		OS.shell_open(s)
+	elif s.begins_with("#"):		# 1.0.35
+		_jump(s.substr(1).uri_decode())
+
+
+func _jump(name: String) -> void:
+	for i in _headings.size():
+		if MarkdownBBCode.slug(str(_headings[i].text)) == name:
+			_on_toc_id(i)
+			return
 
 
 # ------------------------------------------------------------------ input

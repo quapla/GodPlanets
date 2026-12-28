@@ -1,5 +1,26 @@
 # Änderungen
 
+## V1.0.34 (26.12.2026)
+
+- S83: `EscAll` (VPAData): grün/rot/gelb, `EscInfo`; zweiter Sprung mit gewöhnlichem Wegpunkt, NU <= 81,5; immer Warp 9. Umschalt+Alt+E entfällt. `ChooserKey` (VPA2): Zoom und Verschieben in Alt-E und `WebChoose`.
+- S84 (nur NU): `CalcMovePHOST` rundet erst die lange, dann die kurze Achse (wie `HostMove`); an Flügen aus drei Spielen geprüft.
+- S85: AUTO in VPA64CLR<n>.INI, `AutoAllies`, `ClrToAuto`, `THostAllies` (VPA64ALY<n>.INI); Suite: VPA64CLR.INI.cat, `colours_to_auto`.
+
+## V1.0.33 (26.12.2026)
+
+- S82 (nur NU): `DrawWarpCircle` mit warp² + 0,5, gerundet. Flugzeit und Verbindungslinien waren schon richtig. THost, PHost unverändert.
+- S80: Kernkreise in `DrawPlanetYnfos`, Schalter `showCore` (in `ScrBuf.showN`, Bit 1 = aus).
+- S81: `JustTaken`/`OldCode` (Vergleich mit dem Code aus .DIS), F am Planeten gelb. Alt-R: `CodeStays`, `CodesAll`: erster Code immer, auch „###“. Vorgaben nFull, cFull 70, bD1 16.
+
+## V1.0.32 (26.12.2026)
+
+- Planeten- und Basisschirm löschen bis Zeile 359 (Rest von „10 planets: Alt-R“ nach dem Startbild; Folge von 1.0.30-4).
+- S77: Bodenkampf nach dem Abwurf von Clans (`NuRules DropClans`, Building Schritt 4): Posten zählen (je +5 %), Verluste beider Seiten, Gleichstand, Imperial Assault, Basis wechselt. Simulation nimmt auch Planeten ohne Datensatz; unbekannte Clans gelten als nicht zu nehmen, unbekannte Posten mit dem Höchstwert. Anzeige hinter „Unload to N“ (`DropText`), Hinweise S-NoTake und S-Ground?. Alle Hosts. Quellen: help.planets.nu/ground-attack, donovansvgap.com cargodrop.htm.
+- S74 (nur NU): `StormOn`/`StormText`: Schutz = Masse + Erfahrung − 20·(10 − Antrieb) − 50 ohne Treibstoff; ab 150 MeV, ungetarnt, ohne Ion Shield. Formel phost.de/~stefan/ion.html. c2nu schreibt `[SHIPEXP]`, nur wenn ein Schiff Erfahrung hat.
+- S75 (nur NU): `SecCompute`: bis 81,75 Lj ≥ verycloseplanets, bis 162,75 ≥ Summe, bis otherplanetsminhomeworlddist ≤ Summe (0 = keine Grenze); hwdistribution 1 und 4, sphere, nextplanets. hwdistribution 1/4 und sphere nur mit geänderten Einstellungen geprüft, kein solches Spiel vorhanden.
+- S78 (nur NU): N am Schiff nimmt 30 Buchstaben; der ganze Name steht in `VPA64NAM<n>.INI` (nur für den laufenden Zug), c2nu liest ihn für die Zugdatei (`mkt_own_name`).
+- S79: Alt-R: growth+ wartet nicht auf die 100, sondern besteuert in dem Zug, der darüber ginge, und geht so weit unter 70, dass der nächste Zug ohne Steuer wieder 70 erreicht (wie bisher, nie unter 40); growth geht erst auf 100. Sind Eingeborene oder Kolonisten zu unzufrieden zum Wachsen (nächster Zug unter 70), gilt max money. Vorgabe „Natives that still grow“ 70 statt 40.
+
 ## V1.0.31 (26.12.2026)
 
 - S73: Rebellen bauen Jäger ohne Auftrag (`FightersMade`, Building Schritt 3); alle Hosts (help.planets.nu/adv-build-fighters, c2ng shippredictor.cpp); PHost `AllowBuildFighters`; ohne Vorräte (NUNS) Geld statt Vorräte.

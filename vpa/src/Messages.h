@@ -75,6 +75,9 @@ extern C_ c;
 void CombatShips();
 // 1.0.31, THost and PHost: "We passed through N light years of mines last turn" of this turn, for the red part of the path
 void MinePassages();
+// 1.0.41, every host: "Decloaked by Loki" when a tachyon field has found the ship in this turn, else empty
+void DecloakedShips();
+rt::PStr<40> DecloakedBy(i16 ship);
 constexpr int ASSUMED = -2;
 Bool AssumedShip(const uVPAData::SRec& h);
 void init_(); void fini_(); void reset_();

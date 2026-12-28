@@ -440,7 +440,7 @@ func _build() -> void:
 	extra_box.add_theme_constant_override("h_separation", 8)
 	extra_box.add_theme_constant_override("v_separation", 8)
 	mv.add_child(extra_box)
-	for e in [["messages", L.t("Nachrichten lesen", "Read messages")], ["vcrsim", L.t("Kampfsimulator", "Combat simulator")], ["catchup", L.t("# Fehlende Züge nachholen", "# Catch up on missing turns")],
+	for e in [["messages", L.t("Nachrichten lesen", "Read messages")], ["ai", L.t("KI-Prüfung", "AI check")], ["vcrsim", L.t("Kampfsimulator", "Combat simulator")], ["catchup", L.t("# Fehlende Züge nachholen", "# Catch up on missing turns")],
 			["login", L.t("An-/Ummelden", "Log in / switch account")], ["backup", L.t("Sicherung jetzt", "Backup now")],
 			["list", L.t("Spieleliste vom Server", "Server game list")], ["players", L.t("Spielerprofile holen", "Fetch player profiles")],
 			["game_settings", L.t("Spiel-Einstellungen", "Game settings")],
@@ -852,7 +852,14 @@ func _run_vpa_screen(workdir: String, a: PackedStringArray) -> int:
 			if lines[i].strip_edges() != "":
 				log_add(lines[i].strip_edges(false, true), C_DIM))
 	await get_tree().process_frame
+	# 1.0.35: VPA64 asks for the turns that two players have had together (P, W, T): VPA64ASK.TMP
+	var ask := Timer.new()
+	ask.wait_time = 0.4
+	ask.autostart = true
+	ask.timeout.connect(_vpa_asks.bind(workdir, a))
+	add_child(ask)
 	var code: int = await vpa_screen.run(core, Array(a), workdir, workdir)
+	ask.queue_free()
 	if str(rest[0]).strip_edges() != "":
 		log_add(rest[0], C_DIM)
 	vpa_screen.close_window()
@@ -861,6 +868,31 @@ func _run_vpa_screen(workdir: String, a: PackedStringArray) -> int:
 		_mobile_scale()
 	get_window().grab_focus()
 	return code
+
+
+var _asked := false
+
+
+func _vpa_asks(workdir: String, a: PackedStringArray) -> void:
+	if _asked:
+		return
+	var dir := ""
+	for x in a:					# the game folder is one of the arguments
+		for d: String in [str(x).replace("\\", "/"), workdir.path_join(str(x).replace("\\", "/"))]:
+			if dir == "" and str(x) != "" and FileAccess.file_exists(d.path_join("VPA64ASK.TMP")):
+				dir = d
+	if dir == "":
+		return
+	_asked = true
+	var words := FileAccess.get_file_as_string(dir.path_join("VPA64ASK.TMP")).strip_edges().split(" ", false)
+	DirAccess.rename_absolute(dir.path_join("VPA64ASK.TMP"), dir.path_join("VPA64ASK.RUN"))
+	var ok := words.size() == 2
+	for w in words:
+		ok = ok and RegEx.create_from_string("^(x?[0-9]{1,2})$").search(w) != null
+	if ok:
+		await run(dir, Suite.exe_path(Suite.perl), [Suite.abs_path(Suite.c2nu), "together", words[0], words[1]], L.t("Hole die gemeinsamen Züge …", "Fetching the turns together …"))
+	DirAccess.remove_absolute(dir.path_join("VPA64ASK.RUN"))
+	_asked = false
 
 
 func perl_script(g: Dictionary) -> String:
@@ -895,6 +927,9 @@ func _act(what: String) -> void:
 			return
 		"vcrsim":
 			_start_vcr_sim(g)
+			return
+		"ai":
+			_ai_dialog(g)
 			return
 		"catchup":
 			_catchup_dialog(g)
@@ -2188,7 +2223,8 @@ func _vpa_settings_menu(g: Dictionary) -> void:
 	var vdir := Suite.abs_path(Suite.vpa64).get_base_dir()
 	var files := [[vdir.path_join("VPA64.INI"), "VPA64.INI.cat", L.t("VPA64.INI – für alle Spiele", "VPA64.INI – for all games")],
 		[Suite.game_path(g).path_join("VPA64ADDON.INI"), "VPA64ADDON.INI.cat", L.t("VPA64ADDON.INI – Zusätze dieses Spiels", "VPA64ADDON.INI – add-ons of this game")],
-		[Suite.game_path(g).path_join("VPA64CM%d.INI" % g["player"]), "VPA64CM.INI.cat", L.t("Liste der häufigen Fehler (Umschalt-F11)", "list of common mistakes (Shift-F11)")]]
+		[Suite.game_path(g).path_join("VPA64CM%d.INI" % g["player"]), "VPA64CM.INI.cat", L.t("Liste der häufigen Fehler (Umschalt-F11)", "list of common mistakes (Shift-F11)")],
+		[Suite.game_path(g).path_join("VPA64CLR%d.INI" % g["player"]), "VPA64CLR.INI.cat", L.t("Verbündete und Gegner (Farben)", "allies and enemies (colours)")]]
 	m.add_separator(L.t("Welche Einstellungen?", "Which settings?"))	# 0.55
 	for i in files.size():
 		m.add_item(files[i][2], i)
@@ -2198,7 +2234,11 @@ func _vpa_settings_menu(g: Dictionary) -> void:
 		# 0.56: a missing file is no longer refused with "VPA64 creates it on its
 		# first start" (wrong: VPA64 writes it only when saved in VPA64); the
 		# editor shows the defaults and creates the file when saving
-		_open_settings(f[0], f[1], "")
+		var names := {}
+		if f[1] == "VPA64CLR.INI.cat":		# 1.0.34
+			for r in range(1, 12):
+				names["RACECOLOR%d" % r] = _race_short(g, r)
+		_open_settings(f[0], f[1], "", names)
 		m.queue_free())
 	_popup_below(m, extra_btn.get("vpa_settings", null))
 
@@ -2211,9 +2251,10 @@ func _helps_menu() -> void:
 	m.theme = theme
 	if FileAccess.file_exists(Suite.shared_file("TIPPS.md", "res://suite/guide/TIPPS.md")):		# GodPlanet: only when the page is there
 		m.add_item(L.t("Tipps und Tricks", "Tips and tricks"), 1003)
+		m.add_item("Friendly Codes", 1004)		# 1.0.35
 		m.add_separator()
 	for i in list.size():
-		m.add_item(list[i]["title"], i)
+		m.add_item(list[i]["title"] + {"": "", "ext": L.t("  (extern)", "  (external)"), "web": L.t("  (Web)", "  (web)")}[Suite.help_kind(list[i])], i)		# 1.0.36
 	if list.is_empty():
 		m.add_item(L.t("(noch keine Hilfen eingetragen)", "(no help files yet)"), 999)
 		m.set_item_disabled(m.get_item_index(999), true)
@@ -2233,6 +2274,8 @@ func _helps_menu() -> void:
 			OS.create_process(Suite.exe_path(Suite.editor), PackedStringArray([win(Suite.ini_path())]))
 		elif id == 1003:
 			_open_md("TIPPS.md", "TIPS.md")
+		elif id == 1004:
+			_open_md("CODES_DE.md", "CODES_EN.md")
 		elif id >= 0 and id < list.size():
 			_open_help(list[id]))
 	m.close_requested.connect(m.queue_free)
@@ -2245,6 +2288,10 @@ func _open_help(h: Dictionary) -> void:
 	if not web and not FileAccess.file_exists(target) and not DirAccess.dir_exists_absolute(target):
 		log_add(L.t("Hilfe „%s“: %s nicht gefunden.", "Help “%s”: %s not found.") % [h["title"], win(target)], C_RED)
 		return
+	if Suite.help_kind(h) == "" and not DirAccess.dir_exists_absolute(target):		# 1.0.36: in the suite itself
+		_open_reader(target, "")
+		log_add(L.t("Hilfe geöffnet: ", "Help opened: ") + h["title"], C_DIM)
+		return
 	var viewer := Suite.help_viewer.strip_edges()
 	if web or viewer == "":			# 0.57: a web address always in the browser
 		if OS.shell_open(target if web else win(target)) != OK:
@@ -2253,7 +2300,7 @@ func _open_help(h: Dictionary) -> void:
 	elif OS.create_process(Suite.exe_path(viewer), PackedStringArray([win(target)])) < 0:
 		log_add(L.t("HelpViewer „%s“ lässt sich nicht starten.", "HelpViewer “%s” cannot be started.") % viewer, C_RED)
 		return
-	log_add(L.t("Hilfe geöffnet: ", "Help opened: ") + h["title"], C_DIM)
+	log_add(L.t("Hilfe geöffnet: ", "Help opened: ") + h["title"] + (L.t(" (im Browser)", " (in the browser)") if web else L.t(" (in einem anderen Programm)", " (in another program)")), C_DIM)
 
 
 ## 0.57: the help files with two fields each: name and target (file or web
@@ -2298,7 +2345,7 @@ func _edit_helps_dialog(add: bool) -> void:
 			if t == "" or p == "":
 				warn.text = L.t("Bitte Name und Ziel ausfüllen.", "Please fill in name and target.")
 				return
-			out.append({"title": t, "path": p})
+			out.append({"title": t, "path": p, "ext": row.get_child(2).visible and not row.get_child(2).button_pressed})
 		if Suite.save_helps(out):
 			log_add(L.t("Hilfen gespeichert.", "Help files saved."), C_OK)
 		else:
@@ -2322,6 +2369,14 @@ func _help_row(box: VBoxContainer, h: Dictionary, can_delete: bool) -> void:
 	target.placeholder_text = L.t("https://…  oder Datei", "https://…  or file")
 	target.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(target)
+	var intern := CheckBox.new()		# 1.0.36: only for what the suite can show
+	intern.text = L.t("intern", "internal")
+	intern.tooltip_text = L.t("In der Suite anzeigen (.md und .txt); ohne Haken öffnet sie ein anderes Programm", "Show it in the suite (.md and .txt); without the tick another program opens it")
+	intern.button_pressed = not h.get("ext", false)
+	var fits := func(_t: String): intern.visible = target.text.find("://") < 0 and target.text.replace("\"", "").strip_edges().get_extension().to_lower() in ["md", "txt"]
+	target.text_changed.connect(fits)
+	fits.call("")
+	row.add_child(intern)
 	var fb := _button("…", func(): _choose_help_file(row, target, name_edit))
 	fb.tooltip_text = L.t("Datei wählen", "Choose a file")
 	row.add_child(fb)
@@ -2344,6 +2399,7 @@ func _choose_help_file(row: Control, target: LineEdit, name_edit: LineEdit) -> v
 	fd.file_selected.connect(func(path: String):
 		fd.queue_free()
 		target.text = Suite.help_store_target(path)
+		target.text_changed.emit(target.text)
 		if name_edit.text.strip_edges() == "":
 			name_edit.text = path.replace("\\", "/").get_file())
 	fd.popup_centered()
@@ -2368,6 +2424,15 @@ func _open_guide() -> void:
 
 ## 0.57: the guide or the tips page, German and English file next to the suite
 func _open_md(de_name: String, en_name: String) -> void:
+	var de: String = Suite.shared_file(de_name, "res://suite/guide/" + de_name)
+	var en: String = Suite.shared_file(en_name, "res://suite/guide/" + en_name)
+	if L.is_en():
+		_open_reader(en, de)
+	else:
+		_open_reader(de, en)
+
+
+func _open_reader(path: String, other: String) -> void:
 	var gs := load("res://suite/scripts/guide_view.gd")
 	if gs == null:
 		return
@@ -2381,15 +2446,10 @@ func _open_md(de_name: String, en_name: String) -> void:
 	if overlay.has_signal("font_size_changed"):
 		overlay.font_size_changed.connect(_keep_font)
 	overlay.closed.connect(_close_overlay)
-	var de: String = Suite.shared_file(de_name, "res://suite/guide/" + de_name)
-	var en: String = Suite.shared_file(en_name, "res://suite/guide/" + en_name)
-	if L.is_en():
-		overlay.open(en, de)
-	else:
-		overlay.open(de, en)
+	overlay.open(path, other)
 
 
-func _open_settings(file: String, cat: String, section_filter: String) -> void:
+func _open_settings(file: String, cat: String, section_filter: String, names := {}) -> void:
 	var es := load("res://suite/scripts/settings_editor.gd")
 	if es == null:
 		return
@@ -2405,6 +2465,7 @@ func _open_settings(file: String, cat: String, section_filter: String) -> void:
 	overlay.closed.connect(func(_saved): _close_overlay(); Suite.reload(); theme = _make_theme(Suite.gui_font); _build())
 	if overlay.has_signal("open_external"):
 		overlay.open_external.connect(func(p): OS.create_process(Suite.exe_path(Suite.editor), PackedStringArray([win(p)])))
+	overlay.names = names
 	overlay.open(file, Suite.shared_file("help/" + cat, "res://suite/help/" + cat), section_filter)
 
 
@@ -2818,6 +2879,214 @@ func _text_dialog(title: String, text: String) -> AcceptDialog:
 	d.confirmed.connect(d.queue_free)
 	d.popup_centered()
 	return d
+
+
+## the turn for an AI and its answer (AiCheck).  Without a direct line: the player gives the text to an AI of his choice
+func _ai_dialog(g: Dictionary) -> void:
+	_set_busy(true, L.t("VPA64 schreibt den Zug auf …", "VPA64 writes the turn …"))
+	var res: Array = await AiCheck.turn_data(g, get_tree())
+	_set_busy(false)
+	if res[1] != "":
+		log_add(L.t("KI-Prüfung: ", "AI check: ") + res[1], C_RED)
+		return
+	var head := AiCheck.data_head(res[0])
+	var turn := int(head.get("turn", 0))
+	var player := int(g["player"])
+	var order := ""
+	var file := Suite.base_dir + "KI/" + "%s_%d_%d.md" % [str(g["dir"]).replace("\\", "/").get_file(), player, turn]
+	if FileAccess.file_exists(AiCheck.know_path()):
+		order = AiCheck.order_text(FileAccess.get_file_as_string(AiCheck.know_path()), FileAccess.get_file_as_string(Suite.shared_file("TIPPS.md", "res://suite/guide/TIPPS.md")), FileAccess.get_file_as_string(Suite.shared_file("CODES_DE.md", "res://suite/guide/CODES_DE.md")), res[0])
+		DirAccess.make_dir_recursive_absolute(file.get_base_dir())
+		var f := FileAccess.open(file, FileAccess.WRITE)
+		if f != null:
+			f.store_string(order)
+			f.close()
+	var d := _dialog(L.t("KI-Prüfung · %s · Zug %d", "AI check · %s · turn %d") % [g["title"], turn])
+	d.ok_button_text = L.t("Schließen", "Close")
+	d.confirmed.connect(d.queue_free)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	v.custom_minimum_size.x = 760
+	d.add_child(v)
+	var note := _label("", 0, C_GOLD)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.custom_minimum_size.x = 740
+	var say := func(t: String, c: Color):
+		note.text = t
+		note.add_theme_color_override("font_color", c)
+	var add_row := func(text: String, buttons: Array):
+		var l := _label(text)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = 740
+		v.add_child(l)
+		var r := HBoxContainer.new()
+		r.add_theme_constant_override("separation", 8)
+		v.add_child(r)
+		for b in buttons:
+			r.add_child(b)
+	var state := {"since": 0, "clip": "", "busy": false, "bad": PackedStringArray(), "text": "", "focus": false, "files": []}
+	var show := _button(L.t("Analyse ansehen", "Show the analysis"), func():
+		d.queue_free()
+		_open_reader(AiCheck.answer_path(g, turn), ""), C_GREEN)
+	show.visible = AiCheck.answer_path(g, turn) != ""
+	var go_on := CheckBox.new()
+	go_on.text = L.t("VPA64 starten, sobald die Antwort da und geprüft ist", "Start VPA64 as soon as the answer is there and checked")
+	go_on.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	go_on.button_pressed = Suite.ini.get_value("Global", "AiStart", "1") != "0"
+	go_on.toggled.connect(func(on: bool): Suite.ini.put("Global", "AiStart", "1" if on else "0"))
+	var go_site := CheckBox.new()				# off: the text is only copied
+	go_site.text = L.t("KI gleich im Browser öffnen", "Open the AI in the browser at once")
+	go_site.button_pressed = Suite.ini.get_value("Global", "AiOpen", "0") == "1"
+	go_site.toggled.connect(func(on: bool): Suite.ini.put("Global", "AiOpen", "1" if on else "0"))
+	var fix_row := HBoxContainer.new()			# only when VPA64 found something in the answer
+	fix_row.add_theme_constant_override("separation", 8)
+	fix_row.visible = false
+	var finish := func():
+		var out := FileAccess.open(Suite.game_path(g).path_join(AiCheck.answer_name(player, turn)), FileAccess.WRITE)
+		if out == null:
+			say.call(L.t("Die Antwort lässt sich nicht in den Spielordner schreiben.", "The answer cannot be written to the game folder."), C_RED)
+			return
+		out.store_string(state["text"])
+		out.close()
+		log_add(L.t("KI-Prüfung: Antwort für Zug %d gespeichert.", "AI check: answer for turn %d saved.") % turn, C_OK)
+		var gone := AiCheck.drop_files(state["files"], AiCheck.answer_path(g, turn), state["text"])
+		if gone > 0:
+			log_add(L.t("KI-Prüfung: %d eingelesene Datei(en) in den Papierkorb gelegt.", "AI check: %d file(s) read, moved to the trash.") % gone, C_DIM)
+		var start := go_on.button_pressed
+		d.queue_free()
+		if start:
+			_play_game(g)
+		else:
+			_open_reader(AiCheck.answer_path(g, turn), "")
+	var take := func(text: String):
+		if state["busy"] or busy:
+			return
+		var t := AiCheck.clean(text)
+		var err := AiCheck.answer_error(t, player, turn)
+		if err != "":
+			say.call(err, C_RED)
+			return
+		state["busy"] = true
+		state["text"] = t
+		say.call(L.t("Antwort ist da, VPA64 prüft sie …", "The answer is here, VPA64 checks it …"), C_GOLD)
+		var chk: Array = await AiCheck.turn_data(g, get_tree(), t, turn)
+		state["busy"] = false
+		if not is_instance_valid(d) or d.is_queued_for_deletion():
+			return
+		if chk[1] != "":
+			say.call(chk[1], C_RED)
+			return
+		state["bad"] = AiCheck.check_list(chk[0])
+		if state["bad"].is_empty():
+			finish.call()
+			return
+		fix_row.visible = true
+		var l: PackedStringArray = state["bad"]
+		say.call(L.t("Das kann VPA64 so nicht ausführen (%d):", "VPA64 can not carry this out (%d):") % l.size() + "\n" + "\n".join(l.slice(0, 8)) + ("\n…" if l.size() > 8 else ""), C_GOLD)
+	fix_row.add_child(_button(L.t("Korrektur kopieren", "Copy a correction"), func():
+		var t := AiCheck.fix_text(state["bad"], turn, player)
+		DisplayServer.clipboard_set(t)
+		state["clip"] = t
+		state["since"] = int(Time.get_unix_time_from_system())
+		fix_row.visible = false
+		say.call(L.t("Kopiert. Im selben Chat einfügen, ich warte auf die neue Antwort …", "Copied. Paste it into the same chat, I wait for the new answer …"), C_OK), C_ACCENT))
+	fix_row.add_child(_button(L.t("Trotzdem übernehmen", "Take it anyway"), func(): finish.call()))
+	if order != "":
+		var site := OptionButton.new()
+		var last: String = Suite.ini.get_value("Global", "AiSite", "Claude")
+		for x in AiCheck.SITES:
+			site.add_item(x[0] if x[0] != "" else L.t("andere", "another"))
+			if x[0] == last or (x[0] == "" and last == "-"):
+				site.select(site.item_count - 1)
+		add_row.call(L.t("Ein Klick kopiert deinen Zug für die KI, rund %s Token. Dort einfügen, abschicken und die Antwort kopieren oder herunterladen. Sobald sie da ist, geht es hier von selbst weiter. Nachrichten und Namen von Mitspielern sind nicht dabei.", "One click copies your turn for the AI, about %s tokens. Paste it there, send it, and copy or download the answer. As soon as it is there, it goes on here by itself. Messages and names of players are not in it.") % str(roundi(AiCheck.tokens(order) / 1000.0) * 1000), [
+			_button(L.t("Text kopieren", "Copy the text"), func():
+				DisplayServer.clipboard_set(order)
+				state["clip"] = order
+				state["since"] = int(Time.get_unix_time_from_system())
+				fix_row.visible = false
+				var x: Array = AiCheck.SITES[site.selected]
+				Suite.ini.put("Global", "AiSite", x[0] if x[0] != "" else "-")
+				if go_site.button_pressed and x[1] != "" and not Suite.dry_run:
+					OS.shell_open(x[1])
+				say.call(L.t("Kopiert. Ich warte auf die Antwort, das Fenster bitte offen lassen …", "Copied. I wait for the answer, please leave this window open …"), C_OK), C_GREEN),
+			go_site, site])
+		add_row.call(L.t("Von Hand:", "By hand:"), [
+			_button(L.t("Antwort einfügen", "Paste the answer"), func(): take.call(DisplayServer.clipboard_get())),
+			_button(L.t("Antwort aus Datei …", "Answer from a file …"), func():
+				var fd := FileDialog.new()
+				fd.theme = theme
+				fd.access = FileDialog.ACCESS_FILESYSTEM
+				fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+				fd.title = L.t("Antwort der KI wählen", "Choose the answer of the AI")
+				fd.ok_button_text = L.t("Öffnen", "Open")
+				fd.cancel_button_text = L.t("Abbrechen", "Cancel")
+				var from: String = Suite.ini.get_value("Global", "AiAnswerDir", "")
+				if not DirAccess.dir_exists_absolute(from):
+					from = _download_dir()
+				if DirAccess.dir_exists_absolute(from):
+					fd.current_dir = from
+				var only := AiCheck.has_turn(from, turn)
+				if only:						# first the files of this turn, all others by the list below
+					fd.add_filter("*%d*.md" % turn, L.t("Zug %d", "Turn %d") % turn)
+				fd.add_filter("*.md", L.t("alle Züge", "all turns"))
+				fd.min_size = _fit(Vector2i(820, 560))
+				d.add_child(fd)
+				fd.canceled.connect(fd.queue_free)
+				fd.file_selected.connect(func(p: String):
+					fd.queue_free()
+					Suite.ini.put("Global", "AiAnswerDir", p.get_base_dir())
+					if AiCheck.answer_error(AiCheck.clean(GuideView._decode(FileAccess.get_file_as_bytes(p))), player, turn) == "" and not p in state["files"]:
+						state["files"].append(p)
+					take.call(GuideView._decode(FileAccess.get_file_as_bytes(p))))
+				fd.popup_centered()
+				for o in fd.find_children("*", "OptionButton", true, false):
+					for i in range(o.item_count - 1, -1, -1):
+						if o.get_item_text(i).ends_with("(*.*)"):			# Godot adds "all files"
+							o.remove_item(i)
+						elif only and i == 1 and o.get_item_text(i).contains("*%d*.md" % turn):		# 0 = both
+							o.select(i)
+							o.item_selected.emit(i)),
+			_button(L.t("Text als Datei", "Text as a file"), func(): OS.shell_show_in_file_manager(win(file))),
+			_button(L.t("Zugdaten ansehen", "Look at the turn data"), func(): _text_dialog(L.t("Zugdaten", "Turn data"), res[0]))])
+	v.add_child(go_on)
+	v.add_child(show)
+	v.add_child(note)
+	v.add_child(fix_row)
+	# waits for the answer, only while the window is open and after the click: a new file, or text with our block in the clipboard
+	var tm := Timer.new()
+	tm.wait_time = 1.0
+	tm.autostart = true
+	d.add_child(tm)
+	tm.timeout.connect(func():
+		if state["since"] == 0 or state["busy"] or busy or fix_row.visible:
+			return
+		var got := AiCheck.new_file([_download_dir(), Suite.ini.get_value("Global", "AiAnswerDir", "")], state["since"], player, turn)
+		if got.size() == 2 and not got[0] in state["files"]:
+			state["files"].append(got[0])
+			take.call(got[1])
+			return
+		var focus := DisplayServer.window_is_focused()
+		var look: bool = not Suite.mobile() or (focus and not state["focus"])		# a phone reports each look into the clipboard
+		state["focus"] = focus
+		if look and DisplayServer.clipboard_has():
+			var c := AiCheck.plain(DisplayServer.clipboard_get())			# Windows gives the text back with other line ends
+			if c != AiCheck.plain(state["clip"]):
+				state["clip"] = c
+				if AiCheck.maybe_answer(c):
+					take.call(c))
+	d.popup_centered()
+
+
+## like the button "Play and upload", for a given game
+func _play_game(g: Dictionary) -> void:
+	if busy:
+		return
+	_set_busy(true, "…")
+	if await do_play(g):
+		await do_upload(g)
+	_set_busy(false)
+	_fill_list()
+	_show_game()
 
 
 const NU_RACES := ["", "Feds", "Lizards", "Bird Men", "Fury", "Privateers", "Cyborg", "Crystals", "Empire", "Robots", "Rebels", "Colonies", "Horwasp"]

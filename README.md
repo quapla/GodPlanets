@@ -26,7 +26,8 @@ back. It also works with result files of THost and PHost. Nothing else has to be
 
 For an update, close GodPlanets, then unpack `GodPlanets-…-Windows-Update.zip` over the folder.
 
-For Android there is a test version (proof of concept): `GodPlanets-…-Android-Test.apk`.
+For Android there is a test version (proof of concept): `GodPlanets-…-Android-Test.apk`. Another one runs in the browser:
+`GodPlanets-…-Web-POC.zip`.
 
 **Good to know**
 - The planet manager is automatic by default: in every new turn it sets taxes, buildings and friendly codes when VPA
@@ -141,6 +142,7 @@ Don't worry – you can't break anything, and everything important is here.
   mouse helps on the map.
 - For **Android** (phone or tablet, 64 bit) there is a **test version**, a proof of concept: VPA is made for a keyboard
   and a big screen. See [Android](#android-test-version).
+- **In the browser** there is a **test version** too, for a turn on the road. See [Browser](#browser-test-version).
 - There is no version for **iPhone, iPad, Mac and Steam** yet; it is possible if there is demand.
 - Your **planets.nu user name and password**, and the **number** of the
   game.
@@ -236,6 +238,12 @@ the Play Store. A hardware keyboard helps a lot.
 - With the access to all files your games lie in the folder `GodPlanets` next to `Download`.
 - **Export** and **Import** take a game from the PC to the phone and back. Play a game on one device at a time.
 
+#### Browser (test version)
+
+Unpack `GodPlanets-…-Web-POC.zip` and start `start.bat` (Windows) or `./start.sh` (Linux, needs Python 3). The browser opens
+`http://localhost:8070/`. The folder can lie on a web server with https as well. How it goes is in its `README.txt`.
+Enter your planets.nu password only on a page that you trust.
+
 **New version:** close GodPlanets completely, then unpack `GodPlanets-…-Windows-Update.zip` over the folder; on Linux
 take the `tar.gz` again. The update holds only what changed since the release before; if you skipped one, take the big
 ZIP. Games and settings are kept. If you changed `vpa64/FCODES.TXT` yourself, save it first, it is replaced.
@@ -281,8 +289,26 @@ steps one by one: **1 · Fetch turn**. The suite makes a backup first and tells 
 ### 6. Planets
 
 VPA itself sets taxes, buildings and friendly codes at the start of every new turn. `Alt-R` shows what was set
-and why, and holds the rules. `K` sets values of your own for a planet or leaves it to you, `T` gives it tax rules of
-its own, `A` switches the whole game to manual. Everything can be changed by hand afterwards.
+and why, and holds the rules. `K` opens the same window there and at the planet: buildings, taxes and way to tax of
+this planet, or all of it by hand. `A` switches the whole game to manual. Everything can be changed by hand afterwards.
+
+In `Alt+R` `Enter` goes to the chosen planet on the map, `Alt+R` brings you back to the same place. `S` saves and applies all
+green ticks, `Esc` leaves the page. `P`, `N`, `C`, `B` and `o` change
+between the planets and the rules for natives, colonists, buildings and codes.
+
+The column **Way** says for each planet how it is taxed, and so does the planet screen behind `Natives`:
+
+| Shown | Meaning |
+|---|---|
+| `growth+` | No tax until the happiness would reach 100, then a high one once. In between the natives grow at full rate. |
+| `growth` | Like `growth+`, but waits until 100 is reached. |
+| `max MC` | The most money over the next turns, with a tax in every turn if possible. |
+| `MC now` | As much as possible at once. |
+
+White or gray means automatic: the way of the rules, normally `growth+`. If clans are missing there to collect the tax, it stays
+so, and the box says how many to send, such as `send 3208 clans more`. VPA takes `max MC` only where growing does not pay: in
+desert and arctic if too few clans can live there, under a government below 80 %, with less than 1000K natives, or when they no
+longer grow. The box gives the reason, page `N` holds the limits. With `K` you set the way for one planet. It is yellow then and stays until you set it back to `automatic` there. `Tab` changes between natives and colonists.
 
 ### 7. Play
 
@@ -373,6 +399,64 @@ files with the Windows default program or with `HelpViewer=` in `[Global]`. The
 suite sets `Defaults=1` as soon as you change the list; it then applies exactly
 as it stands. Without this line the suite shows its six defaults and your own
 entries (including those of `VPA64HELP.INI` or `VPAHELP.INI`).
+
+The suite shows `.md` and `.txt` files itself, with contents, search and jumps. The tick **internal** at the entry turns
+that off; the line in the file then ends with `|extern`. In the menu an entry without a mark opens in the suite,
+**(external)** in another program and **(web)** in the browser.
+
+### AI check in the suite
+
+The button **AI check** at the game turns the saved turn into a text for an AI: the turn data as VPA64 works them out, the
+rules of your game, instructions and the tips that fit. The suite sends nothing by itself.
+
+1. **Copy the text**, paste it into the chat of the AI and send it. With **Open the AI in the browser at once** the site
+   opens, too.
+2. Copy the whole answer or download it as `.md`. Leave the window open: after the click the suite watches the clipboard, the
+   download folder and the folder of your last answer.
+3. VPA64 tries the proposals on a copy. What does not work is shown: **Copy a correction** gives the mistakes back to the AI,
+   **Take it anyway** takes the answer as it is.
+4. The answer goes into the game as `KI_<player>_<turn>.md`. The suite then moves the file it read in the
+   download folder to the trash. If ticked, VPA64 starts next, as with **Play and upload**. Otherwise the report opens.
+
+The text holds no messages and no names of players. **Look at the turn data** shows what goes along. It also lies in the folder
+`KI` of the suite, never in that of a game. Whether an AI is allowed in your game is up to the host. For instructions of your
+own put a `KI-WISSEN.md` into the main folder; it replaces the one supplied.
+
+### Analysis of a turn by an AI in VPA64
+
+VPA64 reads an analysis of the current turn when a file `*.md` with the block `[VPA64KI]` is in the folder of the game. The
+text above the block is free; you can read it in the suite. VPA64 makes three things of it:
+
+- **Markers** on the map: a cross for information, the sign that looks like Bluetooth for tasks, with a short text at the
+  lower right.
+- **A note** at the ship or planet (`Ctrl+N`), below the line `AI`. Your own lines above it stay.
+- **Proposals** in `Alt+S`: look, tick them with the space bar, take them over with `T`. VPA64 changes nothing by itself.
+
+A new analysis replaces the old markers and notes of the AI; your own ones are never touched. In the next turn they are
+gone; `-` shows them in the old turn. When you change a marker of the AI, it is yours.
+
+```
+[VPA64KI]
+Format=1
+Turn=16
+Player=5
+
+[1]
+Object=Ship 12
+Type=Task
+Marker=too little fuel
+Note=Does not reach its target. Load fuel first.
+Neutronium=100 ; old=20
+Warp=8 ; old=9
+Reason=does not arrive otherwise
+```
+
+- `Object`: `Ship` or `Planet` with its number. `Type`: `Task` or `Information`. `Marker`: up to 19 characters.
+- Ship: `Dest=x,y`, `Warp`, `Mission` (number or name, for Tow and Intercept `7,25`), `Enemy`, `FCode`, `Neutronium`,
+  `Tritanium`, `Duranium`, `Molybdenum`, `Supplies`, `Clans`, `MC`, `Torpedoes`, `Fighters`. Cargo is the amount on board
+  afterwards.
+- Planet: `FCode`, `Mines`, `Factories`, `Defense` (number afterwards), `NativeTax`, `ColonistTax`, `Starbase=1`.
+- `old` is the value the AI started from. If it is another one now, VPA64 refuses the proposal.
 
 ---
 
@@ -466,45 +550,39 @@ The ZIP backups in `<game>\ARCH` are complete, i.e. including `c2nu.ini` or
 
 ## What is new
 
-### GodPlanets V1.0.31
+### GodPlanets V1.0.41
 
-- **Rebels:** carriers with tritanium, molybdenum and supplies on board build fighters without an order. Forecast, mass
-  and fuel now count it, with every host. With PHost `AllowBuildFighters` counts.
-- **Neutron star clusters (planets.nu):** ships and bases at your own colony in the radiation have 150 % shield in the
-  combat simulator. The base shows “neutrino -1PP”, the ship “up to 30% farther”. The range itself is not calculated
-  yet, planets.nu gives no formula.
-- **Way through mines (THost, PHost):** when the host reports how many light years a ship flew through mines, that part of
-  its last way is thick and red, also when an ion storm hides the field. `Alt+M` counts from the other end. Idea and
-  model: Pablo (promano), VPA-Linux.
-- **PHost, missions 24 and 32:** the forecast loads from the friendly planet and builds torpedoes (24) or fighters (32).
-- **PHost, experience:** chunnels count, training also with the same friendly code of ship and planet.
-- **Mine fields under an ion storm (THost, PHost)** are no longer forgotten.
-- **Alchemy (THost, PHost):** codes the host does not know count as no code.
-- **Reading a turn again (`/M`):** the trail of the ion storms stays.
+- **In the browser (test version, proof of concept):** a package of its own, `GodPlanets-1.0.41-Web-POC.zip`. Log in at
+  planets.nu, choose a game, play it with VPA64, send the turn; with import and export for the road, for THost and PHost too.
+  Starts with `start.bat` on Windows and `start.sh` on Linux, or lies on a web server. More in `README.txt` in the package.
+- **Decloaked (every host):** when a tachyon field has found your cloaked ship in this turn, the ship shows
+  `Decloaked by Loki` in yellow below `Enemy`.
+- **Mine sweeper without fuel (every host):** it does not look for mines, so old fields near it stay on the map. VPA64 used
+  to delete them because there was no report. Model: Pablo (promano), VPA-Linux.
+- **Mines against mines (PHost):** what explodes against another field is taken off the field. Destroyed fields used to
+  stay in full size. Model: Pablo (promano), VPA-Linux.
 
-### GodPlanets V1.0.30
+### GodPlanets V1.0.40
 
-- **Ships that are probably there (planets.nu):** you do not see foreign ships at planets. If one wins a fight there in
-  this turn, it now stands in the list with a yellow `?`, with weapons, damage and crew after the last fight, marked
-  “ASSUMED HERE”. Ships in sight that fought also get their weapons and state from the fight.
-- **Mine fields at a nebula (planets.nu):** they decay three times as fast. The forecast and the simulation now count it,
-  the field shows “Nebula: 3x”.
-- **Black hole (planets.nu):** mine fields and ion storms nearby show that they may drift towards it. planets.nu does not
-  say how far, so nothing is calculated.
-- **Campaign games:** with Advanced Cloning a clone goes before the normal build, so `S-NoCln_S` is gone there. Enhanced
-  Recycle: the base shows the priority points of the recycled ship. `S-RobFull` warns when robbed fighters find no room.
-- **Cut-off text** in the ship list and in the list of the ships of the next turn fixed.
-- **Export** takes the shared files (`PLANET.NM`, `HULLSPEC.DAT` ...) along for games with THost and PHost. The
-  standard files of V1.0.29 are no longer included: c2nu and unpacking create them.
+- **Alt+R, keys:** `Enter` goes to the planet on the map, `S` saves and applies. What you change at the planet is kept when you
+  come back with `Alt+R`.
+- **Alt+R, pages by letter:** `P`, `N`, `C`, `B` and `o` instead of 1 to 5, the letter is bright. The digits still work.
+- **F1 in Alt+R:** every page has a help page of its own with all keys, all rules and the logic behind them. At the bottom `P`,
+  `N`, `C`, `B` and `o` lead to the other pages, `K` to the window of one planet.
+- **Back to automatic:** on a planet with `h` the line of keys says `Space automatic`. Then `S`.
 
-### GodPlanets V1.0.29
+### GodPlanets V1.0.39
 
-- **Handing over games:** **Export** makes a ZIP file of a game, **Import** creates it again elsewhere. Login and access
-  key never go along, the registration only on request.
-- **Standard files:** `PLANET.NM`, `RACE.NM`, `STORM.NM`, `XYPLAN.DAT` and the lists of ships and weapons of VGA
-  Planets 3 are now included. A game with THost or PHost runs without an old VGA Planets folder. Your own files stay.
-- **Login:** “Show the password”, and if it fails a window says why. **Fetch turn** without access opens the login right
-  away.
+- **Alt+R, way to tax per planet:** the new column `Way` shows `growth+`, `growth`, `max MC` or `MC now`; at the planet it
+  stands behind `Natives`. Gray or white is automatic, yellow was set by you and stays.
+- **One window for all, `K`:** in `Alt+R` and at the planet `K` opens the same window with buildings, taxes and way to tax. `G`
+  is gone, `T` (more tax rules) is in that window now.
+- **growth+** taxes in the turn in which the happiness would reach 100. It used to wait until it would go over it. If clans
+  are missing to collect the tax, the box says how many to send.
+- **Automatic `max MC`** only where growing does not pay: desert and arctic, government below 80 %, less than 1000K natives, or
+  no growth left. Page 2 holds the limits.
+- **Display:** after `Alt+R` or `Alt+S` and `Esc` the planet or ship at the right is shown in full again.
+- **AI check:** the answer that was read goes from the download folder to the trash once it is in the game.
 
 All earlier versions: [suite/guide/README.md](suite/guide/README.md)
 
@@ -518,7 +596,9 @@ All earlier versions: [suite/guide/README.md](suite/guide/README.md)
 - VPA: (c) 1993-98 Alex V. Ivlev, 2002-23 VPA Team.
 - Randmax: Steffen Pietsch and Thomas Voigt; V3.4 for planets.nu: Quapla.
 - Randgen: Thomas Voigt, V1.4.11 Hantig Dacian.
-- The planet manager follows the idea of Randmax and Randgen, without their code.
+- The planet manager follows the idea of Randmax and Randgen, without their code; single rules after Economy Management
+  by Leonce (MIT).
+- “Who knows whom”: idea from the Player Affinity Tool by derblondehans and Whisperer.
 - Pictures of ships, planets and the starbase: Planets VCR Sim by Kecupo, with his permission; colours of the planets adapted.
 - Small font: Little Character, (c) 2025 S M Astrid Bin, SIL OFL 1.1.
 - c2nu.pl, c2connect.pl: Stefan Reuther.

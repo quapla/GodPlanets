@@ -399,6 +399,39 @@ struct ReadMessages_F {
   rt::PStr<2> pls;
   i16 nmes;
   rt::PStr<10> UTIL_DAT;
+  // 1.0.41, PHost: mines that exploded against another field (UTIL.DAT 29, 53) after the last report of the field (0, 46).
+  // After VPA-Linux 9c2c41a (Pablo Romano, promano)
+  struct Blast { bool known; i32 units, lost; };
+  std::vector<Blast> blasts = std::vector<Blast>(uVPAData::NUM_MINES + 1);
+  void NoteBlast(i16 mine, i32 units) {
+    if (mine >= 1 && mine <= uVPAData::NUM_MINES && units > 0) {
+      blasts[mine].lost += units;
+    }
+  }
+  // counted from the report, not from what is saved: UTIL.DAT is read at every start, and the messages after it repeat the
+  // number from before the explosions
+  void ApplyBlasts() {
+    for (i16 k = 1; k <= uVPAData::NUM_MINES; k++) {
+      const Blast& b = blasts[k];
+      uVPAData::MRec* m = b.lost > 0 ? rt::nn(uVPAData::c.TEnd->data)->mines[k] : nullptr;
+      if (m == nullptr) {
+        continue;
+      }
+      i32 left = m->units;
+      if (b.known) {
+        left = std::max<i32>(b.units - b.lost, 0);
+      } else {                                             // no report: gone if all that can be left of it has exploded
+        for (i16 t = m->when; t < uVPAData::c.today; t++) {
+          left = uExtFeat::DecayMineUnits(left, (m->web & 1) == 1, m->x, m->y);
+        }
+        left = b.lost >= left ? 0 : m->units;
+      }
+      if (m->units != left) {
+        m->units = left;
+        uVPAData::c.DataChg = uAuxF::Yes;
+      }
+    }
+  }
   u8 newpln;
   i16 msgdate;
   i16 x2;
@@ -896,6 +929,7 @@ struct ReadMessages_F {
         rt::as<uVPAData::MapMark>(b).bind = 0;
         if (!rt::in(rt::as<uVPAData::MapMark>(b).mtype, {{uVPAData::mrkNone,uVPAData::mrkNone}, {uVPAData::mrkRCircle,uVPAData::mrkDLine}})) {
           rt::as<uVPAData::MapMark>(b).text = 0;
+          rt::as<uVPAData::MapMark>(b).yalg &= 3;
         }
         id = uVPAData::CreateMark(rt::as<uVPAData::MapMark>(b));
         if (rt::as<u8>(s) > 0) {
@@ -2067,10 +2101,7 @@ struct ReadMessages_F {
             rt::move(&ub[6], &a, 4);
             uUtilExt::UtilXAddBang(rt::as<rt::Arr<i16,0,127>>(ub)[0], rt::as<rt::Arr<i16,0,127>>(ub)[1], uUtilExt::bkMineField, rt::as<rt::Arr<i16,0,127>>(ub)[2], uAuxF::MinL(a, 32767), rt::PStr<255>(rt::lit("")));
             k = rt::as<rt::Arr<i16,0,127>>(ub)[2];
-            if (k >= 1 && k <= uVPAData::NUM_MINES && w5.mines[k] != nullptr && rt::nn(w5.mines[k])->when != uVPAData::c.today) {
-              rt::nn(w5.mines[k])->units = uAuxF::MaxL(0, (i64)rt::nn(w5.mines[k])->units - a);
-              uVPAData::c.DataChg = uAuxF::Yes;
-            }
+            up.NoteBlast(k, a);
           }
           break;
         }
@@ -2222,6 +2253,9 @@ struct ReadMessages_F {
           rt::as<uVPAData::MRec>(up.b).units = rt::as<uUtilFmt::Util0Minefield>(util_buf).units;
           rt::as<uVPAData::MRec>(up.b).web = rt::as<uUtilFmt::Util0Minefield>(util_buf).web;
           up.StoreRecU();
+          if (const auto& q = rt::as<uUtilFmt::Util0Minefield>(util_buf); q.id >= 1 && q.id <= uVPAData::NUM_MINES) {
+            up.blasts[q.id] = {true, (i32)q.units, 0};
+          }
           break;
         }
         // 1 - Explosion (can this be done?)
@@ -2560,6 +2594,8 @@ struct ReadMessages_F {
         case 29: {
           // Minefield Explosions
           BlockRead(up.f, (void*)&rt::as<uUtilFmt::Util29MinesExplode>(util_buf), (int)sizeof(uUtilFmt::Util29MinesExplode));
+          up.NoteBlast(rt::as<uUtilFmt::Util29MinesExplode>(util_buf).mid1, rt::as<uUtilFmt::Util29MinesExplode>(util_buf).units);
+          up.NoteBlast(rt::as<uUtilFmt::Util29MinesExplode>(util_buf).mid2, rt::as<uUtilFmt::Util29MinesExplode>(util_buf).units);
           mexptr = uVPAData::v.MineExplosions;
           while (rt::nn(mexptr)->next != nullptr) {
             if (rt::nn(mexptr)->mid1 == rt::as<uUtilFmt::Util29MinesExplode>(util_buf).mid1 && rt::nn(mexptr)->mid2 == rt::as<uUtilFmt::Util29MinesExplode>(util_buf).mid2 && rt::as<uUtilFmt::Util29MinesExplode>(util_buf).mid1 > 0) {
@@ -2846,6 +2882,7 @@ struct ReadMessages_F {
     // 4.1.73: Ufos 101+
     PurgeUtilData(false);
     ReadUtilData();
+    ApplyBlasts();
     if (!lookmsg) {
       if (race == uVPAData::v.player) {
         uVPAData::CloseData(v_);
@@ -3024,8 +3061,18 @@ struct ReadMessages_F {
             continue;
           }
           fl = rt::Set<0,12>(rt::sd(fl, rt::mkset({{mfl,mfl}})));
+          // 1.0.38: a text that is searched and not there is no mistake in the rule, it is another message (planets.nu: sensor
+          // sweep of a wormhole with a name of its own): the rule does not fit, the next one is tried
+          Bool find = false;
+          for (int c = 1; c <= rt::as<u8>(s) && !find && (s[c] == ' ' || s[c] == '['); c++) {
+            find = s[c] == '[';
+          }
           k = GetLinePos(0, uAuxF::No);
           if (k == 0) {
+            if (find) {
+              mt = uMsgRead::mUnknown;
+              continue;
+            }
             Warning(rt::PStr<255>(rt::lit("Bad line number")), uAuxF::Yes);
             continue;
           }
@@ -3480,6 +3527,7 @@ struct ReadMessages_F {
     rt::close(t);
     uVPAData::CloseData(f);
     FinishUtilData();
+    ApplyBlasts();
     if (race == uVPAData::v.player) {
       rt::blockwrite(g, &(*rt::nn(keeplist))[2], (*rt::nn(keeplist))[1] * 2);
       uVPAData::CloseData(g);

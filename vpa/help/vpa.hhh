@@ -2314,6 +2314,9 @@ T	12	0	+9	ION DECLOAK
 T	7	160	+	- NU: any storm uncovers a cloaked ship
 T	12	0	+9	INTO ION: DECLOAK
 T	7	160	+	- it flies cloaked into one: turn after
+T	12	0	+9	dmg 12%, LOST
+T	7	160	+	- NU, 150 MeV or more, not cloaked:
+T	7	160	+9	  voltage against mass and experience
 T       10      0       +9      Field 49ly <134kt
 
 T       7       160     +       - own interdictor (planets.nu)
@@ -2371,11 +2374,11 @@ T       7       0       +18     Escape points work against an interceptor with t
 T       7       0       +9      warp. The long waypoint also breaks a tow: 25 kt fuel, two
 
 T       7       0       +9      engines, warp not below the tower's. Not for PHost.
-T	7	0	+18	Alt-Shift-E shows only the points for a two-turn escape: now
-T	7	0	+9	to the point, next turn with warp 9 into the warp well of a
-T	7	0	+9	planet at the end of the line. An interceptor stands 1 ly
-T	7	0	+9	beside you and cannot reach that well in one turn. Warp is
-T	7	0	+9	set to 9; Alt-E again brings waypoint and warp back.
+T	7	0	+18	Green: in this turn into the warp well of a planet where an
+T	7	0	+9	interceptor at your place stops short. Red: to the point,
+T	7	0	+9	next turn at warp 9 into the well of the planet at the
+T	7	0	+9	end of the line. Yellow: others. Always warp 9; Alt-E again
+T	7	0	+9	brings waypoint and warp back. Wheel, right button: map.
 T	7	0	+18	The mass of a foreign ship is the one that was seen. C or N
 T	7	0	+9	on its screen sets fuel and cargo in kt (yellow), for the
 T	7	0	+9	burn of a tow. Empty: as seen. Until VPA is closed.
@@ -2504,9 +2507,9 @@ T       7       104     +9        D at the question of +)
 
 T       15      0       +9      Alt-S
 
-T       7       104     +       - compare page: plan against the
+T       7       104     +       - check page: plan against the real
 
-T       7       104     +9        real turn, the changes since the turn before
+T       7       104     +9        turn, proposals of the AI, changes
 
 T       7       0       +18     The host works one turn after the other with your
 
@@ -2514,7 +2517,7 @@ T       7       0       +9      orders: movement, fuel, cargo, taxes, growth, mi
 
 T       7       0       +9      structures, new ships from build orders, starbases,
 
-T       7       0       +9      mines laid, base orders, ion storms move.
+T       7       0       +9      mines laid and swept, base orders, ion storms move.
 
 T       7       0       +9      PLANNED below the ships of a planet or a ship: the orders
 T       7       0       +9      given there in the simulated turn, e.g. what a ship loads.
@@ -2542,11 +2545,11 @@ T       7       0       +9      The plan is kept in VPA64SIM<race>_<turn>.DB.
 
 T       7       0       +18     The check page (Alt-S; the start screen says when):
 
-T       7       0       +9      the differences to the plan, the largest first,
+T       7       0       +9      1. orders of the plan still to give, 2. those of an
 
-T       7       0       +9      then the changes since the turn before (also
+T       7       0       +9      AI (file *.md with [VPA64KI] in the game folder),
 
-T       7       0       +9      without a plan, at a new turn and with Alt-S).
+T       7       0       +9      3. changes, 4. simulation of the last turn against the real
 
 T       15      0       +9      Space
 
@@ -2554,7 +2557,7 @@ T       7       104     +       - select an object with planned orders
 
 T       15      0       +9      A
 
-T       7       104     +       - take over all planned orders
+T       7       104     +       - take over the whole plan, nothing of the AI
 
 T       15      0       +9      T
 
@@ -3630,107 +3633,413 @@ KEY     $3B00   10
 
 ; *** Planet manager (4.1.83)
 
+
 PAGE    24
-
 F       0       0       0       479     479
-
-T       11      0       0       PLANET MANAGER (Alt-R)
-
-L       11      0       +9      176     +
-
-T       11      0       +12     WHAT IT DOES
-
-T       7       0       +11     Taxes, buildings and codes of your planets, planned anew
-
-T       7       0       +11     every turn by the rules of your host.
-
-T       11      0       +12     AUTOMATIC AND MANUAL
-
-T       7       0       +11     Automatic (default): every new turn all planets are set once
-
-T       7       0       +11     when VPA is started. Planets by hand (K) stay as they were
-
-T       7       0       +11     last. A tax that you change yourself stays for this turn.
-
-T       7       0       +11     Manual (key A): nothing is set at the start, Enter applies.
-
-T       11      0       +12     PAGE 1 - PLANETS
-
-T       7       0       +11     "0->9": start of the turn and now or planned. Grey tick:
-
-T       7       0       +11     already set. Green tick: comes with Enter. h: you changed it
-
-T       7       0       +11     in this turn. Yellow: set by you with K.
-
-T       15      0       +11     Left/Right
-
-T       7       104     +       another tax; Tab: natives or colonists
-
-T       15      0       +11     Space
-
-T       7       104     +       take the plan or leave it out
-
-T       15      0       +11     K
-
-T       7       104     +       own factories, mines, defense, tax, or by hand
-
-T       15      0       +11     A
-
-T       7       104     +       automatic or manual for the whole game
-
-T       15      0       +11     G
-
-T       7       104     +       way to tax here; T: all tax rules (* = set)
-
-T       15      0       +11     M
-
-T       7       104     +       show the planet on the map; Alt-R comes back
-
-T       15      0       +11     Enter
-
-T       7       104     +       apply green ticks, save. Esc: nothing changes
-
-T       11      0       +12     PAGES 2 TO 5 - RULES (keys 1-5, the box explains)
-
-T       15      0       +11     Money now
-
-T       7       104     +       tax at once, for the first turns of a planet
-
-T       15      0       +11     Max money
-
-T       7       104     +       the most over the turns looked ahead
-
-T       15      0       +11     Growth
-
-T       7       104     +       0% up to happiness 100, then once down to 70
-
-T       15      0       +11     Growth+
-
-T       7       104     +       a little deeper, 70 again a turn later
-
-T       7       0       +11     Start phase: the first 15 turns of every new planet have a
-
-T       7       0       +11     way of their own. Tax rates, limits and assimilation of your
-
-T       7       0       +11     race are counted. Page 4: also starbase and supplies.
-
-T       7       0       +11     D: rules for new games. I: read randmax.ini again.
-
-T       11      0       +12     SHIFT-R: LAYER R - WHAT WAS CHANGED IN THIS TURN
-
-T       7       0       +11     6>16%: tax natives, c: colonists, f m d: built. Green: by
-
-T       7       0       +11     the manager, yellow: by you. Data: VPA64MGR<player>.DB.
-
-T       7       0       454     See also: Planet screen (P), General help (Spacebar, F1)
-
-L       7       0       +9      444      +
-
-
+T       11       0       0     PLANET MANAGER (Alt-R): PLANETS (P)
+L       11      0       +9      278     +
+T       7       0       +13     Plans taxes, buildings and codes of all your planets by the
+T       7       0       +12     rules of your host and those of the pages N, C, B and o.
+T       11       0       +17     THE LIST
+T       15       0       +12     Happy
+T       7       104       +     happiness now and after the next host
+T       15       0       +12     Tax N, C
+T       7       104       +     tax of natives and colonists: at the start of
+T       7       104       +12     the turn and now or planned
+T       15       0       +12     Way
+T       7       104       +     way to tax. Grey: automatic, yellow: set by you
+T       15       0       +12     MC
+T       7       104       +     income of the next turn
+T       15       0       +12     Build
+T       7       104       +     f factories, m mines, d defense posts,
+T       7       104       +12     D and F: defense and fighters of the starbase
+T       11       0       +17     MARKS
+T       15       0       +12     green tick
+T       7       104       +     comes with S; grey tick: is set already
+T       15       0       +12     -
+T       7       104       +     a plan is there, but left out
+T       15       0       +12     h
+T       7       104       +     changed by you in this turn, it stays so
+T       15       0       +12     K
+T       7       104       +     by hand in all turns; *: more tax rules here
+T       11       0       +17     KEYS
+T       15       0       +12     Up, Down
+T       7       104       +     planet, also PgUp, PgDn, Home, End
+T       15       0       +12     Left, Right
+T       7       104       +     another tax; Tab: natives or colonists
+T       15       0       +12     Space
+T       7       104       +     take the plan or leave it out; h: automatic
+T       15       0       +12     K
+T       7       104       +     window with all settings of this planet
+T       15       0       +12     Enter
+T       7       104       +     to the planet on the map; Alt-R comes back
+T       15       0       +12     A
+T       7       104       +     automatic or manual for the whole game
+T       15       0       +12     S, Esc
+T       7       104       +     S: save, apply green ticks. Esc: leave
+T       11       0       +17     HOW IT WORKS
+T       7       0       +12     Automatic: when a new turn is loaded all planets are set
+T       7       0       +12     once, but not those by hand (K). Manual: only S sets them.
+T       7       0       +12     The box says why, and how many clans to send. The bars are
+T       7       0       +12     the taxes of the next turns. Shift-R on the map shows what
+T       7       0       +12     was changed in this turn, yellow what you changed.
+T       7       0       444     See also:
+L       7       0       +9      68      +
+T       7       88       444     Planets (P), Natives (N), Colonists (C),
+T       14       160       444     P
+T       14       264       444     N
+T       14       384       444     C
+T       7       88       453     Buildings (B), Codes (o), Planet window (K),
+T       14       176       453     B
+T       14       264       453     o
+T       14       416       453     K
+T       7       88       462     General help (Spacebar, F1)
+T       14       200       462     Spacebar
+T       14       280       462     F1
 KEY     32      0
+KEY     112     24
+KEY     110     27
+KEY     99      28
+KEY     98      29
+KEY     111     30
+KEY     107     32
+KEY     $3B00   10
 
-KEY     112     $0800
+PAGE    27
+F       0       0       0       479     479
+T       11       0       0     PLANET MANAGER (Alt-R): NATIVES (N)
+L       11      0       +9      278     +
+T       11       0       +17     WAYS TO TAX
+T       15       0       +12     growth+
+T       7       104       +     no tax until the happiness would reach 100,
+T       7       104       +12     then one high tax. A turn later it is 70 again
+T       15       0       +12     growth
+T       7       104       +     the same, but waits for 100 and ends at 70
+T       15       0       +12     max MC
+T       7       104       +     the most money over the turns of Look ahead
+T       15       0       +12     MC now
+T       7       104       +     much at once, what comes later counts less
+T       11       0       +17     HOW THE AUTOMATIC CHOOSES
+T       7       0       +12     Natives grow only at 70 or more, and fastest without tax.
+T       7       0       +12     So growth+ is usual. If clans are missing to collect the
+T       7       0       +12     tax, it stays so; the box on page P says how many to send.
+T       7       0       +12     It takes max MC where growing does not pay: desert or arctic
+T       7       0       +12     with room for too few clans, low government, few natives, or
+T       7       0       +12     no growth left. What you set with K is never changed.
+T       11       0       +17     RULES
+T       15       0       +12     Start phase
+T       7       104       +     so many turns after you took a planet the
+T       7       104       +12     first way is used, then the second one
+T       15       0       +12     Look ahead
+T       7       104       +     turns the plan looks ahead
+T       15       0       +12     Never below
+T       7       104       +     lowest happiness while they grow, and when
+T       7       104       +12     they are at their limit. Under 40: riots
+T       15       0       +12     Max money
+T       7       104       +     when max MC is taken instead of growth;
+T       7       104       +12     government 0% or natives 0K: never for this
+T       15       0       +12     Highest tax
+T       7       104       +     no tax above it
+T       15       0       +12     Each percent
+T       7       104       +     leaves out percents that bring too little
+T       11       0       +17     KEYS
+T       15       0       +12     Up, Down
+T       7       104       +     choose a rule
+T       15       0       +12     Left, Right
+T       7       104       +     change it; the income above follows at once
+T       15       0       +12     P N C B o
+T       7       104       +     another page; Enter: back to the planets
+T       15       0       +12     S
+T       7       104       +     save, apply the green ticks of page P
+T       15       0       +12     D
+T       7       104       +     use these rules for new games
+T       15       0       +12     I
+T       7       104       +     read randmax.ini again
+T       15       0       +12     Esc
+T       7       104       +     leave, nothing changed
+T       7       0       444     See also:
+L       7       0       +9      68      +
+T       7       88       444     Planets (P), Natives (N), Colonists (C),
+T       14       160       444     P
+T       14       264       444     N
+T       14       384       444     C
+T       7       88       453     Buildings (B), Codes (o), Planet window (K),
+T       14       176       453     B
+T       14       264       453     o
+T       14       416       453     K
+T       7       88       462     General help (Spacebar, F1)
+T       14       200       462     Spacebar
+T       14       280       462     F1
+KEY     32      0
+KEY     112     24
+KEY     110     27
+KEY     99      28
+KEY     98      29
+KEY     111     30
+KEY     107     32
+KEY     $3B00   10
 
+PAGE    28
+F       0       0       0       479     479
+T       11       0       0     PLANET MANAGER (Alt-R): COLONISTS (C)
+L       11      0       +9      294     +
+T       11       0       +17     HOW IT WORKS
+T       7       0       +12     The ways to tax are those of the natives (page N): growth+
+T       7       0       +12     waits until the happiness would reach 100, taxes once and
+T       7       0       +12     lets them grow in between. Colonists grow only at 70 or
+T       7       0       +12     more, and tax slows them down. More clans collect more from
+T       7       0       +12     natives, so small colonies should grow first.
+T       7       0       +12     Where no more clans can live, the automatic takes max MC.
+T       7       0       +12     On page P Tab shows the way for colonists. With K you set it
+T       7       0       +12     for one planet; it is never changed then.
+T       11       0       +17     RULES
+T       15       0       +12     At least
+T       7       104       +     colonies with fewer clans pay nothing
+T       15       0       +12     Start phase
+T       7       104       +     so many turns after you took a planet the
+T       7       104       +12     first way is used, then the second one
+T       15       0       +12     Never below
+T       7       104       +     lowest happiness while they grow, and when
+T       7       104       +12     they are at their limit. Under 40: riots
+T       15       0       +12     Highest tax
+T       7       104       +     no tax above it
+T       11       0       +17     KEYS
+T       15       0       +12     Up, Down
+T       7       104       +     choose a rule
+T       15       0       +12     Left, Right
+T       7       104       +     change it; the income above follows at once
+T       15       0       +12     P N C B o
+T       7       104       +     another page; Enter: back to the planets
+T       15       0       +12     S
+T       7       104       +     save, apply the green ticks of page P
+T       15       0       +12     D
+T       7       104       +     use these rules for new games
+T       15       0       +12     I
+T       7       104       +     read randmax.ini again
+T       15       0       +12     Esc
+T       7       104       +     leave, nothing changed
+T       7       0       444     See also:
+L       7       0       +9      68      +
+T       7       88       444     Planets (P), Natives (N), Colonists (C),
+T       14       160       444     P
+T       14       264       444     N
+T       14       384       444     C
+T       7       88       453     Buildings (B), Codes (o), Planet window (K),
+T       14       176       453     B
+T       14       264       453     o
+T       14       416       453     K
+T       7       88       462     General help (Spacebar, F1)
+T       14       200       462     Spacebar
+T       14       280       462     F1
+KEY     32      0
+KEY     112     24
+KEY     110     27
+KEY     99      28
+KEY     98      29
+KEY     111     30
+KEY     107     32
+KEY     $3B00   10
+
+PAGE    29
+F       0       0       0       479     479
+T       11       0       0     PLANET MANAGER (Alt-R): BUILDINGS (B)
+L       11      0       +9      294     +
+T       11       0       +17     HOW IT WORKS
+T       7       0       +12     Each turn VPA builds in the order of this page until money
+T       7       0       +12     or supplies end, but never more than the clans can run.
+T       7       0       +12     What you built by hand in this turn stays. With K you set
+T       7       0       +12     numbers for one planet.
+T       11       0       +17     RULES
+T       15       0       +12     First
+T       7       104       +     the first buildings of a colony: factories,
+T       7       104       +12     then mines, then defense posts
+T       15       0       +12     Then
+T       7       104       +     up to these numbers, all = as many as possible
+T       15       0       +12     mines
+T       7       104       +     no, a number, all, or empty by turn: only as
+T       7       104       +12     many as the minerals need until that turn
+T       15       0       +12     defense
+T       7       104       +     15 posts hide the planet from sensor sweeps,
+T       7       104       +12     20 also from bioscans
+T       15       0       +12     In propor.
+T       7       104       +     factories and mines side by side, e.g. 2 and
+T       7       104       +12     1. 0: first the factories, then the mines
+T       15       0       +12     Few of them
+T       7       104       +     many buildings make natives unhappy. Where one
+T       7       104       +12     percent of tax brings this much, only as many
+T       7       104       +12     are built as cost no percent
+T       15       0       +12     Leave
+T       7       104       +     money and supplies that stay on the planet
+T       15       0       +12     Sell
+T       7       104       +     sell supplies after building, above a number
+T       15       0       +12     Starbase
+T       7       104       +     defense posts and fighters of the starbase
+T       11       0       +17     KEYS
+T       15       0       +12     Up, Down
+T       7       104       +     choose a rule
+T       15       0       +12     Left, Right
+T       7       104       +     change it; the income above follows at once
+T       15       0       +12     P N C B o
+T       7       104       +     another page; Enter: back to the planets
+T       15       0       +12     S
+T       7       104       +     save, apply the green ticks of page P
+T       15       0       +12     D
+T       7       104       +     use these rules for new games
+T       15       0       +12     I
+T       7       104       +     read randmax.ini again
+T       15       0       +12     Esc
+T       7       104       +     leave, nothing changed
+T       7       0       444     See also:
+L       7       0       +9      68      +
+T       7       88       444     Planets (P), Natives (N), Colonists (C),
+T       14       160       444     P
+T       14       264       444     N
+T       14       384       444     C
+T       7       88       453     Buildings (B), Codes (o), Planet window (K),
+T       14       176       453     B
+T       14       264       453     o
+T       14       416       453     K
+T       7       88       462     General help (Spacebar, F1)
+T       14       200       462     Spacebar
+T       14       280       462     F1
+KEY     32      0
+KEY     112     24
+KEY     110     27
+KEY     99      28
+KEY     98      29
+KEY     111     30
+KEY     107     32
+KEY     $3B00   10
+
+PAGE    30
+F       0       0       0       479     479
+T       11       0       0     PLANET MANAGER (Alt-R): CODES (o)
+L       11      0       +9      262     +
+T       11       0       +17     HOW IT WORKS
+T       7       0       +12     A code that others know opens your minefields to them. So
+T       7       0       +12     planets get a new random code once a turn: automatic at the
+T       7       0       +12     start of the turn, manual with S.
+T       7       0       +12     These codes stay: special codes such as NUK or ATT, those of
+T       7       0       +12     the list Never change, and planets by hand (K). A random
+T       7       0       +12     code is never a special one.
+T       7       0       +12     A planet that you have just taken gets a new code as well,
+T       7       0       +12     also when its old one is a number: the enemy knows it.
+T       11       0       +17     RULES
+T       15       0       +12     New codes
+T       7       104       +     no: codes stay as they are
+T       15       0       +12     Never change
+T       7       104       +     Enter opens the list. ? is any sign, # any
+T       7       104       +12     digit, blanks between the codes. ### keeps
+T       7       104       +12     all numbers
+T       15       0       +12     Last line
+T       7       104       +     so many planets get a new code
+T       11       0       +17     KEYS OF THIS PAGE
+T       15       0       +12     R
+T       7       104       +     new codes again, with the next S
+T       11       0       +17     KEYS
+T       15       0       +12     Up, Down
+T       7       104       +     choose a rule
+T       15       0       +12     Left, Right
+T       7       104       +     change it; the income above follows at once
+T       15       0       +12     P N C B o
+T       7       104       +     another page; Enter: back to the planets
+T       15       0       +12     S
+T       7       104       +     save, apply the green ticks of page P
+T       15       0       +12     D
+T       7       104       +     use these rules for new games
+T       15       0       +12     I
+T       7       104       +     read randmax.ini again
+T       15       0       +12     Esc
+T       7       104       +     leave, nothing changed
+T       7       0       444     See also:
+L       7       0       +9      68      +
+T       7       88       444     Planets (P), Natives (N), Colonists (C),
+T       14       160       444     P
+T       14       264       444     N
+T       14       384       444     C
+T       7       88       453     Buildings (B), Codes (o), Planet window (K),
+T       14       176       453     B
+T       14       264       453     o
+T       14       416       453     K
+T       7       88       462     General help (Spacebar, F1)
+T       14       200       462     Spacebar
+T       14       280       462     F1
+KEY     32      0
+KEY     112     24
+KEY     110     27
+KEY     99      28
+KEY     98      29
+KEY     111     30
+KEY     107     32
+KEY     $3B00   10
+
+PAGE    32
+F       0       0       0       479     479
+T       11       0       0     PLANET MANAGER: PLANET WINDOW (K)
+L       11      0       +9      262     +
+T       7       0       +13     The same window in Alt-R and at the planet on the map. What
+T       7       0       +12     is set here holds for all turns, the rest is planned anew.
+T       11       0       +17     ROWS
+T       15       0       +12     Factories
+T       7       104       +     also Mines, Defense posts: how many there shall
+T       7       104       +12     be. They are built as far as the money goes
+T       15       0       +12     Tax
+T       7       104       +     a fixed tax for natives or colonists
+T       15       0       +12     Way to tax
+T       7       104       +     growth+, growth, max MC or MC now, see page N.
+T       7       104       +12     Behind automatic: what it takes at present.
+T       7       104       +12     Tax is fixed: a number was set above
+T       11       0       +17     KEYS
+T       15       0       +12     Up, Down
+T       7       104       +     choose a row, also Tab
+T       15       0       +12     0-9
+T       7       104       +     a number; Left, Right: change by one
+T       15       0       +12     A
+T       7       104       +     automatic, for this row; also Del
+T       15       0       +12     S
+T       7       104       +     stays as it is now
+T       15       0       +12     M
+T       7       104       +     as many as possible (buildings)
+T       15       0       +12     K
+T       7       104       +     all by hand: VPA changes nothing here.
+T       7       104       +12     K again: automatic
+T       15       0       +12     T
+T       7       104       +     more tax rules, see below
+T       15       0       +12     Enter, Esc
+T       7       104       +     take it; no change
+T       11       0       +17     MORE TAX RULES (T)
+T       15       0       +12     general
+T       7       104       +     the rule of the pages N and C
+T       15       0       +12     here
+T       7       104       +     = is the same; else a value for this planet
+T       15       0       +12     Left, Right
+T       7       104       +     change, or type a number
+T       15       0       +12     Del, R
+T       7       104       +     one row, or all of them as general
+T       15       0       +12     Enter, Esc
+T       7       104       +     take it; no change
+T       7       0       +12     In Alt-R S saves afterwards; at the planet Enter is enough.
+T       7       0       +12     Kept in VPA64MGR<player>.DB in the folder of the game.
+T       7       0       444     See also:
+L       7       0       +9      68      +
+T       7       88       444     Planets (P), Natives (N), Colonists (C),
+T       14       160       444     P
+T       14       264       444     N
+T       14       384       444     C
+T       7       88       453     Buildings (B), Codes (o), Planet window (K),
+T       14       176       453     B
+T       14       264       453     o
+T       14       416       453     K
+T       7       88       462     General help (Spacebar, F1)
+T       14       200       462     Spacebar
+T       14       280       462     F1
+KEY     32      0
+KEY     112     24
+KEY     110     27
+KEY     99      28
+KEY     98      29
+KEY     111     30
+KEY     107     32
 KEY     $3B00   10
 
 ; *** GodPlanets 1.0.22: new checks
@@ -3740,6 +4049,7 @@ PAGE    25
 F       0       0       0       479     479
 
 T       11      0       0       NEW CHECKS FOR PLANETS.NU (V1.0.22)
+T       14      390     0       N: V1.0.35
 L       11      0       +9      280     +
 T       12      0       +13     B-KeepPrt
 T       7       88      +       Super Refit needs parts that go now (dmp, new
@@ -3762,6 +4072,11 @@ T       7       88      +       Super Refit works only at your own base
 T       14      0       +13     S-RefitWp
 T       7       88      +       Super Refit comes before the move, but the warp
 T       7       88      +11     costs turns: use the warp shown (every host)
+T       12      0       +13     S-NoTake
+T       7       88      +       the clans to unload do not take the planet;
+T       7       88      +11     need: clans that do. S-Ground?: posts unknown
+T       12      0       +13     S-IonDmg
+T       7       88      +       NU: the storm damages it (and the crew)
 T       11      0       +18     ONLY IN CAMPAIGN GAMES, WITH THE ADVANTAGE ACTIVE
 T       12      0       +13     P-No EDF
 T       7       88      +       code EDF: needs 20 defense, 25 fuel and no base
@@ -3788,9 +4103,55 @@ T       7       0       +11     EDF fuel, Call to Hive, same code = enemy withou
 T       7       0       454     See also: Common Mistakes (F1), General help (Spacebar)
 L       7       0       +9      440     +
 
+KEY     110     26
 KEY     32      0
 
 KEY     $3B00   14
+
+; *** GodPlanets 1.0.35
+PAGE    26
+F       0       0       0       479     479
+
+T       11      0       0       NEW IN V1.0.35
+L       11      0       +9      112     +
+
+T       15      0       +12     S-OwnHit
+T       7       88      +       pillage or ground attack hits your own planet;
+T       7       88      +10      S-AllyHit: that of an ally. No treaty helps
+T       15      0       +12     S-NukTow
+T       7       88      +       a foreign ship without fuel is towed to your
+T       7       88      +10     planet with NUK: it shoots instead of taking it
+T       15      0       +12     S-RobProt
+T       7       88      +       NU: robbing in a protofield destroys the robber
+T       15      0       +12     S-Give 1C
+T       7       88      +       NU: gsX needs a clan on a ship of the receiver:
+T       7       88      +10     beam one over. The name stands behind the code
+T       15      0       +12     S-CloakPE
+T       7       88      +       NU: cloaked with a primary enemy: it fights
+T       15      0       +12     S-NoCln_F
+T       7       88      +       NU: limit of the whole game: no clones
+T       11      0       +14     SHIP, MEASURING, LISTS (NU)
+T       15      0       +12     Mines
+T       7       88      +       light years in foreign fields in this turn and
+T       7       88      +10     chance of a hit. Red: a hit destroys the ship.
+T       7       88      +10     Spacebar: chance for each warp
+T       15      0       +12     Battle Or.
+T       7       88      +       order of the host: numbers, Kill with
+T       7       88      +10     primary enemy, Kill, primary enemy, the others;
+T       7       88      +10     before them priority intercept, high number first
+T       15      0       +12     Dark Sense
+T       7       88      +       behind Minerals: change since the last report
+T       11      0       +14     PLAYERS (Alt-D, N, P, W: who knows whom)
+T       15      0       +12     Arrows
+T       7       88      +       choose two players; (n) has left the game
+T       15      0       +12     Enter
+T       7       88      +       their games. T there: the turns together, asked
+T       7       88      +10     at planets.nu by the suite
+
+KEY     32      0
+KEY     110     25
+KEY     $3B00   25
+
 
 ; Pages 40 to 48: friendly codes, three pages for each host: 40 THost, 43 PHost, 46 planets.nu (ships, ships, planets).
 ; A key that leads to 40, 41 or 42 opens the page of the host of the game (ShowHelp).  THost and PHost after VPA-Linux

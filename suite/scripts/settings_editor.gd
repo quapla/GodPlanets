@@ -74,6 +74,8 @@ var sec_filter := ""
 var items: Array = []
 var sel := -1
 var saved_once := false
+## 1.0.34: key in capitals -> a name shown with its text (VPA64CLR<n>.INI: the races)
+var names := {}
 
 var _orig_vals: Dictionary = {}
 var _orig_part_lines: Dictionary = {}
@@ -124,9 +126,14 @@ func open(p_file: String, p_cat: String, section_filter: String = "") -> void:
 	saved_once = false
 	cat = _Cat.new()
 	cat.load_file(p_cat)
+	for en in cat.entries:
+		if names.has(en.key.to_upper()):
+			en.short_de = names[en.key.to_upper()]
+			en.short_en = names[en.key.to_upper()]
 	sf = _File.new()
 	sf.load_file(p_file)
 	var note := new_file_note(p_file.get_file())		# 0.56
+	var auto_now: bool = sf.exists and colours_to_auto(sf, p_file.get_file())
 	if not sf.exists:
 		var tl := vpa_template(p_file.get_file(), cat)
 		if tl.size() > 0:
@@ -139,7 +146,9 @@ func open(p_file: String, p_cat: String, section_filter: String = "") -> void:
 	_update_title()
 	if sel < 0:
 		_show_about()
-	_message(note if not sf.exists else "", C_YELLOW)		# 0.56
+	if auto_now:
+		note = L.t("Bisher stand hier nur die Vorgabe von VPA64 (alle Gegner). Sie ist jetzt AUTO – bitte speichern.", "So far this was just the default of VPA64 (all enemies). It is AUTO now – please save.")
+	_message(note if auto_now or not sf.exists else "", C_YELLOW)		# 0.56
 
 
 # ---------------------------------------------------------------- 0.56: new files
@@ -174,6 +183,11 @@ static func vpa_template(fname: String, c) -> PackedStringArray:
 	elif u == "VPA64ADDON.INI":
 		spec = ADDON_KEYS
 	var out := PackedStringArray()
+	if u.begins_with("VPA64CLR") and u.ends_with(".INI"):		# 1.0.34
+		out.append(CLR_HEAD)
+		for r in range(1, 12):
+			out.append("RACECOLOR%d = AUTO" % r)
+		return out
 	for sk in spec:
 		out.append("[" + str(sk[0]) + "]")
 		for k in sk[1]:
@@ -190,6 +204,40 @@ static func vpa_template(fname: String, c) -> PackedStringArray:
 				d = "0000"
 			out.append(str(k) + " = " + d)
 	return out
+
+
+const CLR_HEAD := "; AUTO = OWN for yourself, ALLY for an alliance, else ENEMY. Or set ENEMY, ALLY, OWN here"
+
+## 1.0.34: VPA64CLR<n>.INI as VPA64 has written it by itself (own race OWN, all others ENEMY) becomes AUTO, as in
+## Config.cpp ClrToAuto.  With AUTO or the remark in it the file is the player's
+static func colours_to_auto(f, fname: String) -> bool:
+	var u := fname.to_upper()
+	if not (u.begins_with("VPA64CLR") and u.ends_with(".INI")):
+		return false
+	var me := u.trim_prefix("VPA64CLR").trim_suffix(".INI").to_int()
+	var hit := []
+	for i in f.lines.size():
+		var t: String = f.lines[i].to_upper()
+		if t.contains("AUTO"):
+			return false
+		var p := t.find("=")
+		if p < 0 or not t.begins_with("RACECOLOR"):
+			continue
+		var r := t.substr(9, p - 9).strip_edges().to_int()
+		if r < 1 or r > 11:
+			continue
+		if t.substr(p + 1).strip_edges() != ("OWN" if r == me else "ENEMY"):
+			return false
+		hit.append(i)
+	if hit.size() != 11:
+		return false
+	for i in hit:
+		f.lines[i] = f.lines[i].substr(0, f.lines[i].find("=") + 1) + " AUTO"
+	f.lines.insert(0, CLR_HEAD)
+	f._orig.insert(0, "")
+	f._raw.insert(0, null)
+	f.dirty = true
+	return true
 
 
 ## 0.56: what the editor says about a file that does not exist yet

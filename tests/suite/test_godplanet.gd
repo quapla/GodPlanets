@@ -111,6 +111,13 @@ func _run() -> void:
 	ok(await main.do_upload(suite.games[1]), "upload")
 	ok(text().contains("maketurn in " + base + "games/BETA") and text().contains("ready in"), "c2nu arguments, folder, output")
 	ok(await main._do_login(suite.games[1], "tester", "geheim-xy") and text().contains("login tester ***") and not text().contains("geheim-xy"), "password not in the report")
+	# 1.0.35: VPA64 asks for the turns two players had together; without VPA64PAIRS.INI c2nu says so, the question is gone in any case
+	FileAccess.open(base.path_join("VPA64ASK.TMP"), FileAccess.WRITE).store_string("1 x2\r\n")
+	await main._vpa_asks(base, PackedStringArray(["/2", base]))
+	ok(text().contains("together 1 x2") and not FileAccess.file_exists(base.path_join("VPA64ASK.TMP")) and not FileAccess.file_exists(base.path_join("VPA64ASK.RUN")), "question of VPA64 answered")
+	FileAccess.open(base.path_join("VPA64ASK.TMP"), FileAccess.WRITE).store_string("--api=x 2")
+	await main._vpa_asks(base, PackedStringArray([base]))
+	ok(not text().contains("--api=x") and not FileAccess.file_exists(base.path_join("VPA64ASK.TMP")), "only player numbers")
 	ok(not await main.run(base, suite.exe_path(suite.perl), [suite.abs_path(suite.c2nu), "fail"], "") == 0, "exit code")
 	B.script_source = {}
 	# nothing there at all: a clear message

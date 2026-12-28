@@ -20,6 +20,7 @@
 // *******************************************************************
 #pragma once
 #include "rt.h"
+#include <string>
 #include "TPCompat.h"
 #include "AuxF.h"
 #include "StrF.h"
@@ -62,6 +63,8 @@ void BuildConnectionData(i32 dist, Bool dist_is_warp);
 i32 GetShipScoreCurrent(uVPAData::SRec* ship);
 void DrawNoteIcon(i16 x, i16 y, u8 c_);
 Bool HasNote(i16 item);
+void SetAiNote(i16 item, const std::string& text);         // 1.0.36: the part of the AI below the own lines
+void DropAiNotes();
 Bool GetActList(i16 obj);
 i32 TRound(double d);
 i32 DecayMineUnits(i32 units, Bool web, i16 x, i16 y);     // x,y: centre (planets.nu: three times the decay when it touches a nebula)
@@ -70,6 +73,7 @@ i16 MineRadius(i32 units);
 i32 SupplyProduction(uVPAData::PRec* p);
 Bool InStorm(uVPAData::IRec* ion, i16 sx, i16 sy);
 i32 NativeGrowth(uVPAData::PRec* p, i16 num);
+i32 CPopulationLimit(uVPAData::PRec* p);
 i32 ColonistGrowth(uVPAData::PRec* p, i16 num, i32& supplEaten);
 void ReCalcPlanet(uVPAData::PRec* new_, uVPAData::PRec* old);
 void ReCalcDecay(uVPAData::PRec* new_, uVPAData::PRec* old);

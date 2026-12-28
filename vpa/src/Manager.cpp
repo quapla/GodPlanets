@@ -61,7 +61,7 @@ struct TPlan;
 struct TItem;
 constexpr int MaxLook = 40;
 constexpr int MgrVer = 2;
-constexpr int HelpMgr = 24;
+constexpr int HelpMgr = 24, HelpMgrN = 27, HelpMgrC = 28, HelpMgrB = 29, HelpMgrO = 30;     // 1.0.40: one page of help for each page
 constexpr int MNow = 0;
 constexpr int MMax = 1;
 constexpr int MGrow = 2;
@@ -93,7 +93,10 @@ struct TRules {
   i16 bRich;
   i32 bSellN;
   i16 bbD, bbF;
-  rt::Arr<u8,1,40> free;
+  i16 bRF, bRM;                                            // 1.0.35: factories : mines, 0 = one after the other
+  i16 xNat, xGov;                                          // 1.0.39: max money under so many thousand natives, under this government
+  Bool xClim;                                              // and in desert and arctic
+  rt::Arr<u8,1,31> free;
 };
 #pragma pack(pop)
 static_assert(sizeof(TRules)==211);
@@ -148,9 +151,13 @@ struct TPlan {
   i16 eq;
   i32 eqMC;
   i16 cp1, cnK, cnT;
+  i16 cway;                                                  // colonists: way to tax, -1 = none
+  u8 lim;                                                    // max money instead of growth: see NoGrowth
+  i32 send;                                                  // so many clans more could collect the tax
+  Bool nown, cown;                                           // the way was set for this planet, it is not changed
 };
 #pragma pack(pop)
-static_assert(sizeof(TPlan)==227);
+static_assert(sizeof(TPlan)==236);
 using TPlans = rt::Arr<uManager::TPlan,1,2047>;
 using TTab = rt::Arr<i32,0,100>;
 using TDTab = rt::Arr<i16,0,100>;
@@ -172,6 +179,7 @@ rt::PStr<255> FName();
 rt::PStr<255> ProgDir();
 rt::PStr<255> DName();
 void NewRules(uManager::TRules& r);
+void Newer(uManager::TRules& r);
 void DefaultRules(uManager::TRules& r);
 Bool Sane(uManager::TRules& r);
 Bool ReadRules();
@@ -242,6 +250,8 @@ struct PV {
 static PV pv;
 
 Bool AskWants(i16 id, i16 x, i16 y);
+static const rt::PStr<8> WayShort[4] = {rt::PStr<8>(rt::lit("MC now")), rt::PStr<8>(rt::lit("max MC")), rt::PStr<8>(rt::lit("growth")), rt::PStr<8>(rt::lit("growth+"))};
+static const rt::PStr<60> Why[4] = {rt::PStr<60>(), rt::PStr<60>(rt::lit("automatic: max money, desert/arctic")), rt::PStr<60>(rt::lit("automatic: max money, low government")), rt::PStr<60>(rt::lit("automatic: max money, few natives"))};
 i16 Want(i16 id, i16 w) {
   return uManager::pv.MF.want[w][id] - 1 >= 0 ? (uManager::pv.MF.want[w][id] == 1 ? WStay : uManager::pv.MF.want[w][id] - 2) : WAuto;
 }
@@ -257,7 +267,7 @@ void SetTaxRule(i16 id, i16 k, i16 v) {
 }
 Bool HasTaxRule(i16 id) {
   for (i16 k = 1; k <= 8; k++) {
-    if (uManager::pv.MF.own[k][id] > 0) {
+    if (k != 1 && k != 5 && uManager::pv.MF.own[k][id] > 0) {      // the way has a column of its own
       return true;
     }
   }
@@ -315,7 +325,10 @@ rt::PStr<255> DName() {
 
 void NewRules(uManager::TRules& r) {
   {
-    r.rv = 1;
+    r.rv = 2;
+    r.xNat = 1000;
+    r.xGov = 80;
+    r.xClim = uAuxF::Yes;
     r.auto_ = uAuxF::Yes;
     r.nStart = 15;
     r.nSM = uManager::MNow;
@@ -335,25 +348,34 @@ void NewRules(uManager::TRules& r) {
   }
 }
 
+// rules saved before 1.0.39
+void Newer(uManager::TRules& r) {
+  if (r.rv < 2) {
+    r.rv = 2;
+    r.xNat = 1000;
+    r.xGov = 80;
+    r.xClim = uAuxF::Yes;
+  }
+}
 void DefaultRules(uManager::TRules& r) {
   rt::fill(&r, (int)sizeof(uManager::TRules), (int)0);
   {
     r.nTax = uAuxF::Yes;
     r.nEarly = uAuxF::Yes;
     r.nLook = 12;
-    r.nGrow = 40;
-    r.nFull = 40;
+    r.nGrow = 70;                                          // 1.0.32: was 40
+    r.nFull = 70;                                          // 1.0.33: was 40
     r.nMax = 100;
     r.nMin = 1;
     r.cTax = uAuxF::Yes;
     r.cFrom = 1000;
     r.cGrow = 70;
-    r.cFull = 40;
+    r.cFull = 70;                                          // 1.0.33: was 40
     r.cMax = 100;
     r.bOn = uAuxF::Yes;
     r.bF1 = 15;
     r.bM1 = 20;
-    r.bD1 = 15;
+    r.bD1 = 16;                                            // 1.0.33: was 15
     r.bF = -1;
     r.bD = 21;
     r.bMode = 3;
@@ -371,7 +393,7 @@ void DefaultRules(uManager::TRules& r) {
 Bool Sane(uManager::TRules& r) {
   Bool Sane_r;
   {
-    Sane_r = rt::in(r.nLook, {{1,uManager::MaxLook}}) && rt::in(r.nGrow, {{0,100}}) && rt::in(r.nFull, {{0,100}}) && rt::in(r.nMax, {{0,100}}) && r.nMin >= 0 && rt::in(r.cGrow, {{0,100}}) && rt::in(r.cFull, {{0,100}}) && rt::in(r.cMax, {{0,100}}) && rt::in(r.bMode, {{0,3}}) && r.fList.len <= 100 && rt::in(r.nSM, {{0,3}}) && rt::in(r.nMeth, {{0,3}}) && rt::in(r.cSM, {{0,3}}) && rt::in(r.cMeth, {{0,3}}) && r.nStart >= 0 && r.cStart >= 0 && r.bRich >= 0 && r.bSellN >= -1 && r.bbD >= 0 && r.bbF >= 0;
+    Sane_r = rt::in(r.nLook, {{1,uManager::MaxLook}}) && rt::in(r.nGrow, {{0,100}}) && rt::in(r.nFull, {{0,100}}) && rt::in(r.nMax, {{0,100}}) && r.nMin >= 0 && rt::in(r.cGrow, {{0,100}}) && rt::in(r.cFull, {{0,100}}) && rt::in(r.cMax, {{0,100}}) && rt::in(r.bMode, {{0,3}}) && r.fList.len <= 100 && rt::in(r.nSM, {{0,3}}) && rt::in(r.nMeth, {{0,3}}) && rt::in(r.cSM, {{0,3}}) && rt::in(r.cMeth, {{0,3}}) && r.nStart >= 0 && r.cStart >= 0 && r.bRich >= 0 && r.bSellN >= -1 && r.bbD >= 0 && r.bbF >= 0 && rt::in(r.bRF, {{0,9}}) && rt::in(r.bRM, {{0,9}}) && rt::in(r.xNat, {{0,30000}}) && rt::in(r.xGov, {{0,200}});
   }
   return Sane_r;
 }
@@ -398,6 +420,7 @@ Bool ReadRules() {
     if (ok && r.rv == 0) {
       uManager::NewRules(r);
     }
+    Newer(r);
     if (ok && uManager::Sane(r)) {
       uManager::pv.MF.rules = r;
       ReadRules_r = uAuxF::Yes;
@@ -509,6 +532,7 @@ void LoadF() {
         }
       }
       if (uManager::pv.Have) {
+        Newer(uManager::pv.MF.rules);
         uManager::pv.Have = uManager::Sane(uManager::pv.MF.rules);
       }
     }
@@ -1223,6 +1247,30 @@ struct PlanBuild_F {
     }
     Buy(cur, v >= WAll ? -1 : v, most, cost, uAuxF::No);
   }
+  // 1.0.35: factories and mines by turns, a : b.  False: the money was not enough
+  Bool Both(i16 a, i16 b, const uManager::TRules& w) {
+    const i16 topF = uVPAData::MaxPlanetStruct(p, 100), topM = uVPAData::MaxPlanetStruct(p, 200);
+    i16 wF = w.bF < 0 ? topF : uAuxF::Min(w.bF, topF), wM = topM;
+    if (w.bMode == 0) {
+      wM = m;
+    } else if (w.bMode == 1) {
+      wM = uAuxF::Min(w.bM, topM);
+    } else if (w.bMode == 3) {
+      turns = uAuxF::Max(1, w.bT - uVPAData::c.today);
+      wM = uAuxF::Min(topM, uAuxF::Max(uAuxF::Max(Need1(rt::nn(p)->Nc, rt::nn(p)->Nm), Need1(rt::nn(p)->Tc, rt::nn(p)->Tm)), uAuxF::Max(Need1(rt::nn(p)->Dc, rt::nn(p)->Dm), Need1(rt::nn(p)->Mc, rt::nn(p)->Mm))));
+    }
+    while (f < wF || m < wM) {
+      const Bool fac = m >= wM || (f < wF && (i32)f * b <= (i32)m * a);
+      const i32 r0 = room;
+      i16& cur = fac ? f : m;
+      const i16 was = cur;
+      Buy(cur, was + 1, fac ? topF : topM, uVPAData::c.mfdCost[fac ? uVPAData::_Factory : uVPAData::_Mine], uAuxF::Yes);
+      if (cur == was) {
+        return r0 <= 0;                                    // the limit by the taxes of the natives is no lack of money
+      }
+    }
+    return true;
+  }
   i32 DiskStay(i16 k) {
     i32 c_;
     i32 s;
@@ -1316,6 +1364,11 @@ struct PlanBuild_F {
             if (aM) Buy(m, w7.bM1, uVPAData::MaxPlanetStruct(p, 200), uVPAData::c.mfdCost[uVPAData::_Mine], uAuxF::No);
             if (aD) Buy(d, w7.bD1, uVPAData::MaxPlanetStruct(p, 50), uVPAData::c.mfdCost[uVPAData::_Defense], uAuxF::No);
             room = RichRoom();
+            if (w7.bRF > 0 && aF && aM) {                  // 1.0.35, idea of Leonce (Economy Management): both in proportion
+              if (!Both(w7.bRF, uAuxF::Max(1, w7.bRM), w7)) {
+                goto enough;                               // no money for both aims: nothing of less rank is built
+              }
+            } else {
             if (aF) Buy(f, w7.bF, uVPAData::MaxPlanetStruct(p, 100), uVPAData::c.mfdCost[uVPAData::_Factory], uAuxF::Yes);
             switch (w7.bMode) {
             case 1: {
@@ -1333,8 +1386,10 @@ struct PlanBuild_F {
               break;
             }
             }
+            }
             if (aD) Buy(d, w7.bD, uVPAData::MaxPlanetStruct(p, 50), uVPAData::c.mfdCost[uVPAData::_Defense], uAuxF::No);
           }
+          enough:;
         }
       }
       if (uManager::pv.MF.rules.bbD > 0 || uManager::pv.MF.rules.bbF > 0) {
@@ -1456,8 +1511,9 @@ void Best(uManager::TTab& inc_, uManager::TDTab& dh, uManager::TTab& gr, double 
   }
 }
 
-// 1.0.22: the growth ways as Randmax does it: no tax until the happiness would reach 100 in the next turn, then so
-// much that it falls to low; growth+: lower by what it climbs in one turn without tax, never under 40
+// 1.0.22: the growth ways: no tax until the happiness is 100, then so much that it falls to low (70, or the rule if
+// higher).  1.0.32: growth+ does not wait for the 100: it taxes in the turn that would reach 100 (1.0.39: reach, not go over), and
+// goes under low by what it climbs in one turn without tax: the next turn is at low again; never under 40
 void Wave(uManager::TTab& inc_, uManager::TDTab& dh, i16 h0, i16 look, i16 most, i16 least, i16 low, Bool plus, rt::Open<u8> path) {
   const i16 up = dh[0];
   if (plus && up > 0) {
@@ -1466,16 +1522,68 @@ void Wave(uManager::TTab& inc_, uManager::TDTab& dh, i16 h0, i16 look, i16 most,
   i16 h = uAuxF::Max(0, uAuxF::Min(100, h0));
   for (i16 k = 1; k <= look; k++) {
     i16 bt = 0;
-    if (h >= 30 && (up <= 0 || h + up >= 100)) {
+    if (h >= 30 && (up <= 0 || h >= 100 || (plus && h + up >= 100))) {
       for (i16 t = 1; t <= most; t++) {
         if (uAuxF::Min(100, h + dh[t]) >= low && inc_[t] >= (i32)least * t && inc_[t] > inc_[bt]) {
           bt = t;
         }
       }
+      // 1.0.35, idea of Leonce (Economy Management): the last percent brings less than it gives away, because there are too
+      // few clans to collect it, and the natives like one percent less better
+      while (bt > 1 && 2 * (inc_[bt] - inc_[bt - 1]) < inc_[1] && uAuxF::Min(100, h + dh[bt - 1]) > uAuxF::Min(100, h + dh[bt])) {
+        --bt;
+      }
     }
     path[k - 1] = bt;
     h = uAuxF::Max(0, uAuxF::Min(100, h + dh[bt]));
   }
+}
+
+// 1.0.39: planets that do not pay to be grown: money instead of growth.  The others stay near 100 and get more clans.
+// 0 = grow, 1 = desert or arctic with room for too few clans, 2 = low government, 3 = few natives
+u8 NoGrowth(uVPAData::PRec* p, i16 id, i32 need) {
+  const auto& r = uManager::pv.MF.rules;
+  const i16 temp = 100 - p->climate;
+  if (r.xClim && p->climate >= 0 && (temp < 15 || temp > 84) && uExtFeat::CPopulationLimit(p) < need) {
+    return 1;
+  }
+  if (uVPAData::NatPct(id, p->Ngovt) < r.xGov) {
+    return 2;
+  }
+  return p->natives / 10 < r.xNat ? 3 : 0;
+}
+// clans that collect the high tax of a growth way, or the tax that does not change the happiness
+i32 ClansFor(uVPAData::PRec* p, i16 id, uManager::TDTab& dh, i16 most, i16 low, Bool plus, Bool steady) {
+  if (plus && dh[0] > 0) {
+    low = uAuxF::Max(uAuxF::Min(low, 40), low - dh[0]);
+  }
+  i16 t = 0;
+  while (t < most && (steady ? dh[t + 1] >= 0 : 100 + dh[t + 1] >= low)) {
+    ++t;
+  }
+  const uVPAData::PRec sv = *p;
+  p->Nstat = 200;
+  p->Cstat = 200;
+  p->Ctax = 0;
+  const auto money = [&](i32 clans) {
+    p->colonists = clans;
+    p->Ntax = 0;
+    const i32 l0 = uVPAData::PlanetIncome(p, id, uAuxF::No);
+    p->Ntax = t;
+    return uVPAData::PlanetIncome(p, id, uAuxF::No) - l0;
+  };
+  i32 lo = 1, hi = 100000;
+  const i32 all = money(hi);
+  while (lo < hi) {
+    const i32 m = (lo + hi) / 2;
+    if (money(m) >= all) {
+      hi = m;
+    } else {
+      lo = m + 1;
+    }
+  }
+  *p = sv;
+  return hi;
 }
 
 // no natives left at the end
@@ -1697,6 +1805,9 @@ void PlanOne(i16 id, uManager::TPlan& q) {
   q.n1 = q.nowN;
   q.c1 = q.nowC;
   uManager::PlanBuild(p, id, q);
+  q.nown = uManager::pv.MF.own[1][id] > 0;
+  q.cown = uManager::pv.MF.own[5][id] > 0;
+  q.cway = -1;
   q.way = uManager::WayOf(id, 1, uManager::pv.MF.rules.nStart, uManager::pv.MF.rules.nSM, uManager::pv.MF.rules.nMeth, q.startOf);
   // the tax set with K, or -1
   const i16 fixN = q.stay || !q.nat ? -1 : Want(id, wNat) >= 0 ? Want(id, wNat) : Want(id, wNat) == WStay || OnlyWants() ? q.nowN : -1;
@@ -1715,14 +1826,29 @@ void PlanOne(i16 id, uManager::TPlan& q) {
         }
       }
       q.capped = uManager::pv.KT == nullptr && IN_[uAuxF::Min(100, q.eq + 1)] == IN_[q.eq] && IN_[q.eq] > 0;
-      if (GN[0] <= 0 || uManager::pv.KT != nullptr) {
+      if ((GN[0] <= 0 && !(q.nown && q.way >= uManager::MGrow)) || uManager::pv.KT != nullptr) {
         q.full = q.way >= uManager::MGrow;                   // no growth (left): the most money
         if (q.full) {
           q.way = uManager::MMax;
+          if (uManager::pv.KT == nullptr) {
+            const i32 need = ClansFor(p, id, DN, nMax, 0, uAuxF::No, uAuxF::Yes);
+            const i32 most = uAuxF::MinL(need, uExtFeat::CPopulationLimit(p));
+            q.send = most - p->colonists > need / 10 ? most - p->colonists : 0;
+          }
         }
         lvl = GN[0] <= 0 ? nFull : nGrow;
       } else if (q.way >= uManager::MGrow) {
         lvl = uAuxF::Max(70, nGrow);
+        const i32 need = ClansFor(p, id, DN, nMax, lvl, q.way == uManager::MGrowP, uAuxF::No);
+        const i32 most = uAuxF::MinL(need, uExtFeat::CPopulationLimit(p));
+        q.send = most - p->colonists > need / 10 ? most - p->colonists : 0;
+        if (q.nown) {
+          ;                                                // 1.0.39: set for this planet: it stays so
+        } else if ((q.lim = NoGrowth(p, id, need)) > 0) {
+          q.way = uManager::MMax;
+        } else if (DN[0] > 0 && rt::nn(p)->Nstat + DN[0] < 70) {
+          q.way = uManager::MMax;                          // 1.0.32: too unhappy to grow anyway: the most money
+        }
       } else {
         lvl = nGrow;
       }
@@ -1739,7 +1865,7 @@ void PlanOne(i16 id, uManager::TPlan& q) {
         if (q.way >= uManager::MGrow) {
           uManager::Wave(IN_, DN, rt::nn(p)->Nstat, q.look, nMax, uManager::pv.MF.rules.nMin, lvl, q.way == uManager::MGrowP, rt::open(q.path));
         } else {
-          uManager::Best(IN_, DN, GN, rate, uManager::pc.Disc[q.way], rt::nn(p)->Nstat, q.look, nMax, uManager::pv.MF.rules.nMin, lvl, rt::open(q.path));
+          uManager::Best(IN_, DN, GN, rate, q.lim ? 0.95 : uManager::pc.Disc[q.way], rt::nn(p)->Nstat, q.look, nMax, uManager::pv.MF.rules.nMin, lvl, rt::open(q.path));
         }
         if (!q.stay) {
           q.n1 = q.path[1];
@@ -1793,14 +1919,18 @@ void PlanOne(i16 id, uManager::TPlan& q) {
       if (uManager::pv.MF.rules.cTax && rt::nn(p)->colonists >= uManager::pv.MF.rules.cFrom) {
         uManager::Tables(p, id, uAuxF::No, q.n1, q.look, IC, DC, GC);
         w = uManager::WayOf(id, 5, uManager::pv.MF.rules.cStart, uManager::pv.MF.rules.cSM, uManager::pv.MF.rules.cMeth, cs);
-        if (GC[0] <= 0) {
+        if (GC[0] <= 0 && !(q.cown && w >= uManager::MGrow)) {
           w = w >= uManager::MGrow ? uManager::MMax : w;
           lvl = cFull;
         } else if (w >= uManager::MGrow) {
           lvl = uAuxF::Max(70, cGrow);
+          if (!q.cown && DC[0] > 0 && rt::nn(p)->Cstat + DC[0] < 70) {
+            w = uManager::MMax;
+          }
         } else {
           lvl = cGrow;
         }
+        q.cway = w;
         t = 0;
         for (rt::Up f27(k, 0, cMax); f27.go; f27.next()) {
           if (DC[k] >= 0 && IC[k] > IC[t]) {
@@ -1894,6 +2024,42 @@ void CountSums() {
   }
 }
 
+// 1.0.40: Enter shows the planet on the map; what is changed there must not be written over with the old plan
+static std::vector<uVPAData::PRec> LeftP;
+static std::vector<std::pair<i16, i16>> LeftB;
+static std::pair<i16, i16> BaseOf(i16 id) {
+  const uVPAData::BRec* b = rt::nn(rt::nn(uVPAData::v.TTurn)->data)->base[id];
+  return b == nullptr ? std::pair<i16, i16>{-1, -1} : std::pair<i16, i16>{(i16)b->defense, (i16)b->fighters};
+}
+void Leave() {
+  LeftP.clear();
+  LeftB.clear();
+  for (i16 i = 1; i <= uManager::pv.PN; ++i) {
+    const i16 id = (*rt::nn(uManager::pv.PLA))[i].id;
+    LeftP.push_back(*rt::nn(rt::nn(rt::nn(uVPAData::v.TTurn)->data)->planet[id]));
+    LeftB.push_back(BaseOf(id));
+  }
+}
+Bool BackAgain() {
+  if ((i32)LeftP.size() != uManager::pv.PN) {
+    return uAuxF::No;
+  }
+  for (i16 i = 1; i <= uManager::pv.PN; ++i) {
+    auto& q = (*rt::nn(uManager::pv.PLA))[i];
+    if (!uManager::OwnPlanet(q.id)) {
+      return uAuxF::No;
+    }
+    if (memcmp(&LeftP[i - 1], rt::nn(rt::nn(uVPAData::v.TTurn)->data)->planet[q.id], sizeof(uVPAData::PRec)) != 0 || LeftB[i - 1] != BaseOf(q.id)) {
+      uManager::pv.Take[q.id] = uAuxF::No;
+      const i16 id = q.id;
+      uManager::PlanOne(id, q);
+      q.sel = uManager::Open_(q) && !q.stay;
+    }
+  }
+  uManager::CountSums();
+  return uAuxF::Yes;
+}
+
 void MakePlans() {
   i16 i;
   i16 j;
@@ -1982,14 +2148,29 @@ Bool Protected_(const uVPAData::fcstr& c_) {
   return Protected__r;
 }
 
+// 1.0.33: codes for all planets, or only for those just taken?
+static Bool CodesAll() {
+  return uManager::pv.Rnd || (uManager::pv.MF.rules.fNew && (uManager::pv.MF.codeTurn != uVPAData::c.today || uVPAData::v.SimActive));
+}
+
+// 1.0.33: the code a planet just taken came with: "###" of the list is meant for own numbers, not for that one
+static Bool CodeStays(i16 id) {
+  const uVPAData::fcstr& fc = uVPAData::v.TTurn->data->planet[id]->fcode;
+  if (uVPAData::OldCode(id) && rt::in(fc[1], {{'0','9'}}) && rt::in(fc[2], {{'0','9'}}) && rt::in(fc[3], {{'0','9'}})) {
+    return false;
+  }
+  return uManager::Protected_(fc);
+}
+
 i16 CodesOpen() {
   i16 i;
   i16 n;
   i16 CodesOpen_r;
   n = 0;
+  const Bool all = CodesAll() || !uManager::CodesDue();
   for (rt::Up f34(i, 1, uManager::pv.PN); f34.go; f34.next()) {
-    if (!(*rt::nn(uManager::pv.PLA))[i].kept) {
-      if (!uManager::Protected_(rt::nn(rt::nn(rt::nn(uVPAData::v.TTurn)->data)->planet[(*rt::nn(uManager::pv.PLA))[i].id])->fcode)) {
+    if (!(*rt::nn(uManager::pv.PLA))[i].kept && (all || uVPAData::OldCode((*rt::nn(uManager::pv.PLA))[i].id))) {
+      if (!CodeStays((*rt::nn(uManager::pv.PLA))[i].id)) {
         ++n;
       }
     }
@@ -2000,7 +2181,13 @@ i16 CodesOpen() {
 
 Bool CodesDue() {
   Bool CodesDue_r;
-  CodesDue_r = uManager::pv.Rnd || (uManager::pv.MF.rules.fNew && (uManager::pv.MF.codeTurn != uVPAData::c.today || uVPAData::v.SimActive));
+  for (i16 i = 1; i <= uManager::pv.PN && !uManager::pv.Rnd; ++i) {      // 1.0.33: the first code of a planet just taken, in any case
+    const auto& q = (*rt::nn(uManager::pv.PLA))[i];
+    if (!q.kept && uVPAData::OldCode(q.id) && !CodeStays(q.id)) {
+      return true;
+    }
+  }
+  CodesDue_r = CodesAll();
   return CodesDue_r;
 }
 
@@ -2008,10 +2195,11 @@ void NewCodes() {
   i16 i;
   i16 n;
   uVPAData::PRec* p;
+  const Bool all = CodesAll();
   for (rt::Up f35(i, 1, uManager::pv.PN); f35.go; f35.next()) {
-    if (!(*rt::nn(uManager::pv.PLA))[i].kept) {
+    if (!(*rt::nn(uManager::pv.PLA))[i].kept && (all || uVPAData::OldCode((*rt::nn(uManager::pv.PLA))[i].id))) {
       p = rt::nn(rt::nn(uVPAData::v.TTurn)->data)->planet[(*rt::nn(uManager::pv.PLA))[i].id];
-      if (!uManager::Protected_(rt::nn(p)->fcode)) {
+      if (!CodeStays((*rt::nn(uManager::pv.PLA))[i].id)) {
         n = 0;
         do {
           uVPAData::RandomFCode(rt::nn(p)->fcode);
@@ -2021,7 +2209,7 @@ void NewCodes() {
       }
     }
   }
-  if (!uVPAData::v.SimActive) {
+  if (all && !uVPAData::v.SimActive) {
     uManager::pv.MF.codeTurn = uVPAData::c.today;
   }
   uManager::pv.Rnd = uAuxF::No;
@@ -2198,13 +2386,15 @@ void Head(i16 page) {
   for (rt::Up f40(i, 1, uManager::NPages); f40.go; f40.next()) {
     if (i == page) {
       uptcgraph::SetFillStyle(uptcgraph::SolidFill, uptcgraph::White);
-      uptcgraph::Bar(x - 4, 8, x + (uManager::pc.PName[i].len + 2) * 8 + 3, 23);
-      uManager::T(x, 12, uptcgraph::Black, rt::cat(rt::sv(uStrF::NStr0(i)), rt::lit(" "), rt::sv(uManager::pc.PName[i])));
-    } else {
-      uManager::T(x, 12, uptcgraph::White, rt::PStr<255>(rt::sv(uStrF::NStr0(i))));
-      uManager::T(x + 16, 12, uptcgraph::LightGray, rt::PStr<255>(rt::sv(uManager::pc.PName[i])));
+      uptcgraph::Bar(x - 4, 8, x + uManager::pc.PName[i].len * 8 + 3, 23);
+      uManager::T(x, 12, uptcgraph::Black, rt::PStr<255>(rt::sv(uManager::pc.PName[i])));
+    } else {                                               // 1.0.40: P N C B o, the letter is bright as everywhere
+      const i16 at = i == 5 ? 2 : 1;
+      uManager::T(x, 12, uptcgraph::LightGray, rt::PStr<255>(rt::sv(uManager::pc.PName[i])));
+      uScreen::Clear(x + (at - 1) * 8, 12, x + at * 8 - 1, 19);
+      uManager::T(x + (at - 1) * 8, 12, uptcgraph::White, rt::copy(rt::sv(uManager::pc.PName[i]), at, 1));
     }
-    x = x + (uManager::pc.PName[i].len + 4) * 8;
+    x = x + (uManager::pc.PName[i].len + 3) * 8;
   }
   rt::sassign(s, rt::cat(rt::lit("turn "), rt::sv(uStrF::NStr0(uVPAData::v.turn))));
   if (uVPAData::v.SimActive) {
@@ -2241,7 +2431,7 @@ rt::PStr<255> WayName(i16 w, i16 start, i16 of_, Bool own) {
   rt::PStr<255> WayName_r;
   rt::sassign(a, rt::sv(uManager::pc.Way_[w]));
   if (own) {
-    rt::sassign(a, rt::cat(rt::sv(a), rt::lit(", own rule")));
+    rt::sassign(a, rt::cat(rt::sv(a), rt::lit(", set for this planet")));
   } else if (start > 0) {
     rt::sassign(a, rt::cat(rt::sv(a), rt::lit(", turn "), rt::sv(uStrF::NStr0(start)), rt::lit(" of "), rt::sv(uStrF::NStr0(of_))));
   }
@@ -2295,12 +2485,13 @@ void DrawPlanets(i16 top, i16 cur, i16 col, rt::PStr<255> note) {
     uManager::TR(628, 41, uptcgraph::Yellow, rt::PStr<255>(rt::lit("MANUAL")));
   }
   uManager::T(32, 70, uptcgraph::LightGray, rt::PStr<255>(rt::lit("ID Planet")));
-  uManager::T(204, 70, uptcgraph::LightGray, rt::PStr<255>(rt::lit("Natives")));
-  uManager::T(292, 70, uptcgraph::LightGray, rt::PStr<255>(rt::lit("Happy")));
-  uManager::T(364, 70, uAuxF::IIF(col == 1, uptcgraph::White, uptcgraph::LightGray), rt::PStr<255>(rt::lit("Tax N")));
-  uManager::T(428, 70, uAuxF::IIF(col == 2, uptcgraph::White, uptcgraph::LightGray), rt::PStr<255>(rt::lit("Tax C")));
-  uManager::T(492, 70, uptcgraph::LightGray, rt::PStr<255>(rt::lit("MC")));
-  uManager::T(572, 70, uptcgraph::LightGray, rt::PStr<255>(rt::lit("Build")));
+  uManager::T(196, 70, uptcgraph::LightGray, rt::PStr<255>(rt::lit("Natives")));
+  uManager::T(284, 70, uptcgraph::LightGray, rt::PStr<255>(rt::lit("Happy")));
+  uManager::T(346, 70, uAuxF::IIF(col == 1, uptcgraph::White, uptcgraph::LightGray), rt::PStr<255>(rt::lit("Tax N")));
+  uManager::T(398, 70, uAuxF::IIF(col == 2, uptcgraph::White, uptcgraph::LightGray), rt::PStr<255>(rt::lit("Tax C")));
+  uManager::T(450, 70, uptcgraph::White, col == 1 ? rt::PStr<255>(rt::lit("Way N")) : rt::PStr<255>(rt::lit("Way C")));
+  uManager::T(512, 70, uptcgraph::LightGray, rt::PStr<255>(rt::lit("MC")));
+  uManager::T(592, 70, uptcgraph::LightGray, rt::PStr<255>(rt::lit("Build")));
   for (rt::Up f42(i, top, uAuxF::Min(uManager::pv.PN, top + uManager::NRow - 1)); f42.go; f42.next()) {
     {
       auto& w16 = (*rt::nn(uManager::pv.PLA))[i];
@@ -2332,22 +2523,22 @@ void DrawPlanets(i16 top, i16 cur, i16 col, rt::PStr<255> note) {
       }
       uManager::T(20, y, c_, s);
       rt::sassign(s, rt::sv(uVPAData::PlName(w16.id, uAuxF::No)));
-      uManager::T(60, y, c_, rt::copy(rt::sv(s), 1, 16));
+      uManager::T(60, y, c_, rt::copy(rt::sv(s), 1, 15));
       if (HasTaxRule(w16.id)) {
-        uManager::T(192, y, uptcgraph::Yellow, rt::PStr<255>(rt::lit("*")));      // 1.0.22: own tax rules
+        uManager::T(184, y, uptcgraph::Yellow, rt::PStr<255>(rt::lit("*")));      // 1.0.22: own tax rules
       }
       if (w16.nat || rt::nn(p)->Nrace == 5) {
         rt::sassign(s, rt::cat(rt::sv(uStrF::NStr0(rt::nn(p)->natives / 10)), rt::lit("K "), rt::sv(rt::copy(rt::sv(uVPAData::c.NatRace[rt::nn(p)->Nrace]), 1, 4))));
-        uManager::TR(284, y, c_, s);
+        uManager::TR(276, y, c_, s);
         if (w16.h0 != w16.h1) {
-          uManager::T(292, y, uAuxF::IIF(w16.h1 < 40, uptcgraph::LightRed, c_), rt::cat(rt::sv(uStrF::NStr0(w16.h0)), rt::lit("\032"), rt::sv(uStrF::NStr0(w16.h1))));
+          uManager::T(284, y, uAuxF::IIF(w16.h1 < 40, uptcgraph::LightRed, c_), rt::cat(rt::sv(uStrF::NStr0(w16.h0)), rt::lit("\032"), rt::sv(uStrF::NStr0(w16.h1))));
         } else {
-          uManager::T(292, y, c_, rt::PStr<255>(rt::sv(uStrF::NStr0(w16.h0))));
+          uManager::T(284, y, c_, rt::PStr<255>(rt::sv(uStrF::NStr0(w16.h0))));
         }
       } else if (w16.ch0 != w16.ch1) {
-        uManager::T(292, y, uAuxF::IIF(w16.ch1 < 40, uptcgraph::LightRed, c_), rt::cat(rt::sv(uStrF::NStr0(w16.ch0)), rt::lit("\032"), rt::sv(uStrF::NStr0(w16.ch1))));
+        uManager::T(284, y, uAuxF::IIF(w16.ch1 < 40, uptcgraph::LightRed, c_), rt::cat(rt::sv(uStrF::NStr0(w16.ch0)), rt::lit("\032"), rt::sv(uStrF::NStr0(w16.ch1))));
       } else {
-        uManager::T(292, y, c_, rt::PStr<255>(rt::sv(uStrF::NStr0(w16.ch0))));
+        uManager::T(284, y, c_, rt::PStr<255>(rt::sv(uStrF::NStr0(w16.ch0))));
       }
       cc = c_;
       if (w16.n0 != w16.n1) {
@@ -2355,24 +2546,28 @@ void DrawPlanets(i16 top, i16 cur, i16 col, rt::PStr<255> note) {
       }
       if (w16.nat) {
         if (w16.n0 != w16.n1) {
-          uManager::T(364, y, cc, rt::cat(rt::sv(uStrF::NStr0(w16.n0)), rt::lit("\032"), rt::sv(uStrF::NStr0(w16.n1))));
+          uManager::T(346, y, cc, rt::cat(rt::sv(uStrF::NStr0(w16.n0)), rt::lit("\032"), rt::sv(uStrF::NStr0(w16.n1))));
         } else {
-          uManager::T(364, y, cc, rt::PStr<255>(rt::sv(uStrF::NStr0(w16.n0))));
+          uManager::T(346, y, cc, rt::PStr<255>(rt::sv(uStrF::NStr0(w16.n0))));
         }
       }
       cc = c_;
       if (w16.c0 != w16.c1) {
         cc = uptcgraph::LightGreen;
       }
+      if (col == 1 ? (Bool)w16.nat : w16.cway >= 0) {       // 1.0.39: the way to tax, yellow = set for this planet
+        const Bool own = col == 1 ? w16.nown : w16.cown;
+        uManager::T(450, y, own ? uptcgraph::Yellow : i == cur ? uptcgraph::White : uptcgraph::LightGray, rt::PStr<255>(rt::sv(WayShort[col == 1 ? w16.way : w16.cway])));
+      }
       if (w16.c0 != w16.c1) {
-        uManager::T(428, y, cc, rt::cat(rt::sv(uStrF::NStr0(w16.c0)), rt::lit("\032"), rt::sv(uStrF::NStr0(w16.c1))));
+        uManager::T(398, y, cc, rt::cat(rt::sv(uStrF::NStr0(w16.c0)), rt::lit("\032"), rt::sv(uStrF::NStr0(w16.c1))));
       } else {
-        uManager::T(428, y, cc, rt::PStr<255>(rt::sv(uStrF::NStr0(w16.c0))));
+        uManager::T(398, y, cc, rt::PStr<255>(rt::sv(uStrF::NStr0(w16.c0))));
       }
       if (w16.inc0 != w16.inc1) {
-        uManager::T(492, y, uAuxF::IIF(w16.inc1 > w16.inc0, uptcgraph::LightGreen, uptcgraph::LightRed), rt::cat(rt::sv(uStrF::NStr0(w16.inc0)), rt::lit("\032"), rt::sv(uStrF::NStr0(w16.inc1))));
+        uManager::T(512, y, uAuxF::IIF(w16.inc1 > w16.inc0, uptcgraph::LightGreen, uptcgraph::LightRed), rt::cat(rt::sv(uStrF::NStr0(w16.inc0)), rt::lit("\032"), rt::sv(uStrF::NStr0(w16.inc1))));
       } else {
-        uManager::T(492, y, c_, rt::PStr<255>(rt::sv(uStrF::NStr0(w16.inc0))));
+        uManager::T(512, y, c_, rt::PStr<255>(rt::sv(uStrF::NStr0(w16.inc0))));
       }
       s.len = 0;
       if (w16.f1 != w16.f0) {
@@ -2396,12 +2591,12 @@ void DrawPlanets(i16 top, i16 cur, i16 col, rt::PStr<255> note) {
           rt::sassign(s, rt::lit("="));
         }
       }
-      if (s.len > 7) {
+      if (s.len > 5) {
         uptcgraph::SetTextStyle(uptcgraph::SmallFont, uptcgraph::HorizDir, 4);
-        uManager::T(572, y - 1, c_, s);
+        uManager::T(uAuxF::Min(592, 630 - s.len * 9 / 2), y - 1, c_, s);
         uptcgraph::SetTextStyle(uptcgraph::DefaultFont, uptcgraph::HorizDir, 1);
       } else {
-        uManager::T(572, y, c_, s);
+        uManager::T(592, y, c_, s);
       }
     }
   }
@@ -2419,7 +2614,7 @@ void DrawPlanets(i16 top, i16 cur, i16 col, rt::PStr<255> note) {
       p = rt::nn(rt::nn(uVPAData::v.TTurn)->data)->planet[w17.id];
       rt::sassign(s, rt::cat(rt::sv(uStrF::NStr0(w17.id)), rt::lit(" "), rt::sv(uVPAData::PlName(w17.id, uAuxF::No))));
       if (w17.nat) {
-        uManager::TR(624, 324, uptcgraph::LightGray, w17.full ? rt::PStr<255>(rt::lit("max money, no growth left")) : uManager::WayName(w17.way, w17.startOf, uManager::pv.MF.rules.nStart, uManager::pv.MF.own[1][w17.id] > 0));
+        uManager::TR(624, 324, uptcgraph::LightGray, w17.full ? (w17.send > 0 ? rt::cat(rt::lit("max money, no growth left - send "), rt::sv(uStrF::NStr0(w17.send)), rt::lit(" clans")) : rt::PStr<255>(rt::lit("automatic: max money, no growth left"))) : w17.lim > 0 ? rt::PStr<255>(rt::sv(Why[w17.lim])) : w17.way >= uManager::MGrow && w17.send > 0 ? rt::cat(rt::sv(uManager::WayName(w17.way, 0, 0, w17.nown)), rt::lit(" - send "), rt::sv(uStrF::NStr0(w17.send)), rt::lit(" clans more")) : uManager::WayName(w17.way, w17.startOf, uManager::pv.MF.rules.nStart, w17.nown));
       }
       if (w17.kept) {
         uManager::T(16, 324, uptcgraph::White, rt::cat(rt::sv(s), rt::lit(" - by hand")));
@@ -2443,7 +2638,7 @@ void DrawPlanets(i16 top, i16 cur, i16 col, rt::PStr<255> note) {
             ++k;
           }
           if (!uManager::pv.MF.rules.nTax) {
-            uManager::T(16, 340, uptcgraph::LightGray, rt::PStr<255>(rt::lit("The rules say: no tax for natives (page 2).")));
+            uManager::T(16, 340, uptcgraph::LightGray, rt::PStr<255>(rt::lit("The rules say: no tax for natives (page N).")));
           } else if (k <= w17.look) {
             if (w17.h0 < 70) {
               rt::sassign(s, rt::cat(rt::lit("Happiness "), rt::sv(uStrF::NStr0(w17.h0)), rt::lit(" is low")));
@@ -2530,19 +2725,20 @@ void DrawPlanets(i16 top, i16 cur, i16 col, rt::PStr<255> note) {
   uManager::Keys(12, 436, rt::PStr<255>(rt::lit("\030\031")), rt::PStr<255>(rt::lit("planet")));
   uManager::Keys(100, 436, rt::PStr<255>(rt::lit("\033\032")), rt::PStr<255>(rt::lit("tax")));
   uManager::Keys(164, 436, rt::PStr<255>(rt::lit("Tab")), rt::PStr<255>(rt::lit("natives/colonists")));
-  uManager::Keys(348, 436, rt::PStr<255>(rt::lit("Space")), rt::PStr<255>(rt::lit("take/skip")));
-  uManager::Keys(484, 436, rt::PStr<255>(rt::lit("K")), rt::PStr<255>(rt::lit("f, m, d, by hand")));
+  // 1.0.40: changed by hand in this turn (h): Space gives the planet back
+  const Bool back = uManager::pv.PN > 0 && (*rt::nn(uManager::pv.PLA))[cur].hand && !(*rt::nn(uManager::pv.PLA))[cur].sel && !(*rt::nn(uManager::pv.PLA))[cur].kept;
+  uManager::Keys(348, 436, rt::PStr<255>(rt::lit("Space")), back ? rt::PStr<255>(rt::lit("automatic")) : rt::PStr<255>(rt::lit("take/skip")));
+  uManager::Keys(484, 436, rt::PStr<255>(rt::lit("K")), rt::PStr<255>(rt::lit("set this planet")));
   uManager::Keys(12, 450, rt::PStr<255>(rt::lit("A")), rt::PStr<255>(rt::lit("automatic/manual")));
-  uManager::Keys(176, 450, rt::PStr<255>(rt::lit("G T")), rt::PStr<255>(rt::lit("tax rules")));
-  uManager::Keys(324, 450, rt::PStr<255>(rt::lit("M")), rt::PStr<255>(rt::lit("map")));
-  uManager::Keys(380, 450, rt::PStr<255>(rt::lit("1-5")), rt::PStr<255>(rt::lit("rules")));
+  uManager::Keys(172, 450, rt::PStr<255>(rt::lit("Enter")), rt::PStr<255>(rt::lit("to the planet")));
+  uManager::Keys(340, 450, rt::PStr<255>(rt::lit("N C B o")), rt::PStr<255>(rt::lit("rules")));
   uManager::Keys(464, 450, rt::PStr<255>(rt::lit("F1")), rt::PStr<255>(rt::lit("help")));
-  uManager::Keys(532, 450, rt::PStr<255>(rt::lit("Esc")), rt::PStr<255>(rt::lit("leave")));
-  uManager::T(12, 464, uptcgraph::LightGreen, rt::PStr<255>(rt::lit("Enter")));
+  uManager::Keys(540, 450, rt::PStr<255>(rt::lit("Esc")), rt::PStr<255>(rt::lit("leave")));
+  uManager::T(12, 464, uptcgraph::LightGreen, rt::PStr<255>(rt::lit("S")));
   if (n > 0) {
-    uManager::T(60, 464, uptcgraph::LightGray, rt::PStr<255>(rt::lit("apply all \373")));
+    uManager::T(28, 464, uptcgraph::LightGray, rt::PStr<255>(rt::lit("save, all \373")));
   } else {
-    uManager::T(60, 464, uptcgraph::LightGray, rt::PStr<255>(rt::lit("save      ")));
+    uManager::T(28, 464, uptcgraph::LightGray, rt::PStr<255>(rt::lit("save      ")));
   }
   if (uManager::CodesDue()) {
     uManager::T(156, 464, uptcgraph::LightGray, rt::cat(rt::lit("and new friendly codes for "), rt::sv(uStrF::NStr0(uManager::CodesOpen())), rt::lit(" planets")));
@@ -2597,7 +2793,7 @@ void RaceInfo(Bool nat) {
 
 void Items(i16 page) {
   constexpr rt::SV W1 = rt::lit("Money now: tax at once. Max money: the most over the turns looked ahead.");
-  constexpr rt::SV W2 = rt::lit("Growth: 0% up to 100, then down to 70; growth+: a little below. T: one planet.");
+  constexpr rt::SV W2 = rt::lit("Growth: 0% up to 100, then to 70; growth+: when it would reach 100.");
   uManager::pv.ItN = 0;
   {
     auto& w19 = uManager::pv.MF.rules;
@@ -2612,6 +2808,10 @@ void Items(i16 page) {
       uManager::AddI(uManager::kTitle, rt::PStr<255>(rt::lit("HAPPINESS NEVER BELOW")), nullptr, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Natives that still grow")), &w19.nGrow, 30, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("Natives grow only at 70 or more; the plan counts what this growth brings.")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Natives at their limit")), &w19.nFull, 30, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("They do not grow any more. Below 40 there may be riots.")), rt::PStr<255>(rt::lit("")));
+      uManager::AddI(uManager::kTitle, rt::PStr<255>(rt::lit("MAX MONEY INSTEAD OF GROWTH")), nullptr, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
+      uManager::AddI(uManager::kBool, rt::PStr<255>(rt::lit("In desert and arctic")), &w19.xClim, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("Too few clans can live there to collect a high tax.")), rt::PStr<255>(rt::lit("")));
+      uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Government under")), &w19.xGov, 0, 200, 20, uAuxF::No, rt::PStr<255>(rt::lit("%")), rt::PStr<255>(rt::lit("Other planets stay near 100; the box on page P says how many clans to send.")), rt::PStr<255>(rt::lit("")));
+      uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Natives under")), &w19.xNat, 0, 30000, 100, uAuxF::No, rt::PStr<255>(rt::lit("K")), rt::PStr<255>(rt::lit("0 = never for this reason.")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kTitle, rt::PStr<255>(rt::lit("LIMITS")), nullptr, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Highest tax")), &w19.nMax, 0, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("%")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Each percent must bring at least")), &w19.nMin, 0, 50, 1, uAuxF::No, rt::PStr<255>(rt::lit(" MC")), rt::PStr<255>(rt::lit("For natives and colonists. 1 = every megacredit counts.")), rt::PStr<255>(rt::lit("")));
@@ -2623,8 +2823,8 @@ void Items(i16 page) {
       uManager::AddI(uManager::kBool, rt::PStr<255>(rt::lit("Tax colonists")), &w19.cTax, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("No: the colonists pay nothing.")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Only planets with at least")), &w19.cFrom, 0, 100000, 100, uAuxF::Yes, rt::PStr<255>(rt::lit(" clans")), rt::PStr<255>(rt::lit("Small colonies pay little and should grow.")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Start phase of every new planet")), &w19.cStart, 0, 100, 1, uAuxF::No, rt::PStr<255>(rt::lit(" turns")), rt::PStr<255>(rt::lit("Counted from the turn the planet became yours. 0 = no start phase.")), rt::PStr<255>(rt::lit("")));
-      uManager::AddI(uManager::kWay, rt::PStr<255>(rt::lit("Way to tax in the start phase")), &w19.cSM, 0, 3, 1, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(W1), rt::PStr<255>(rt::lit("Growth: 0% up to 100, then down to 70; growth+: a little below. T: one planet.")));
-      uManager::AddI(uManager::kWay, rt::PStr<255>(rt::lit("Way to tax later")), &w19.cMeth, 0, 3, 1, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(W1), rt::PStr<255>(rt::lit("Growth: 0% up to 100, then down to 70; growth+: a little below. T: one planet.")));
+      uManager::AddI(uManager::kWay, rt::PStr<255>(rt::lit("Way to tax in the start phase")), &w19.cSM, 0, 3, 1, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(W1), rt::PStr<255>(rt::lit("Growth: 0% up to 100, then to 70; growth+: when it would reach 100.")));
+      uManager::AddI(uManager::kWay, rt::PStr<255>(rt::lit("Way to tax later")), &w19.cMeth, 0, 3, 1, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(W1), rt::PStr<255>(rt::lit("Growth: 0% up to 100, then to 70; growth+: when it would reach 100.")));
       uManager::AddI(uManager::kTitle, rt::PStr<255>(rt::lit("HAPPINESS NEVER BELOW")), nullptr, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Colonists that still grow")), &w19.cGrow, 30, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("Colonists grow only at 70 or more.")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Colonists at their limit")), &w19.cFull, 30, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("They do not grow any more. Below 40 there may be riots.")), rt::PStr<255>(rt::lit("")));
@@ -2647,6 +2847,10 @@ void Items(i16 page) {
         uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("       number of mines")), &w19.bM, 0, 250, 5, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
       }
       uManager::AddI(uManager::kAll, rt::PStr<255>(rt::lit("       defense posts")), &w19.bD, 0, 100, 1, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
+      uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("In proportion: factories")), &w19.bRF, 0, 9, 1, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("0 = first the factories, then the mines. 2 and 1: two factories per mine.")), rt::PStr<255>(rt::lit("Without the money for both, no more defense posts are built.")));
+      if (w19.bRF > 0) {
+        uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("               mines")), &w19.bRM, 1, 9, 1, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
+      }
       uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Few of them where natives pay for 1% at least")), &w19.bRich, 0, 1000, 10, uAuxF::No, rt::PStr<255>(rt::lit(" MC")), rt::PStr<255>(rt::lit("200 factories and mines cost about 1% tax. From this money on only as many are")), rt::PStr<255>(rt::lit("built (after \"First\") as cost no percent. 0 = off.")));
       uManager::AddI(uManager::kTitle, rt::PStr<255>(rt::lit("MONEY")), nullptr, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Leave on the planet at least")), &w19.bLeave, 0, 30000, 50, uAuxF::Yes, rt::PStr<255>(rt::lit(" MC")), rt::PStr<255>(rt::lit("Money and supplies together. Keep something for ships.")), rt::PStr<255>(rt::lit("")));
@@ -2658,7 +2862,7 @@ void Items(i16 page) {
     }
     case 5: {
       uManager::AddI(uManager::kTitle, rt::PStr<255>(rt::lit("FRIENDLY CODES")), nullptr, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
-      uManager::AddI(uManager::kBool, rt::PStr<255>(rt::lit("New random codes each turn")), &w19.fNew, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("Once a turn: automatic at the start, manual with Enter on page 1.")), rt::PStr<255>(rt::lit("Planets by hand keep their code.")));
+      uManager::AddI(uManager::kBool, rt::PStr<255>(rt::lit("New random codes each turn")), &w19.fNew, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("Once a turn: automatic at the start, manual with S (save).")), rt::PStr<255>(rt::lit("Planets by hand keep their code.")));
       uManager::AddI(uManager::kText, rt::PStr<255>(rt::lit("Never change")), &w19.fList, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("Enter: edit. \? = any sign, # = any digit, blanks between the codes.")), rt::PStr<255>(rt::lit("Special codes (FCODES.TXT) are never changed or made anyway.")));
       uManager::AddI(uManager::kInfo, rt::PStr<255>(rt::lit("Planets that get a new code")), nullptr, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
       break;
@@ -2853,17 +3057,18 @@ void DrawRules(i16 page, i16 cur, i32 before, const rt::PStr<255>& note) {
     uManager::T(16, 411, uptcgraph::LightGray, rt::PStr<255>(rt::sv(uManager::pv.It[cur].h2)));
   }
   uManager::Keys(12, 436, rt::PStr<255>(rt::lit("\030\031")), rt::PStr<255>(rt::lit("line")));
-  uManager::Keys(100, 436, rt::PStr<255>(rt::lit("\033\032")), rt::PStr<255>(rt::lit("change")));
-  uManager::Keys(188, 436, rt::PStr<255>(rt::lit("1-5")), rt::PStr<255>(rt::lit("page")));
-  uManager::Keys(276, 436, rt::PStr<255>(rt::lit("D")), rt::PStr<255>(rt::lit("use for new games")));
-  uManager::Keys(436, 436, rt::PStr<255>(rt::lit("I")), rt::PStr<255>(rt::lit("import randmax.ini")));
+  uManager::Keys(84, 436, rt::PStr<255>(rt::lit("\033\032")), rt::PStr<255>(rt::lit("change")));
+  uManager::Keys(172, 436, rt::PStr<255>(rt::lit("P N C B o")), rt::PStr<255>(rt::lit("page")));
+  uManager::Keys(300, 436, rt::PStr<255>(rt::lit("D")), rt::PStr<255>(rt::lit("use for new games")));
+  uManager::Keys(468, 436, rt::PStr<255>(rt::lit("I")), rt::PStr<255>(rt::lit("import randmax.ini")));
   if (page == 5) {
-    uManager::Keys(12, 450, rt::PStr<255>(rt::lit("R")), rt::PStr<255>(rt::lit("new codes with the next Enter on page 1")));
+    uManager::Keys(12, 450, rt::PStr<255>(rt::lit("R")), rt::PStr<255>(rt::lit("new codes with the next S (save)")));
   }
   uManager::T(12, 464, uptcgraph::LightGreen, rt::PStr<255>(rt::lit("Enter")));
   uManager::T(60, 464, uptcgraph::LightGray, rt::PStr<255>(rt::lit("to the planets")));
   uManager::Keys(204, 464, rt::PStr<255>(rt::lit("Esc")), rt::PStr<255>(rt::lit("leave, nothing changed")));
-  uManager::Keys(436, 464, rt::PStr<255>(rt::lit("F1")), rt::PStr<255>(rt::lit("help")));
+  uManager::Keys(436, 464, rt::PStr<255>(rt::lit("S")), rt::PStr<255>(rt::lit("save")));
+  uManager::Keys(516, 464, rt::PStr<255>(rt::lit("F1")), rt::PStr<255>(rt::lit("help")));
   if (!rt::empty(note)) {
     uScreen::Clear(12, 464, 631, 471);
     uManager::T(12, 464, uptcgraph::Yellow, rt::copy(rt::sv(note), 1, 77));
@@ -2990,7 +3195,7 @@ struct ManagerPages_F {
     col = 1;
     top = 1;
     rc = 1;
-    if (!(uManager::pv.Resume && uManager::pv.ResTurn == uVPAData::v.turn && uManager::pv.PLA != nullptr && uManager::pv.PN > 0)) {
+    if (!(uManager::pv.Resume && uManager::pv.ResTurn == uVPAData::v.turn && uManager::pv.PLA != nullptr && uManager::pv.PN > 0 && BackAgain())) {
       uManager::MakePlans();
       uManager::pv.CurP = 1;
     }
@@ -3018,10 +3223,22 @@ struct ManagerPages_F {
       uMouse::UnlockScreen();
       note.len = 0;
       k = uKeyboard::ReadKey();
+      switch (k) {                                         // 1.0.40: letters for the pages, the numbers still work
+      case 112: case 80: k = 49; break;
+      case 110: case 78: k = 50; break;
+      case 99: case 67: k = 51; break;
+      case 98: case 66: k = 52; break;
+      case 111: case 79: k = 53; break;
+      }
       switch (k) {
       case 27: {
         uManager::pv.MF = sv;
         uManager::pv.Rnd = uAuxF::No;
+        done = uAuxF::Yes;
+        break;
+      }
+      case 115: case 83: {
+        uManager::Apply();
         done = uAuxF::Yes;
         break;
       }
@@ -3036,7 +3253,13 @@ struct ManagerPages_F {
       }
       case 15104: {
         i = uScreen::c.helpscr;
-        uScreen::c.helpscr = uManager::HelpMgr;
+        switch (page) {
+        case 2: uScreen::c.helpscr = uManager::HelpMgrN; break;
+        case 3: uScreen::c.helpscr = uManager::HelpMgrC; break;
+        case 4: uScreen::c.helpscr = uManager::HelpMgrB; break;
+        case 5: uScreen::c.helpscr = uManager::HelpMgrO; break;
+        default: uScreen::c.helpscr = uManager::HelpMgr; break;
+        }
         uptcgraph::ClearDevice();
         uScreen::Help();
         uScreen::c.helpscr = i;
@@ -3093,7 +3316,7 @@ struct ManagerPages_F {
           case 32: {
             if (uManager::pv.PN > 0) {
               if ((*rt::nn(uManager::pv.PLA))[cur].kept) {
-                rt::sassign(note, rt::lit("By hand: K, K, Enter gives the planet back to the automatic."));
+                rt::sassign(note, rt::lit("By hand: K, K, Enter, then S gives the planet back to the automatic."));
               } else {
                 i = (*rt::nn(uManager::pv.PLA))[cur].id;
                 if ((*rt::nn(uManager::pv.PLA))[cur].hand && !(*rt::nn(uManager::pv.PLA))[cur].sel) {
@@ -3116,10 +3339,11 @@ struct ManagerPages_F {
             }
             break;
           }
+          case 103: case 71: case 116: case 84:             // 1.0.39: G and T are in the window of K now
           case 107: case 75: {
             if (uManager::pv.PN > 0) {
               auto& w24 = (*rt::nn(uManager::pv.PLA))[cur];
-              if (AskWants(w24.id, 134, 140)) {
+              if (AskWants(w24.id, 122, 120)) {
                 uManager::pv.Take[w24.id] = uAuxF::Yes;
                 uManager::PlanOne(w24.id, w24);
                 w24.sel = uManager::Open_(w24) && !w24.stay;
@@ -3137,36 +3361,12 @@ struct ManagerPages_F {
             }
             break;
           }
-          case 103: case 71: {
+          case 109: case 77: case 13: {                     // 1.0.40: Enter goes to the planet, S saves
             if (uManager::pv.PN > 0) {
-              auto& w25 = (*rt::nn(uManager::pv.PLA))[cur];
-              i = w25.id;
-              const i16 kind = w25.nat && col == 1 ? 1 : 5;
-              uManager::pv.MF.own[kind][i] = (uManager::pv.MF.own[kind][i] + 1) % 5;
-              uManager::PlanOne(i, w25);
-              w25.sel = uManager::Open_(w25) && !w25.stay;
-              if (uManager::pv.MF.own[kind][i] == 0) {
-                rt::sassign(note, rt::cat(kind == 1 ? rt::PStr<255>(rt::lit("Natives here: ")) : rt::PStr<255>(rt::lit("Colonists here: ")), rt::lit("way to tax by the general rules.")));
-              } else {
-                rt::sassign(note, rt::cat(kind == 1 ? rt::PStr<255>(rt::lit("Natives only here: ")) : rt::PStr<255>(rt::lit("Colonists only here: ")), rt::sv(uManager::pc.Way_[uManager::pv.MF.own[kind][i] - 1]), rt::lit(".")));
+              if (!uVPAData::v.SimActive) {
+                uManager::SaveF();                         // what was set with K or in the rules
               }
-              uManager::CountSums();
-            }
-            break;
-          }
-          case 116: case 84: {
-            if (uManager::pv.PN > 0) {
-              auto& w25 = (*rt::nn(uManager::pv.PLA))[cur];
-              if (AskTaxRules(w25.id, 114, 120)) {
-                uManager::PlanOne(w25.id, w25);
-                w25.sel = uManager::Open_(w25) && !w25.stay;
-                uManager::CountSums();
-              }
-            }
-            break;
-          }
-          case 109: case 77: {
-            if (uManager::pv.PN > 0) {
+              Leave();
               uManager::pv.Resume = uAuxF::Yes;
               uManager::pv.ResTurn = uVPAData::v.turn;
               uManager::pv.CurP = cur;
@@ -3174,11 +3374,6 @@ struct ManagerPages_F {
               uScreen::c.ForceKey = 13;
               done = uAuxF::Yes;
             }
-            break;
-          }
-          case 13: {
-            uManager::Apply();
-            done = uAuxF::Yes;
             break;
           }
           }
@@ -3225,7 +3420,7 @@ struct ManagerPages_F {
           case 114: case 82: {
             if (page == 5) {
               uManager::pv.Rnd = uAuxF::Yes;
-              rt::sassign(note, rt::cat(rt::lit("New codes for "), rt::sv(uStrF::NStr0(uManager::CodesOpen())), rt::lit(" planets with Enter on page 1.")));
+              rt::sassign(note, rt::cat(rt::lit("New codes for "), rt::sv(uStrF::NStr0(uManager::CodesOpen())), rt::lit(" planets with S (save).")));
             }
             break;
           }
@@ -3262,6 +3457,10 @@ struct ManagerPages_F {
     }
     uptcgraph::ClearDevice();
     uScreen::DrawRightScreen();
+    if (uScreen::c.ForceKey != 13 && uVPAData::c.lock != 0) {
+      uVPAData::c.force = uVPAData::c.lock;                // 1.0.39: the planet or ship at the right again, all of it
+      uScreen::c.ForceKey = 13;
+    }
     uScreen::c.ch = 2;
     uScreen::MouseOn();
   }
@@ -3348,8 +3547,23 @@ Bool AskTaxRules(i16 id, i16 x, i16 y) {
 // --------------------------------------------------------------- K: one planet
 // what the automatic does on this planet and what stays as you say; Yes = something was changed
 Bool AskWants(i16 id, i16 x, i16 y) {
-  constexpr int BW = 372, BH = 164;
-  static const char* const Name[6] = {"", "Factories", "Mines", "Defense posts", "Tax natives", "Tax colonists"};
+  // 1.0.39: also the way to tax (rows 6 and 7): one window for all, the same on page 1 of Alt-R and at the planet
+  constexpr int BW = 396, BH = 200, WN = 6, WC = 7;
+  static const char* const Name[8] = {"", "Factories", "Mines", "Defense posts", "Tax natives", "Tax colonists", "Way to tax natives", "Way to tax colonists"};
+  static const i8 Next[5] = {4, 0, 1, 2, 3}, Prev[5] = {1, 2, 3, 4, 0};      // 0 = automatic, 4 growth+, 3 growth, 2 max MC, 1 MC now
+  i8 before[9];
+  for (i16 k = 1; k <= 8; ++k) before[k] = uManager::pv.MF.own[k][id];
+  i16 autoWay[2];                                          // what the automatic takes now
+  {
+    uManager::TPlan q;
+    const i8 a = before[1], c = before[5];
+    uManager::pv.MF.own[1][id] = uManager::pv.MF.own[5][id] = 0;
+    uManager::PlanOne(id, q);
+    uManager::pv.MF.own[1][id] = a;
+    uManager::pv.MF.own[5][id] = c;
+    autoWay[0] = q.nat ? q.way : -1;
+    autoWay[1] = q.cway;
+  }
   uVPAData::PRec* p = rt::nn(rt::nn(uVPAData::v.TTurn)->data)->planet[id];
   i16 v[6], now[6], most[6];
   Bool keep = uManager::pv.MF.keep[id];
@@ -3395,14 +3609,32 @@ Bool AskWants(i16 id, i16 x, i16 y) {
       else if (v[w] == WAll) T(x + 232, ly, uptcgraph::Yellow, rt::PStr<255>(rt::lit("all")));
       else T(x + 232, ly, uptcgraph::Yellow, str(std::to_string(v[w]) + (w > 3 ? "%" : "") + (typing && w == cur ? "_" : "")));
     }
-    Keys(x + 8, y + 114, rt::PStr<255>(rt::lit("0-9 \033\032")), rt::PStr<255>(rt::lit("number")));
-    Keys(x + 136, y + 114, rt::PStr<255>(rt::lit("A")), rt::PStr<255>(rt::lit("automatic")));
-    Keys(x + 240, y + 114, rt::PStr<255>(rt::lit("S")), rt::PStr<255>(rt::lit("stays as it is")));
-    Keys(x + 8, y + 128, rt::PStr<255>(rt::lit("M")), rt::PStr<255>(rt::lit("all (maximum)")));
-    Keys(x + 136, y + 128, rt::PStr<255>(rt::lit("K")), rt::PStr<255>(rt::lit("planet by hand/automatic")));
-    T(x + 8, y + 146, uptcgraph::LightGreen, rt::PStr<255>(rt::lit("Enter")));
-    T(x + 56, y + 146, uptcgraph::LightGray, rt::PStr<255>(rt::lit("take it, for all turns")));
-    Keys(x + 256, y + 146, rt::PStr<255>(rt::lit("Esc")), rt::PStr<255>(rt::lit("no change")));
+    for (i16 w = WN; w <= WC; ++w) {
+      const i16 ly = y + 24 + w * 14;
+      if (w == cur) {
+        uptcgraph::SetFillStyle(uptcgraph::SolidFill, uptcgraph::Blue);
+        uptcgraph::Bar(x + 4, ly - 3, x + BW - 4, ly + 9);
+      }
+      const i16 own = uManager::pv.MF.own[w == WN ? 1 : 5][id], a = autoWay[w - WN];
+      const Bool idle = (w == WN && !nat) || keep || v[w == WN ? wNat : wCol] != WAuto;      // the tax is fixed
+      T(x + 8, ly, idle ? uptcgraph::DarkGray : uptcgraph::White, str(Name[w]));
+      if (w == WN && !nat) T(x + 232, ly, uptcgraph::DarkGray, rt::PStr<255>(rt::lit("no natives")));
+      else if (idle) T(x + 232, ly, uptcgraph::DarkGray, rt::PStr<255>(rt::lit("tax is fixed")));
+      else if (own > 0) T(x + 232, ly, uptcgraph::Yellow, rt::PStr<255>(rt::sv(WayShort[own - 1])));
+      else {
+        T(x + 232, ly, uptcgraph::LightGreen, rt::PStr<255>(rt::lit("automatic")));
+        if (a >= 0) T(x + 312, ly, uptcgraph::LightGray, rt::PStr<255>(rt::sv(WayShort[a])));
+      }
+    }
+    Keys(x + 8, y + 142, rt::PStr<255>(rt::lit("0-9 \033\032")), rt::PStr<255>(rt::lit("change")));
+    Keys(x + 136, y + 142, rt::PStr<255>(rt::lit("A")), rt::PStr<255>(rt::lit("automatic")));
+    Keys(x + 256, y + 142, rt::PStr<255>(rt::lit("S")), rt::PStr<255>(rt::lit("stays as it is")));
+    Keys(x + 8, y + 156, rt::PStr<255>(rt::lit("M")), rt::PStr<255>(rt::lit("maximum")));
+    Keys(x + 136, y + 156, rt::PStr<255>(rt::lit("K")), rt::PStr<255>(rt::lit("all by hand")));
+    Keys(x + 256, y + 156, rt::PStr<255>(rt::lit("T")), rt::PStr<255>(rt::lit("more tax rules")));
+    T(x + 8, y + 180, uptcgraph::LightGreen, rt::PStr<255>(rt::lit("Enter")));
+    T(x + 56, y + 180, uptcgraph::LightGray, rt::PStr<255>(rt::lit("take it, for all turns")));
+    Keys(x + 256, y + 180, rt::PStr<255>(rt::lit("Esc")), rt::PStr<255>(rt::lit("no change")));
     uMouse::UnlockScreen();
     const u16 k = uKeyboard::ReadKey();
     const Bool was = typing;
@@ -3415,11 +3647,40 @@ Bool AskWants(i16 id, i16 x, i16 y) {
       }
       v[cur] = n;
     };
-    const i16 val = keep || v[cur] == WAuto || v[cur] == WStay ? now[cur] : v[cur] == WAll ? most[cur] : v[cur];
+    auto way = [&](i16 n) {                                // a way set here: the tax itself is automatic then
+      if (cur == WN && !nat) return;
+      const i16 tax = cur == WN ? wNat : wCol;
+      if (keep) {
+        keep = uAuxF::No;
+        for (i16 w = 1; w <= 5; ++w) v[w] = WStay;
+      }
+      v[tax] = WAuto;
+      uManager::pv.MF.own[cur == WN ? 1 : 5][id] = (i8)n;
+    };
+    if (cur >= WN) {
+      const i8 o = uAuxF::Max(0, uAuxF::Min(4, uManager::pv.MF.own[cur == WN ? 1 : 5][id]));
+      const Bool idle = keep || v[cur == WN ? wNat : wCol] != WAuto;
+      if (k == 19712 || k == 19200) {
+        way(idle ? o : k == 19712 ? Next[o] : Prev[o]);
+        continue;
+      }
+      if (k == 97 || k == 65 || k == 21248 || k == 8) {
+        way(0);
+        continue;
+      }
+      if (k == 115 || k == 83 || (k >= 48 && k <= 57)) {
+        continue;
+      }
+    }
+    const i16 val = cur > 5 ? 0 : keep || v[cur] == WAuto || v[cur] == WStay ? now[cur] : v[cur] == WAll ? most[cur] : v[cur];
     switch (k) {
-    case 27: return uAuxF::No;
+    case 27:
+      for (i16 n = 1; n <= 8; ++n) uManager::pv.MF.own[n][id] = before[n];
+      return uAuxF::No;
+    case 116: case 84: AskTaxRules(id, uAuxF::Max(4, x - 8), y); break;
     case 13: {
       Bool chg = keep != (Bool)uManager::pv.MF.keep[id];
+      for (i16 n = 1; n <= 8; ++n) chg = chg || uManager::pv.MF.own[n][id] != before[n];
       uManager::pv.MF.keep[id] = keep;
       for (i16 w = 1; w <= 5; ++w) {
         const i16 n = keep ? (i16)WAuto : v[w];
@@ -3428,8 +3689,8 @@ Bool AskWants(i16 id, i16 x, i16 y) {
       }
       return chg;
     }
-    case 18432: cur = cur > 1 ? cur - 1 : 5; break;
-    case 20480: case 9: cur = cur < 5 ? cur + 1 : 1; break;
+    case 18432: cur = cur > 1 ? cur - 1 : WC; break;
+    case 20480: case 9: cur = cur < WC ? cur + 1 : 1; break;
     case 19200: set(uAuxF::Max(0, val - 1)); break;
     case 19712: set(uAuxF::Min(cur > 3 ? 100 : 999, val + 1)); break;
     case 8: if (was && v[cur] >= 10) { v[cur] /= 10; typing = uAuxF::Yes; } else set(WAuto); break;
@@ -3451,6 +3712,23 @@ Bool AskWants(i16 id, i16 x, i16 y) {
 }
 
 // K on the planet screen: sets the values and carries them out at once
+// for the planet screen: the way natives are taxed here; own = set for this planet.  Empty = no natives, or nothing is planned
+rt::PStr<255> MgrWay(i16 pid, Bool& own) {
+  own = uAuxF::No;
+  if (pid < 1 || pid > uVPAData::NUM_PLANETS || uVPAData::v.turn != uVPAData::c.today || uVPAData::v.SimActive || uVPAData::c.Race[uVPAData::v.player] == 12 || !uManager::MgrOn() || !uManager::OwnPlanet(pid)) {
+    return rt::PStr<255>(rt::lit(""));
+  }
+  if (uManager::pv.MF.keep[pid] || !uManager::pv.MF.rules.auto_) {
+    return rt::PStr<255>(rt::lit("by hand"));
+  }
+  if (!uManager::pv.MF.rules.nTax) {
+    return rt::PStr<255>(rt::lit(""));
+  }
+  uManager::TPlan q;
+  uManager::PlanOne(pid, q);
+  own = q.nown;
+  return q.nat ? rt::PStr<255>(rt::sv(WayShort[q.way])) : rt::PStr<255>(rt::lit(""));
+}
 void MgrEdit(i16 pid) {
   uVPAData::CloneKeep keep;
   if ((pid < 1 || pid > uVPAData::NUM_PLANETS) || uVPAData::SimBlock() || uVPAData::c.Race[uVPAData::v.player] == 12) {
@@ -3461,7 +3739,7 @@ void MgrEdit(i16 pid) {
     return;
   }
   uMouse::c.MouseDisabled = true;
-  const Bool chg = AskWants(pid, uAuxF::Max(4, uScreen::SCX - 186), 150);
+  const Bool chg = AskWants(pid, uAuxF::Max(4, uScreen::SCX - 198), 130);
   uMouse::c.MouseDisabled = false;
   if (!chg) {
     return;

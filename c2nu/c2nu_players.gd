@@ -220,6 +220,152 @@ func pl_profile(name: String, race: Variant, today: String) -> Array:
 	return l
 
 
+# GodPlanets 1.0.35: who came and went in a game (public /game/loadevents): [turn, "in" | "out", name, slot, account]; oldest first.
+# Kinds: 3 joined, 8 resigned, 10 dropped, 7 a slot is dead.  Very old games have no "joined"
+func pl_events(gid: Variant) -> Variant:
+	var r: Variant = pl_get("/game/loadevents?gameid=" + S(gid))
+	if r == null or not is_array(r.get("events")):
+		return null
+	var t := []
+	for e: Variant in r["events"]:
+		if not is_hash(e):
+			continue
+		var k := I(O(e.get("eventtype"), 0))
+		var w := m(S(e.get("description")), "^(.*?) has (?:joined|resigned|been dropped)")
+		if k == 7:
+			t.append([I(O(e.get("turn"), 0)), "dead", "", I(O(e.get("playerid"), 0)), 0, I(O(e.get("id"), 0))])
+		elif (k == 3 or k == 8 or k == 10) and w != null:
+			t.append([I(O(e.get("turn"), 0)), "in" if k == 3 else "out", w.get_string(1), I(O(e.get("playerid"), 0)), I(O(e.get("accountid"), 0)), I(O(e.get("id"), 0))])
+	return sort_stable(t, func(a: Array, b: Array) -> int: return a[5] - b[5])
+
+
+# the turns in which a player was in the game: [[from, to], ...]
+func pl_stay(ev: Array, name: String, last: int) -> Array:
+	var t := []
+	var slot := 0
+	var from := 0
+	for e: Array in ev:
+		if e[1] == "in" and e[2].to_lower() == name.to_lower():
+			from = maxi(e[0], 1)
+			slot = e[3]
+		elif (e[1] == "out" and e[2].to_lower() == name.to_lower()) or (e[1] == "dead" and slot > 0 and e[3] == slot):
+			if e[0] > 1:                 # before the start he only looked in
+				t.append([maxi(from, 1), e[0]])
+			from = 0
+			slot = 0
+	if slot > 0 and last >= from:
+		t.append([from, last])
+	elif t.is_empty() and not ev.any(func(e: Array) -> bool: return e[2].to_lower() == name.to_lower()):
+		t.append([1, last])              # nothing known about him: from start to end
+	return t
+
+
+# "together A B": the turns in which both were in their common games; asked for in VPA64 (P, W, T).  Games already asked
+# for are not fetched again: VPA64TURNS.INI keeps them
+func do_together(a: String, b: String) -> void:
+	var pairs := read_file("VPA64PAIRS.INI") if file_exists("VPA64PAIRS.INI") else ""
+	var old := read_file("VPA64TURNS.INI") if file_exists("VPA64TURNS.INI") else ""
+	var names := {}
+	var games := []
+	for l: String in split_("\\r?\\n", pairs):
+		var r := m(l, "^name\\.(\\w+) = (.*)$")
+		if r != null:
+			names[r.get_string(1)] = r.get_string(2)
+		r = m(l, "^(\\w+)\\.(\\w+)\\.\\d+ = (\\d+)\\|(\\d+),")
+		if r != null and ((r.get_string(1) == a and r.get_string(2) == b) or (r.get_string(1) == b and r.get_string(2) == a)):
+			games.append([r.get_string(4), r.get_string(3).to_int()])
+	if games.is_empty() or not names.has(a) or not names.has(b):
+		die_("No games of %s and %s in VPA64PAIRS.INI\n" % [a, b])
+		return
+	var key := "%s.%s." % [names[a].to_lower(), names[b].to_lower()]
+	var yek := "%s.%s." % [names[b].to_lower(), names[a].to_lower()]
+	var add := ""
+	var n := 0
+	for g: Array in games:
+		if old.contains("\n" + key + g[0] + " = ") or old.contains("\n" + yek + g[0] + " = "):
+			continue
+		n += 1
+		if n > 60:
+			break
+		if n > 1:
+			sleep_(1)
+		out("Game %s...\n" % g[0])
+		var ev: Variant = pl_events(g[0])
+		if dead:
+			return
+		if ev == null:
+			continue
+		var last: int = g[1]
+		for e: Array in ev:
+			last = maxi(last, e[0])
+		var both := 0
+		var sa := pl_stay(ev, names[a], last)
+		var sb := pl_stay(ev, names[b], last)
+		for x: Array in sa:
+			for y: Array in sb:
+				both += maxi(0, mini(x[1], y[1]) - maxi(x[0], y[0]) + 1)
+		add += key + g[0] + " = %d,%d" % [both, last] + NL
+	var f := open_write("VPA64TURNS.INI")
+	if f == null:
+		die_("Cannot write VPA64TURNS.INI: %s\n" % strerror())
+		return
+	f.p(old if old != "" else "; turns in which two players were in a game together: name.name.game = turns,turns of the game" + NL)
+	f.p(add)
+	f.close()
+	out("VPA64TURNS.INI written.\n")
+
+
+# VPA64PAIRS.INI: the games of every pair, and the players who have left this game
+func pl_write_pairs(rst: Dictionary, parsed_reply: Variant, sec: Array, hist: Dictionary, gid: Variant) -> void:
+	var o := ["; games that two players have had together - written by c2nu.pl %s players" % VERSION, "[NAMES]"]
+	var who := []                        # [key, name, history]
+	for s: Array in sec:
+		if hist.has(s[0]):
+			who.append([S(pl_key(parsed_reply, s[0])), S(s[1][0]).trim_prefix("Name = "), hist[s[0]]])
+	var here := sec.map(func(s: Array) -> String: return S(s[1][0]).trim_prefix("Name = ").to_lower())
+	var gone := {}
+	var ev: Variant = pl_events(gid) if T(gid) and not who.is_empty() else null
+	for e: Array in (ev if ev != null else []):
+		if e[1] == "out" and e[0] > 1 and e[4] > 0 and not here.has(e[2].to_lower()):
+			gone[e[2]] = e
+		elif e[1] == "in":
+			gone.erase(e[2])
+	var n := 0
+	var left := []
+	for name: String in gone:
+		n += 1
+		if n > 9:
+			break
+		sleep_(1)
+		out("Former player %s...\n" % name)
+		var h: Variant = pl_get("/account/history?accountid=" + str(gone[name][4]))
+		if dead:
+			return
+		var p: Variant = asearch(G(rst, "players"), "id", gone[name][3])
+		who.append(["x%d" % n, pl_clean(name), h["history"] if h != null and is_array(h.get("history")) else []])
+		left.append("x%d = %s,%d" % [n, S(pl_key(parsed_reply, gone[name][3])) if p != null else "0", gone[name][0]])
+	for w: Array in who:
+		o.append("name.%s = %s" % [w[0], w[1]])
+	o.append_array(["; former player = number of his successor or 0, turn in which he left", "[FORMER]"])
+	o.append_array(left)
+	o.append_array(["; a.b.n = turn|game,year,state,race of a,place of a,race of b,place of b,players,name", "[PAIRS]"])
+	for i in who.size():
+		for k in range(i + 1, who.size()):
+			var turn := {}
+			for e: Variant in who[k][2]:
+				var g: Dictionary = e["game"] if is_hash(G(e, "game")) else {}
+				turn[S(O(O(G(e, "gameid"), g.get("id")), 0))] = I(O(g.get("turn"), 0))
+			var t := pl_together(who[i][2], who[k][2], gid)
+			for q in mini(t.size(), 99):
+				o.append("%s.%s.%d = %d|%s" % [who[i][0], who[k][0], q + 1, turn.get(split_(",", t[q])[0], 0), t[q]])
+	var f := open_write("VPA64PAIRS.INI")
+	if f == null:
+		out("WARNING: cannot write VPA64PAIRS.INI: %s\n" % strerror())
+		return
+	f.p(join_(NL, o) + NL)
+	f.close()
+
+
 func do_players() -> void:
 	var parsed_reply: Variant = json_parse(read_file(opt_rst))
 	if dead:
@@ -298,3 +444,4 @@ func do_players() -> void:
 	f.p(join_(NL, o) + NL)
 	f.close()
 	out("VPA64PLAYERS.INI written.\n")
+	pl_write_pairs(rst, parsed_reply, sec, hist, gid)       # GodPlanets 1.0.35

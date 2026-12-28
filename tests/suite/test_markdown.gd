@@ -61,6 +61,29 @@ func _initialize() -> void:
 	var hl: Dictionary = MarkdownBBCode.convert("Ein Planet, zwei planeten.", 17, "planet")
 	_check(String(hl.bbcode).count("[bgcolor") == 2, "search highlight")
 
+	# 1.0.35: the menus of the tips and the codes: every link finds its heading; every code of FCODES.TXT is explained
+	for f: String in ["TIPPS.md", "TIPS.md", "CODES_DE.md", "CODES_EN.md"]:
+		var md := FileAccess.get_file_as_string("res://suite/guide/" + f)
+		var hs: Array = MarkdownBBCode.convert(md, 17).headings.map(func(h: Dictionary) -> String: return MarkdownBBCode.slug(h.text))
+		var bad := []
+		for m: RegExMatch in RegEx.create_from_string("\\]\\(#([^)]+)\\)").search_all(md):
+			if not hs.has(m.get_string(1)):
+				bad.append(m.get_string(1))
+		_check(hs.size() > 5 and bad.is_empty(), "%s: links find their headings %s" % [f, bad])
+		if not f.begins_with("CODES"):
+			continue
+		var known := {}
+		for m: RegExMatch in RegEx.create_from_string("`([^` ]{3})`(?: … `([^` ]{3})`)?").search_all(md):
+			known[m.get_string(1).to_lower()] = true
+			if m.get_string(2) != "":
+				for d in 10:
+					known[m.get_string(1).left(2).to_lower() + str(d)] = true
+		var missing := []
+		for l: String in FileAccess.get_file_as_string("res://vpa64/FCODES.TXT").split("\n"):
+			if l.length() > 4 and l[0] != ";" and l[3] == "," and not known.has(l.left(3).to_lower()):
+				missing.append(l.left(3))
+		_check(missing.is_empty(), "%s: all codes of FCODES.TXT %s" % [f, missing])
+
 	print("== GuideView")
 	await process_frame
 	var g: Control = load("res://suite/scripts/guide_view.gd").new()
@@ -77,6 +100,18 @@ func _initialize() -> void:
 	g._on_toc_id(10)
 	await process_frame
 	_check(g._text.get_v_scroll_bar().value > 0, "TOC jump scrolls")
+	g.open("res://suite/guide/TIPPS.md", "res://suite/guide/TIPS.md")
+	await process_frame
+	await process_frame
+	g._on_meta_clicked("#empire")
+	await process_frame
+	var at: float = g._text.get_v_scroll_bar().value
+	g._on_meta_clicked("#allgemein")
+	await process_frame
+	_check(at > 500 and g._text.get_v_scroll_bar().value < at / 3.0, "links in the page jump (%d, %d)" % [at, g._text.get_v_scroll_bar().value])
+	g.open(PKG + "LIESMICH.md", PKG + "README.md")
+	await process_frame
+	await process_frame
 	g._find("planets.nu", true)
 	await process_frame
 	await process_frame

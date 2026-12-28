@@ -3,6 +3,8 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 // If a copy of the MPL was not distributed with this file, You can obtain one at
 // https://mozilla.org/MPL/2.0/.
+#include <algorithm>
+#include <cmath>
 #include "Simul.h"
 #include "AuxF.h"
 #include "Building.h"
@@ -46,6 +48,7 @@
 #include "VHLP.h"
 #include "VPA.h"
 #include "VPA2.h"
+#include "AiHints.h"
 #include "NuRules.h"
 #include "VPA3.h"
 #include "VPA4.h"
@@ -66,7 +69,7 @@ constexpr int SimVer = 3;
 constexpr int NoRisk = -1;
 constexpr int HelpSimPage = 22;
 constexpr int MaxNote = 500;
-constexpr int MaxRows = 600;
+constexpr int MaxRows = 4000;
 using PRisk = uVPAData::SimRiskArr*;
 #pragma pack(push,1)
 struct TSimT {
@@ -107,11 +110,11 @@ struct TRow {
   i32 score;
   Bool orders;
   Bool sel;
-  rt::PStr<70> txt;
+  u8 part;                           // 1.0.36: 1 plan, 2 proposals of the AI, 3 changes
+  rt::PStr<250> txt;
 };
 #pragma pack(pop)
-static_assert(sizeof(TRow)==80);
-using TRows = rt::Arr<uSimul::TRow,1,600>;
+using TRows = rt::Arr<uSimul::TRow,1,4000>;
 #pragma pack(push,1)
 struct HostStep_tEnd_e {
   i16 x, y, warp, wx, wy;
@@ -1068,6 +1071,8 @@ void LayMines(uVPAData::TurnData* src, uVPAData::TurnData* w) {
     best = 0;
     free = 0;
     bd = 1000000000.0;
+    i16 lx = rt::nn(s)->x, ly = rt::nn(s)->y;
+    uNuRules::GroupMoved(i, lx, ly);                       // 1.0.35: with a Command Ship they move first
     for (rt::Up f33(j, 1, uVPAData::NUM_MINES); f33.go; f33.next()) {
       m = rt::nn(w)->mines[j];
       if (m == nullptr) {
@@ -1079,11 +1084,15 @@ void LayMines(uVPAData::TurnData* src, uVPAData::TurnData* w) {
       if (rt::nn(m)->owner != uVPAData::v.player || (rt::nn(m)->web & 1) != tweb) {
         continue;
       }
-      d = (double)rt::sqrt_(rt::fsqr(1.0f * (float)(rt::nn(m)->x - rt::nn(s)->x)) + rt::fsqr(1.0f * (float)(rt::nn(m)->y - rt::nn(s)->y)));
-      if (d <= (double)rt::sqrt_(1.0f * (float)rt::nn(m)->units) && d < bd) {
+      d = (double)rt::sqrt_(rt::fsqr(1.0f * (float)(rt::nn(m)->x - lx)) + rt::fsqr(1.0f * (float)(rt::nn(m)->y - ly)));
+      // 1.0.35: planets.nu takes the field with the nearest centre, and only if the ship is inside of that one
+      if ((uVPAData::v.Addon.NU || d <= (double)rt::sqrt_(1.0f * (float)rt::nn(m)->units)) && d < bd) {
         best = j;
         bd = d;
       }
+    }
+    if (uVPAData::v.Addon.NU && best > 0 && bd > std::sqrt(uNuRules::FieldR2(w->mines[best]->units, tweb))) {
+      best = 0;
     }
     if (best == 0) {
       if (free == 0) {
@@ -1094,8 +1103,8 @@ void LayMines(uVPAData::TurnData* src, uVPAData::TurnData* w) {
       {
         auto& w10 = (*rt::nn(rt::nn(w)->mines[best]));
         w10.when = uVPAData::v.turn;
-        w10.x = rt::nn(s)->x;
-        w10.y = rt::nn(s)->y;
+        w10.x = lx;
+        w10.y = ly;
         w10.owner = uVPAData::v.player;
         w10.units = 0;
         w10.web = tweb;
@@ -1458,6 +1467,19 @@ struct HostStep_F {
       }
     }
   }
+  void DecayFields() {
+    for (i16 k = 1; k <= uVPAData::NUM_MINES; k++) {
+      uVPAData::MRec*& m = rt::nn(w)->mines[k];
+      if (m == nullptr) {
+        continue;
+      }
+      m->units = uAuxF::MaxL(uExtFeat::DecayMineUnits(m->units, (m->web & 1) == 1, m->x, m->y), 0);
+      if (m->units <= 0) {
+        rt::freemem((void*)m);
+        m = nullptr;
+      }
+    }
+  }
   void TakeTows(i16 p) {
     i16 k;
     i16 t;
@@ -1702,7 +1724,11 @@ struct HostStep_F {
         }
       }
     }
-    // mines are laid before the ships move
+    // mines are laid and swept before the ships move
+    const Bool phFirst = uVPAData::c.PHOST && !uVPAData::v.Addon.NU;         // PHost: the decay comes first
+    if (phFirst) {
+      DecayFields();
+    }
     uSimul::LayMines(src, w);
     if (uNuRules::Adv(39)) {                               // 1.0.22: Campaign: also the bases
       uVPAData::TurnData* old = uVPAData::v.TTurn->data;
@@ -1710,6 +1736,7 @@ struct HostStep_F {
       uNuRules::BaseLay(w->mines, uAuxF::Yes);
       uVPAData::v.TTurn->data = old;
     }
+    uVPA2::SimSweep(src, tno, w->mines);                        // 1.0.36
     for (rt::Up f48(i, 1, uVPAData::NUM_SHIPS); f48.go; f48.next()) {
       if ((*rt::nn(pre))[i] != nullptr && rt::nn(w)->ship[i] != nullptr) {
         rt::nn((*rt::nn(pre))[i])->TFnum = rt::nn(rt::nn(w)->ship[i])->TFnum;
@@ -1742,6 +1769,20 @@ struct HostStep_F {
         (*rt::nn(inP))[p] = uAuxF::Yes;
       }
     }
+    // 1.0.32: clans dropped on a planet nobody has a record of: a free one, or one of somebody whose clans are not known
+    for (i = 1; i <= uVPAData::NUM_SHIPS; i++) {
+      const uVPAData::SRec* t = src->ship[i];
+      if (t != nullptr && t->owner == uVPAData::v.player && t->CC > 0 && t->CPl >= 1 && t->CPl <= uVPAData::NUM_PLANETS && w->planet[t->CPl] == nullptr) {
+        uVPAData::PRec*& q0 = w->planet[t->CPl];
+        rt::new_(q0);
+        rt::fill(q0, (int)sizeof(uVPAData::PRec), (int)255);
+        rt::cassign(q0->fcode, rt::lit("???"));
+        q0->owner = 0;
+        q0->when = q0->when0 = tno;
+        q0->Nrace = q0->natives = q0->Ngovt = q0->Ctax = q0->Ntax = q0->build = 0;
+        q0->climate = 50;                                  // not known
+      }
+    }
     // one run for every planet of interest
     for (rt::Up f51(p, 1, uVPAData::NUM_PLANETS); f51.go; f51.next()) {
       if (!(*rt::nn(inP))[p] || rt::nn(w)->planet[p] == nullptr) {
@@ -1754,6 +1795,25 @@ struct HostStep_F {
       }
       {
         auto& w13 = (*rt::nn(rt::nn(w)->planet[p]));
+        if (w13.owner <= 0 && w->eplan[p].owner >= 1 && w->eplan[p].owner <= 12) {      // 1.0.32: somebody's, the clans not known
+          w13.owner = w->eplan[p].owner;
+          w13.colonists = -1;
+        }
+        if (w13.owner > 0 && w13.owner != uVPAData::v.player) {
+          if (w13.colonists <= 0) {
+            w13.colonists = 20000000;                      // not to be taken in the simulation
+          } else if (w13.defense < 0) {
+            w13.defense = uNuRules::MostDefense(w13.colonists);
+          }
+        }
+        if (w13.owner != uVPAData::v.player && w13.natives <= 0) {
+          w13.natives = 0;
+          w13.Nrace = w13.Ngovt = w13.Ntax = 0;
+          w13.Nstat = 100;                                 // 1.0.32: -1 = not known, no civil war
+        }
+        if (w13.climate < 0 || w13.climate > 100) {
+          w13.climate = 50;                                // 1.0.32: not known; the clans that land must not die of it
+        }
         if (w13.owner != uVPAData::v.player) {
           if (w13.N < 0) {
             w13.N = 0;
@@ -1815,6 +1875,25 @@ struct HostStep_F {
       uVPAData::v.lbase = rt::nn(w)->base[p];
       Fill();
       uBuilding::RunHost(p, buf);
+      if (const i16 now = w->planet[p]->owner; now != orig.owner) {      // 1.0.32: the clans have landed
+        if (now >= 0) {
+          w->eplan[p].owner = (u8)now;
+          w->eplan[p].when = tno + 1;
+          if (now == 0) {
+            w->eplan[p].activity &= ~uVPAData::EP_Base;
+          }
+        }
+        if (now == uVPAData::v.player) {
+          uSimul::Log(rt::cat(rt::sv(uSimul::PlName(p)), orig.owner > 0 ? rt::lit(": taken from ") : rt::lit(": new colony"), orig.owner > 0 ? rt::sv(uVPAData::v.RaceName[orig.owner]) : rt::lit("")));
+        } else if (now == 0 && orig.owner > 0) {
+          uSimul::Log(rt::cat(rt::sv(uSimul::PlName(p)), rt::lit(": ground combat ends in a tie")));
+          if (w->base[p] != nullptr) {
+            rt::freemem((void*)w->base[p]);
+            w->base[p] = nullptr;
+          }
+          orig.owner = 0;
+        }
+      }
       // the ship as the run of its starting planet leaves it: what the planet
       // gives or takes before the move (gather, dump, ...) is in it
       for (rt::Up f52(i, 1, uVPAData::NUM_SHIPS); f52.go; f52.next()) {
@@ -1825,7 +1904,18 @@ struct HostStep_F {
       TakeTows(p);
       // 4.1.81
       if (rt::nn(rt::nn(w)->planet[p])->owner != uVPAData::v.player && orig.owner != uVPAData::v.player && orig.owner != 0) {
+        const i32 left = w->planet[p]->colonists;
+        Bool fought = false;                               // 1.0.32: the losses stay
+        for (i = 1; i <= uVPAData::NUM_SHIPS; i++) {
+          fought = fought || (src->ship[i] != nullptr && src->ship[i]->owner == uVPAData::v.player && src->ship[i]->CC > 0 && src->ship[i]->CPl == p);
+        }
         (*rt::nn(rt::nn(w)->planet[p])) = orig;
+        if (fought && orig.colonists > 0) {
+          w->planet[p]->colonists = std::min<i32>(orig.colonists, left);
+          uSimul::Log(rt::cat(rt::sv(uSimul::PlName(p)), rt::lit(": ground combat lost")));
+        } else if (fought) {
+          uSimul::Log(rt::cat(rt::sv(uSimul::PlName(p)), rt::lit(": ground combat, clans not known")));
+        }
         if (hadB) {
           (*rt::nn(rt::nn(w)->base[p])) = origB;
         }
@@ -2047,19 +2137,13 @@ struct HostStep_F {
         }
       }
     }
-    // minefields decay
-    for (rt::Up f61(i, 1, uVPAData::NUM_MINES); f61.go; f61.next()) {
-      if (rt::nn(w)->mines[i] != nullptr) {
-        {
-          auto& w24 = (*rt::nn(rt::nn(w)->mines[i]));
-          w24.units = uAuxF::MaxL(uExtFeat::DecayMineUnits(w24.units, (w24.web & 1) == 1, w24.x, w24.y), 0);
-          if (w24.units <= 0) {
-            rt::freemem((void*)rt::nn(w)->mines[i]);
-            rt::nn(w)->mines[i] = nullptr;
-          } else if (w24.owner == uVPAData::v.player) {
-            w24.when = tno + 1;
-          }
-        }
+    if (!phFirst) {
+      DecayFields();
+    }
+    // 1.0.36: every field is one turn on, so what was seen now is still known (Alt-E, sweeping) and decays only once
+    for (i = 1; i <= uVPAData::NUM_MINES; i++) {
+      if (uVPAData::MRec* m = rt::nn(w)->mines[i]; m != nullptr) {
+        m->when = m->owner == uVPAData::v.player ? tno + 1 : m->when + 1;
       }
     }
     // new ships
@@ -3461,6 +3545,99 @@ std::vector<std::string> PlanNote(i16 plan, i16 ship, int width) {
   return out;
 }
 
+template<class T> static std::string Plain(const T& a) {
+  rt::PStr<255> t;
+  rt::sassign(t, rt::sv(a));
+  uStrF::Trim(t);
+  return std::string((const char*)t.s, t.len);
+}
+// 1.0.36: the orders of the plan for one ship or planet in words, for the page of Alt-S
+rt::PStr<255> PlanText(i16 plan, i16 ship) {
+  const uVPAData::TurnData* S = uSimul::pv.PV.S;
+  const uVPAData::TurnData* E = uSimul::pv.PV.E;
+  static const char* const unit[8] = {"", "Ne", "Tr", "Du", "Mo", "Sup", "clans", "MC"};
+  std::string o;
+  const auto add = [&](const std::string& t) { o += (o.empty() ? "" : ", ") + t; };
+  const auto more = [&](const std::string& n, i32 d) {
+    if (d != 0) {
+      add(n + (d > 0 ? " +" : " ") + std::to_string(d));
+    }
+  };
+  const auto str = [](rt::SV v) { return std::string((const char*)v.p, (size_t)v.n); };
+  const auto code = [](const uVPAData::fcstr& f) { return std::string{(char)f[1], (char)f[2], (char)f[3]}; };
+  if (ship > 0) {
+    uVPAData::SRec& a = *S->ship[ship];
+    uVPAData::SRec& b = *E->ship[ship];
+    if (a.x + a.wx != b.x + b.wx || a.y + a.wy != b.y + b.wy) {
+      const i16 x = b.x + b.wx, y = b.y + b.wy, p = uSimul::PlanetAt(uSimul::pv.PV.E, x, y);
+      add(b.wx == 0 && b.wy == 0 ? "stay" : p > 0 ? "to " + str(rt::sv(uSimul::PlName(p))) : "to (" + std::to_string(x) + "," + std::to_string(y) + ")");
+    }
+    if (a.warp != b.warp) {
+      add("warp " + std::to_string(b.warp));
+    }
+    if (a.mission != b.mission || a.tow_ship != b.tow_ship || a.intr_ship != b.intr_ship) {
+      add(b.mission >= 900 ? "unload " + std::to_string(b.tow_ship) + " MC" : uAiHints::MissionText(b.mission, ship) + (b.mission == 7 ? " " + std::to_string(b.tow_ship) : b.mission == 8 ? " " + std::to_string(b.intr_ship) : ""));
+    }
+    if (a.enemy != b.enemy) {
+      add("enemy " + (b.enemy >= 1 && b.enemy <= 12 ? Plain(uVPAData::v.RaceName[b.enemy]) : "none"));
+    }
+    if (!uSimul::SameFC(a.fcode, b.fcode)) {
+      add("FCode " + code(b.fcode));
+    }
+    for (int k : {6, 7, 5, 1, 2, 3, 4}) {
+      more(unit[k], uSimul::ShipF(&b, k) - uSimul::ShipF(&a, k));
+    }
+    more(b.bays > 0 ? "fighters" : "torps", b.TFnum - a.TFnum);
+    if (rt::cmp(rt::sv(a.name), rt::sv(b.name)) != 0) {
+      add("name");
+    }
+  } else {
+    const uVPAData::PRec& a = *S->planet[plan];
+    const uVPAData::PRec& b = *E->planet[plan];
+    more("mines", b.mines - a.mines);
+    more("factories", b.factories - a.factories);
+    more("defense", b.defense - a.defense);
+    if (a.Ntax != b.Ntax) {
+      add("native tax " + std::to_string(b.Ntax) + "%");
+    }
+    if (a.Ctax != b.Ctax) {
+      add("colonist tax " + std::to_string(b.Ctax) + "%");
+    }
+    if (!uSimul::SameFC(a.fcode, b.fcode)) {
+      add("FCode " + code(b.fcode));
+    }
+    if (a.build != b.build && b.build == 1) {
+      add("build a starbase");
+    }
+    const uVPAData::BRec* c = S->base[plan];
+    const uVPAData::BRec* d = E->base[plan];
+    if (c != nullptr && d != nullptr && rt::cmpbyte(c, d, (int)sizeof(uVPAData::BRec)) != 0) {
+      if (d->cHl != c->cHl && d->cHl >= 1 && d->cHl <= uVPAData::MAX_RH) {
+        const i16 h = uVPAData::v.RaceHull[uSimul::MyRaceRow()][d->cHl];
+        if (h >= 1 && h <= uVPAData::NUM_HULLS) {
+          add("build " + Plain(uVPAData::v.Hulls[h].name));
+        }
+      }
+      if (d->El != c->El || d->Hl != c->Hl || d->Wl != c->Wl || d->Tl != c->Tl) {
+        add("tech " + std::to_string(d->El) + "/" + std::to_string(d->Hl) + "/" + std::to_string(d->Wl) + "/" + std::to_string(d->Tl));
+      }
+      more("base defense", d->defense - c->defense);
+      more("fighters", d->fighters - c->fighters);
+      if (d->order != c->order) {
+        add("base mission");
+      }
+      if (d->fOp != c->fOp || d->fShip != c->fShip) {
+        add(d->fOp == 1 ? "fix ship " + std::to_string(d->fShip) : d->fOp == 2 ? "recycle ship " + std::to_string(d->fShip) : "no fix");
+      }
+      if (o.empty()) {
+        add("base orders");
+      }
+    }
+  }
+  return rt::PStr<255>(rt::SV(o.data(), (i32)std::min<size_t>(o.size(), 255)));
+}
+
+static u8 RowPart = 1;
 void AddRow(u8 kind, i16 id, i32 score, Bool orders, const rt::PStr<255>& txt) {
   if (uSimul::pv.NRows >= uSimul::MaxRows) {
     return;
@@ -3471,6 +3648,7 @@ void AddRow(u8 kind, i16 id, i32 score, Bool orders, const rt::PStr<255>& txt) {
   (*rt::nn(uSimul::pv.Rows))[uSimul::pv.NRows].score = score;
   (*rt::nn(uSimul::pv.Rows))[uSimul::pv.NRows].orders = orders;
   (*rt::nn(uSimul::pv.Rows))[uSimul::pv.NRows].sel = orders;
+  (*rt::nn(uSimul::pv.Rows))[uSimul::pv.NRows].part = RowPart;
   rt::sassign((*rt::nn(uSimul::pv.Rows))[uSimul::pv.NRows].txt, rt::sv(txt));
 }
 
@@ -3498,8 +3676,6 @@ void BuildRows() {
   i32 score;
   rt::PStr<255> s;
   Bool ord_;
-  uSimul::TRow tmp;
-  i16 j;
   uSimul::pv.NRows = 0;
   for (rt::Up f84(i, 1, uVPAData::NUM_SHIPS); f84.go; f84.next()) {
     a = rt::nn(uSimul::pv.PV.S)->ship[i];
@@ -3537,8 +3713,12 @@ void BuildRows() {
     if (ddam != 0) {
       rt::sassign(s, rt::cat(rt::sv(s), rt::lit("damage "), rt::sv(uSimul::Sgn(ddam)), rt::lit(" ")));
     }
-    if (rt::empty(s)) {
-      rt::sassign(s, rt::lit("as planned "));
+    if (ord_) {                                            // 1.0.37: the orders first, then what the turn brought instead
+      rt::PStr<255> t = uSimul::PlanText(0, i);
+      if (!rt::empty(s)) {
+        rt::sassign(t, rt::cat(rt::sv(t), rt::lit("   (against the plan: "), rt::sv(rt::copy(rt::sv(s), 1, s.len - 1)), rt::lit(")")));
+      }
+      s = t;
     }
     uSimul::AddRow(1, i, score, ord_, s);
   }
@@ -3581,19 +3761,14 @@ void BuildRows() {
     if (rt::nn(pr)->Cstat != rt::nn(pa)->Cstat) {
       rt::sassign(s, rt::cat(rt::sv(s), rt::lit("happy "), rt::sv(uSimul::Sgn((i32)rt::nn(pr)->Cstat - rt::nn(pa)->Cstat)), rt::lit(" ")));
     }
-    if (rt::empty(s)) {
-      rt::sassign(s, rt::lit("as planned "));
+    if (ord_) {                                            // 1.0.37: the orders first, then what the turn brought instead
+      rt::PStr<255> t = uSimul::PlanText(p, 0);
+      if (!rt::empty(s)) {
+        rt::sassign(t, rt::cat(rt::sv(t), rt::lit("   (against the plan: "), rt::sv(rt::copy(rt::sv(s), 1, s.len - 1)), rt::lit(")")));
+      }
+      s = t;
     }
     uSimul::AddRow(2, p, score, ord_, s);
-  }
-  for (rt::Up f86(i, 1, uSimul::pv.NRows - 1); f86.go; f86.next()) {
-    for (rt::Up f87(j, i + 1, uSimul::pv.NRows); f87.go; f87.next()) {
-      if ((*rt::nn(uSimul::pv.Rows))[j].score > (*rt::nn(uSimul::pv.Rows))[i].score) {
-        tmp = (*rt::nn(uSimul::pv.Rows))[i];
-        (*rt::nn(uSimul::pv.Rows))[i] = (*rt::nn(uSimul::pv.Rows))[j];
-        (*rt::nn(uSimul::pv.Rows))[j] = tmp;
-      }
-    }
   }
 }
 
@@ -3760,15 +3935,6 @@ struct BuildChanges_F {
       }
       uSimul::AddRow(3, i, rt::abs32(d) / 20, uAuxF::No, rt::cat(rt::lit("units "), rt::sv(uSimul::Sgn(d)), rt::lit(" ("), rt::sv(uStrF::NStr0(rt::nn(mr)->units)), rt::lit(", r "), rt::sv(uStrF::NStr0(rt::trunc_((double)rt::sqrt_(1.0f * (float)rt::nn(mr)->units)))), rt::lit(")")));
     }
-    for (rt::Up f91(i, first, uSimul::pv.NRows - 1); f91.go; f91.next()) {
-      for (rt::Up f92(j, i + 1, uSimul::pv.NRows); f92.go; f92.next()) {
-        if ((*rt::nn(uSimul::pv.Rows))[j].score > (*rt::nn(uSimul::pv.Rows))[i].score) {
-          tmp = (*rt::nn(uSimul::pv.Rows))[i];
-          (*rt::nn(uSimul::pv.Rows))[i] = (*rt::nn(uSimul::pv.Rows))[j];
-          (*rt::nn(uSimul::pv.Rows))[j] = tmp;
-        }
-      }
-    }
   }
 };
 void BuildChanges(uVPAData::TurnData* now, uVPAData::TurnData* old, i16 first) {
@@ -3776,35 +3942,414 @@ void BuildChanges(uVPAData::TurnData* now, uVPAData::TurnData* old, i16 first) {
   f_.run();
 }
 
+static uVPAData::TurnData* AiS = nullptr;                   // 1.0.36: the turn as it is and with all proposals of the AI
+static uVPAData::TurnData* AiE = nullptr;
+// all = the whole plan; else what is selected.  Of the AI only what is selected, after the plan
 void DoTakeover(Bool all) {
-  i16 i;
-  rt::new_(uSimul::pv.SelS);
-  rt::new_(uSimul::pv.SelP);
-  rt::fill(uSimul::pv.SelS, (int)sizeof(uSimul::TBoolS), (int)0);
-  rt::fill(uSimul::pv.SelP, (int)sizeof(uSimul::TBoolP), (int)0);
-  for (rt::Up f93(i, 1, uSimul::pv.NRows); f93.go; f93.next()) {
-    if ((all || (*rt::nn(uSimul::pv.Rows))[i].sel) && (*rt::nn(uSimul::pv.Rows))[i].orders) {
-      // 4.1.64: only plan rows
-      if ((*rt::nn(uSimul::pv.Rows))[i].kind == 1) {
-        (*rt::nn(uSimul::pv.SelS))[(*rt::nn(uSimul::pv.Rows))[i].id] = uAuxF::Yes;
-      } else if ((*rt::nn(uSimul::pv.Rows))[i].kind == 2) {
-        (*rt::nn(uSimul::pv.SelP))[(*rt::nn(uSimul::pv.Rows))[i].id] = uAuxF::Yes;
-      }
-    }
-  }
-  uSimul::pv.UseSel = !all;
-  uSimul::pv.Takeover = uAuxF::Yes;
   uSimul::pv.SimLogN = 0;
   uSimul::pv.SimTookS = 0;
   uSimul::pv.SimTookP = 0;
-  uSimul::ApplyOrders(uSimul::pv.PV.S, uSimul::pv.PV.E, rt::nn(uVPAData::c.TEnd)->data, uVPAData::c.today);
-  uSimul::pv.Takeover = uAuxF::No;
-  uSimul::pv.UseSel = uAuxF::No;
-  rt::freemem((void*)uSimul::pv.SelS);
-  rt::freemem((void*)uSimul::pv.SelP);
-  uSimul::pv.SelS = nullptr;
-  uSimul::pv.SelP = nullptr;
+  for (const u8 part : {1, 2}) {
+    uVPAData::TurnData* a = part == 1 ? uSimul::pv.PV.S : AiS;
+    uVPAData::TurnData* b = part == 1 ? uSimul::pv.PV.E : AiE;
+    if (part == 1 && !uSimul::pv.PVHave) {
+      continue;
+    }
+    if (a == nullptr || b == nullptr) {
+      continue;
+    }
+    rt::new_(uSimul::pv.SelS);
+    rt::new_(uSimul::pv.SelP);
+    rt::fill(uSimul::pv.SelS, (int)sizeof(uSimul::TBoolS), (int)0);
+    rt::fill(uSimul::pv.SelP, (int)sizeof(uSimul::TBoolP), (int)0);
+    i16 n = 0;
+    for (i16 i = 1; i <= uSimul::pv.NRows; i++) {
+      const uSimul::TRow& r = (*rt::nn(uSimul::pv.Rows))[i];
+      if (r.part == part && r.orders && (r.sel || (all && part == 1))) {
+        ++n;
+        if (r.kind == 1) {
+          (*rt::nn(uSimul::pv.SelS))[r.id] = uAuxF::Yes;
+        } else if (r.kind == 2) {
+          (*rt::nn(uSimul::pv.SelP))[r.id] = uAuxF::Yes;
+        }
+      }
+    }
+    if (n > 0) {
+      uSimul::pv.UseSel = uAuxF::Yes;
+      uSimul::pv.Takeover = uAuxF::Yes;
+      uSimul::ApplyOrders(a, b, rt::nn(uVPAData::c.TEnd)->data, uVPAData::c.today);
+      uSimul::pv.Takeover = uAuxF::No;
+      uSimul::pv.UseSel = uAuxF::No;
+    }
+    rt::freemem((void*)uSimul::pv.SelS);
+    rt::freemem((void*)uSimul::pv.SelP);
+    uSimul::pv.SelS = nullptr;
+    uSimul::pv.SelP = nullptr;
+  }
   uSimul::pv.SimDirty = 1;
+}
+
+// 1.0.36: a ship built in the simulation has the first free number there, the host gave another one.  In the plan it gets
+// the real number: the same hull at the same place, new for us in this turn.
+static void RenumberBuilt(uVPAData::TurnData* old, uVPAData::TurnData* now, uSimul::TSimT* t, i16 n) {
+  const i16 me = uVPAData::v.player;
+  const auto mine = [&](const uVPAData::TurnData* d, i16 i) { return d->ship[i] != nullptr && d->ship[i]->owner == me; };
+  uVPAData::TurnData* S = t[0].S;
+  if (S == nullptr) {
+    return;
+  }
+  for (i16 i = 1; i <= uVPAData::NUM_SHIPS; i++) {
+    if (!mine(S, i) || mine(old, i) || mine(now, i)) {
+      continue;
+    }
+    for (i16 j = 1; j <= uVPAData::NUM_SHIPS; j++) {
+      if (!mine(now, j) || mine(old, j) || mine(S, j) || now->ship[j]->when != uVPAData::c.today || now->ship[j]->hull != S->ship[i]->hull || now->ship[j]->x != S->ship[i]->x || now->ship[j]->y != S->ship[i]->y) {
+        continue;
+      }
+      for (i16 k = 0; k < n; k++) {
+        for (uVPAData::TurnData* d : {t[k].S, t[k].E}) {
+          if (d == nullptr) {
+            continue;
+          }
+          std::swap(d->ship[i], d->ship[j]);
+          const auto turn = [&](i16& q) { q = q == i ? j : q == j ? i : q; };
+          for (i16 q = 1; q <= uVPAData::NUM_SHIPS; q++) {
+            if (uVPAData::SRec* s = d->ship[q]; s != nullptr && s->owner == me) {
+              if (q == i || q == j) {
+                s->ship_id = q;
+              }
+              if (s->mission == 7) {
+                turn(s->tow_ship);
+              }
+              if (s->mission == 8 || s->mission == 21) {
+                turn(s->intr_ship);
+              }
+              turn(s->TSh);
+            }
+          }
+          for (i16 p = 1; p <= uVPAData::NUM_PLANETS; p++) {
+            if (d->base[p] != nullptr && d->base[p]->owner == me) {
+              turn(d->base[p]->fShip);
+            }
+          }
+        }
+      }
+      break;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------
+// 1.0.37: the last part of the page: the turn before is simulated with the orders that were given, and the result stands
+// against what the host sent (the files *.DIS, before anything was done in this turn).  A planet is counted together with the
+// own ships there, so moved cargo is no difference.  For the player and for finding mistakes of the simulation.
+struct RealTurn {
+  Bool host = false;                 // from the files of the host
+  std::vector<uVPAData::SRec> ship;  // index = number, owner 0 = not ours
+  std::vector<uVPAData::PRec> planet;
+  std::vector<uVPAData::BRec> base;
+};
+static RealTurn ReadReal(const uVPAData::TurnData* now) {
+  RealTurn r;
+  uVPAData::SRec s0;
+  uVPAData::PRec p0;
+  uVPAData::BRec b0;
+  rt::fill(&s0, (int)sizeof(s0), (int)0);
+  rt::fill(&p0, (int)sizeof(p0), (int)0);
+  rt::fill(&b0, (int)sizeof(b0), (int)0);
+  r.ship.assign(uVPAData::NUM_SHIPS + 1, s0);
+  r.planet.assign(uVPAData::NUM_PLANETS + 1, p0);
+  r.base.assign(uVPAData::NUM_PLANETS + 1, b0);
+  rt::File f;
+  const i16 me = uVPAData::v.player;
+  const auto open = [&](uVPAData::xtype x) { return uVPAData::OpenRW(f, rt::PStr<24>(rt::cat(rt::sv(uVPAData::c.xFName[x]), rt::sv(uVPAData::v.plstr), rt::lit(".DIS"))), uAuxF::No); };
+  i16 n = 0, id = 0;
+  i32 got = 0;
+  if (uVPAData::c.RWMode && open(uVPAData::Sh)) {
+    rt::blockread(f, &n, 2);
+    for (i16 i = 1; i <= n && rt::ioresult() == 0; i++) {
+      uVPAData::SRec h = s0;
+      rt::blockread(f, &h, uVPAData::SRecordSize);
+      if (h.owner == me && h.when >= 1 && h.when <= uVPAData::NUM_SHIPS) {      // when = the number here
+        r.ship[h.when] = h;
+        ++got;
+      }
+    }
+    uVPAData::CloseData(f);
+    if (open(uVPAData::Pl)) {
+      rt::blockread(f, &n, 2);
+      for (i16 i = 1; i <= n && rt::ioresult() == 0; i++) {
+        uVPAData::PRec p = p0;
+        rt::blockread(f, &p.owner, 2);
+        rt::blockread(f, &id, 2);
+        rt::blockread(f, &p.fcode, 81);
+        if (p.owner == me && id >= 1 && id <= uVPAData::NUM_PLANETS) {
+          r.planet[id] = p;
+          ++got;
+        }
+      }
+      uVPAData::CloseData(f);
+    }
+    if (open(uVPAData::Ba)) {
+      rt::blockread(f, &n, 2);
+      for (i16 i = 1; i <= n && rt::ioresult() == 0; i++) {
+        uVPAData::BRec b = b0;
+        rt::blockread(f, &id, 2);
+        uVPAData::ReadBaseDat(f, b);
+        if (id >= 1 && id <= uVPAData::NUM_PLANETS) {
+          uVPAData::Base11Get(uAuxF::Yes, id, b.LL[11], b.TT[11]);
+          b.owner = me;
+          r.base[id] = b;
+        }
+      }
+      uVPAData::CloseData(f);
+    }
+  }
+  r.host = got > 0;
+  if (!r.host) {
+    for (i16 i = 1; i <= uVPAData::NUM_SHIPS; i++) {
+      if (now->ship[i] != nullptr && now->ship[i]->owner == me && now->ship[i]->when == uVPAData::c.today) {
+        r.ship[i] = *now->ship[i];
+      }
+    }
+    for (i16 i = 1; i <= uVPAData::NUM_PLANETS; i++) {
+      if (now->planet[i] != nullptr && now->planet[i]->owner == me) {
+        r.planet[i] = *now->planet[i];
+        if (now->base[i] != nullptr) {
+          r.base[i] = *now->base[i];
+        }
+      }
+    }
+  }
+  return r;
+}
+
+// the columns of the numbers: width of each, and where the text behind them begins
+static constexpr int CmpW[13] = {6, 6, 6, 6, 6, 6, 6, 4, 4, 4, 4, 4, 7};
+static constexpr int CmpEnd = 69;
+static std::string CmpLine(const i32 (&d)[13], const std::string& more) {
+  std::string o;
+  for (int k = 0; k < 13; k++) {
+    std::string c = d[k] == 0 ? "" : (d[k] > 0 ? "+" : "") + std::to_string(d[k]);
+    if ((int)c.size() > CmpW[k]) {
+      c = std::string(CmpW[k] - 1, d[k] > 0 ? '+' : '-');
+    }
+    o += std::string(CmpW[k] - c.size(), ' ') + c;
+  }
+  return more.empty() ? o : o + " " + more;
+}
+static void CmpRow(u8 kind, i16 id, i32 score, const std::string& t) {
+  uSimul::AddRow(kind, id, score, uAuxF::No, rt::PStr<255>(rt::SV(t.data(), (i32)std::min<size_t>(t.size(), 250))));
+}
+
+static void BuildCompare(uVPAData::TurnData* now, uVPAData::TurnData* old) {
+  const i16 me = uVPAData::v.player;
+  const i16 t0 = uSimul::pv.SimT0;
+  uSimul::pv.SimT0 = uVPAData::c.today - 1;
+  uVPAData::TurnData* S = uSimul::HostStep(old, uVPAData::c.today - 1, nullptr);
+  uSimul::pv.SimT0 = t0;
+  uSimul::ClearNotes(uVPAData::c.today);
+  uSimul::TSimT one{S, nullptr, nullptr};
+  RenumberBuilt(old, now, &one, 1);
+  const RealTurn R = ReadReal(now);
+  uSimul::AddRow(0, 0, 0, uAuxF::No, rt::cat(rt::lit("simulation of T"), rt::sv(uStrF::NStr0(uVPAData::c.today - 1)), rt::lit(" against the real turn: more (+) or less (-) than simulated"), R.host ? rt::lit("") : rt::lit(", with the orders of today")));
+  const i16 head = uSimul::pv.NRows;
+  uSimul::AddRow(5, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("    Ne    Tr    Du    Mo   Sup Clans    MC Min Fac Def Hap NHp Native")));
+  const auto sum = [](i32 (&d)[13], const uVPAData::SRec& s, i32 f) {
+    for (int k = 1; k <= 7; k++) {
+      d[k <= 5 ? k - 1 : k - 1] += f * ((k == 7 && s.mission < 900 ? s.credits : uSimul::ShipAll(const_cast<uVPAData::SRec*>(&s), k)));
+    }
+  };
+  const auto any = [](const i32 (&d)[13]) { return std::any_of(d, d + 13, [](i32 v) { return v != 0; }); };
+  const auto size = [](const i32 (&d)[13]) {
+    i32 m = 0;
+    for (i32 v : d) {
+      m = std::max(m, rt::abs32(v));
+    }
+    return m;
+  };
+  i32 all[13] = {};
+  struct Part {
+    i32 d[13] = {};
+    std::string more;
+    i16 ship = 0;
+  };
+  std::vector<Part> pl(uVPAData::NUM_PLANETS + 1);
+  std::vector<std::pair<i16, Part>> alone;
+  const auto say = [](std::string& o, const std::string& t) { o += (o.empty() ? "" : ", ") + t; };
+  const auto was = [&](std::string& o, const char* n, i32 a, i32 b) {
+    if (a != b) {
+      say(o, std::string(n) + " " + std::to_string(a) + ">" + std::to_string(b));
+    }
+  };
+  for (i16 i = 1; i <= uVPAData::NUM_SHIPS; i++) {
+    const uVPAData::SRec* a = S->ship[i] != nullptr && S->ship[i]->owner == me ? S->ship[i] : nullptr;
+    const uVPAData::SRec* b = R.ship[i].owner == me ? &R.ship[i] : nullptr;
+    if (a == nullptr && b == nullptr) {
+      continue;
+    }
+    if (a != nullptr && b != nullptr) {                    // the sum: only what is ours in both
+      sum(all, *a, -1);
+      sum(all, *b, 1);
+    }
+    Part x;
+    x.ship = i;
+    if (a == nullptr || b == nullptr) {
+      x.more = a == nullptr ? "not in the simulation" : "gone, not so in the simulation";
+      alone.push_back({i, x});
+      continue;
+    }
+    if (a->x != b->x || a->y != b->y) {
+      say(x.more, std::to_string(std::lround(std::hypot((double)(a->x - b->x), (double)(a->y - b->y)))) + "ly off, expected (" + std::to_string(a->x) + "," + std::to_string(a->y) + ")");
+    }
+    was(x.more, "damage", a->damage, b->damage);
+    was(x.more, "crew", a->crew, b->crew);
+    const i16 p = a->x == b->x && a->y == b->y ? uSimul::PlanetAt(S, b->x, b->y) : 0;
+    if (p > 0 && R.planet[p].owner == me && S->planet[p] != nullptr && S->planet[p]->owner == me) {
+      sum(pl[p].d, *a, -1);
+      sum(pl[p].d, *b, 1);
+      const i32 t = b->TFnum - a->TFnum;
+      if (t != 0 && R.base[p].owner != me) {
+        was(x.more, b->bays > 0 ? "fighters" : "torps", a->TFnum, b->TFnum);
+      }
+    } else {
+      sum(x.d, *a, -1);
+      sum(x.d, *b, 1);
+      was(x.more, b->bays > 0 ? "fighters" : "torps", a->TFnum, b->TFnum);
+    }
+    if (any(x.d) || !x.more.empty()) {
+      alone.push_back({i, x});
+    }
+  }
+  for (const auto& q : alone) {
+    CmpRow(1, q.first, q.second.more.empty() ? size(q.second.d) : std::max<i32>(size(q.second.d), 20), CmpLine(q.second.d, q.second.more));
+  }
+  for (i16 p = 1; p <= uVPAData::NUM_PLANETS; p++) {
+    const uVPAData::PRec* a = S->planet[p] != nullptr && S->planet[p]->owner == me ? S->planet[p] : nullptr;
+    const uVPAData::PRec* b = R.planet[p].owner == me ? &R.planet[p] : nullptr;
+    if (a == nullptr && b == nullptr) {
+      continue;
+    }
+    Part& x = pl[p];
+    const i32 d[13] = {b != nullptr ? b->N : 0, b != nullptr ? b->T : 0, b != nullptr ? b->D : 0, b != nullptr ? b->M : 0, b != nullptr ? b->supplies : 0, b != nullptr ? b->colonists : 0, b != nullptr ? b->funds : 0};
+    const i32 e[13] = {a != nullptr ? a->N : 0, a != nullptr ? a->T : 0, a != nullptr ? a->D : 0, a != nullptr ? a->M : 0, a != nullptr ? a->supplies : 0, a != nullptr ? a->colonists : 0, a != nullptr ? a->funds : 0};
+    for (int k = 0; k < 7; k++) {
+      all[k] += a != nullptr && b != nullptr ? d[k] - e[k] : 0;
+      x.d[k] += d[k] - e[k];
+    }
+    if (a == nullptr || b == nullptr) {
+      Part y;
+      CmpRow(2, p, 500, CmpLine(y.d, a == nullptr ? "ours, not so in the simulation" : "lost, not so in the simulation"));
+      continue;
+    }
+    x.d[7] = b->mines - a->mines;
+    x.d[8] = b->factories - a->factories;
+    x.d[9] = b->defense - a->defense;
+    x.d[10] = b->Cstat - a->Cstat;
+    if (a->natives > 0 || b->natives > 0) {
+      x.d[11] = b->Nstat - a->Nstat;
+      x.d[12] = b->natives - a->natives;
+    }
+    const uVPAData::BRec* c = S->base[p] != nullptr && S->base[p]->owner == me ? S->base[p] : nullptr;
+    const uVPAData::BRec* g = R.base[p].owner == me ? &R.base[p] : nullptr;
+    if ((c == nullptr) != (g == nullptr)) {
+      say(x.more, g != nullptr ? "base not in the simulation" : "no base");
+    } else if (c != nullptr) {
+      i32 fa = c->fighters, fb = g->fighters, ta = 0, tb = 0;
+      for (int k = 1; k <= 11; k++) {
+        ta += c->TT[k];
+        tb += g->TT[k];
+      }
+      for (i16 i = 1; i <= uVPAData::NUM_SHIPS; i++) {
+        const uVPAData::SRec* u = S->ship[i];
+        const uVPAData::SRec& w = R.ship[i];
+        if (u != nullptr && u->owner == me && w.owner == me && u->x == w.x && u->y == w.y && uSimul::PlanetAt(S, w.x, w.y) == p) {
+          (w.bays > 0 ? fa : ta) += u->TFnum;
+          (w.bays > 0 ? fb : tb) += w.TFnum;
+        }
+      }
+      was(x.more, "fighters", fa, fb);
+      was(x.more, "torps", ta, tb);
+      was(x.more, "base def", c->defense, g->defense);
+      was(x.more, "base dmg", c->damage, g->damage);
+    }
+    if (any(x.d)) {
+      CmpRow(2, p, size(x.d), CmpLine(x.d, ""));
+    }
+    if (!x.more.empty()) {                                 // a line of its own: the columns take the whole width
+      CmpRow(2, p, 20, CmpLine(Part().d, x.more));
+    }
+  }
+  if (any(all)) {
+    CmpRow(5, 1, size(all), CmpLine(all, ""));
+  }
+  // foreign ships that were seen in both turns: the simulation lets them fly on along their course
+  for (i16 i = 1; i <= uVPAData::NUM_SHIPS; i++) {
+    const uVPAData::SRec *o = old->ship[i], *a = S->ship[i], *b = now->ship[i];
+    if (o == nullptr || a == nullptr || b == nullptr || o->owner == me || b->owner == me || o->owner != b->owner || o->when != uVPAData::c.today - 1 || b->when != uVPAData::c.today) {
+      continue;
+    }
+    if (const long d = std::lround(std::hypot((double)(a->x - b->x), (double)(a->y - b->y))); d > 0) {
+      CmpRow(6, i, d, "is " + std::to_string(d) + "ly beside its seen course, expected (" + std::to_string(a->x) + "," + std::to_string(a->y) + "), now (" + std::to_string(b->x) + "," + std::to_string(b->y) + ")");
+    }
+  }
+  // mine fields: by owner and centre, a new one may have another number
+  std::vector<Bool> used(uVPAData::NUM_MINES + 1, false);
+  const i16 T = uVPAData::c.today;
+  for (i16 i = 1; i <= uVPAData::NUM_MINES; i++) {
+    const uVPAData::MRec* a = S->mines[i];
+    if (a == nullptr || a->when != T) {
+      continue;
+    }
+    i16 j = 0;
+    for (i16 k = 1; k <= uVPAData::NUM_MINES && j == 0; k++) {
+      const uVPAData::MRec* b = now->mines[k];
+      j = b != nullptr && !used[k] && b->when == T && b->owner == a->owner && b->x == a->x && b->y == a->y && ((b->web ^ a->web) & 1) == 0 ? k : 0;
+    }
+    if (j == 0) {
+      if (a->owner == me) {
+        CmpRow(3, i, 100, "gone, " + std::to_string(a->units) + " units in the simulation");
+      }
+      continue;
+    }
+    used[j] = true;
+    const i32 u = now->mines[j]->units;
+    if (u != a->units) {
+      CmpRow(3, j, rt::abs32(u - a->units), std::to_string(a->units) + " units simulated, " + std::to_string(u) + " real: " + (u > a->units ? "+" : "") + std::to_string(u - a->units));
+    }
+  }
+  for (i16 k = 1; k <= uVPAData::NUM_MINES; k++) {
+    if (const uVPAData::MRec* b = now->mines[k]; b != nullptr && !used[k] && b->when == T && b->units > 0) {
+      const Bool known = old->mines[k] != nullptr && old->mines[k]->x == b->x && old->mines[k]->y == b->y;
+      CmpRow(3, k, 0, (known ? "seen again, " : b->owner == me ? "ours, not in the simulation, " : "new, ") + std::to_string(b->units) + " units");
+    }
+  }
+  // ion storms: strength, size, new and gone ones are chance - one line; a wrong place is a difference
+  i16 force = 0, fresh = 0, gone = 0;
+  for (i16 i = 1; i <= 50; i++) {
+    const uVPAData::IRec *a = S->ion[i], *b = now->ion[i];
+    const Bool x = a != nullptr && a->radius > 0, y = b != nullptr && b->radius > 0;
+    gone += x && !y;
+    fresh += y && !x;
+    if (x && y) {
+      force += a->voltage != b->voltage || a->radius != b->radius;
+      if (const long d = std::lround(std::hypot((double)(a->x - b->x), (double)(a->y - b->y))); d > 0) {
+        CmpRow(4, i, 20, std::to_string(d) + "ly off, expected (" + std::to_string(a->x) + "," + std::to_string(a->y) + "), now (" + std::to_string(b->x) + "," + std::to_string(b->y) + ")");
+      }
+    }
+  }
+  if (force + fresh + gone > 0) {
+    std::string o;
+    if (force > 0) say(o, std::to_string(force) + " with another strength or size");
+    if (fresh > 0) say(o, std::to_string(fresh) + " new");
+    if (gone > 0) say(o, std::to_string(gone) + " gone");
+    CmpRow(4, 0, 0, o + " (chance, not in the simulation)");
+  }
+  if (uSimul::pv.NRows == head + 1) {
+    uSimul::pv.NRows = head;
+    CmpRow(5, 2, 0, "everything as simulated");
+  }
+  uSimul::FreeTD(S);
 }
 
 struct SimComparePage_F {
@@ -3821,10 +4366,11 @@ struct SimComparePage_F {
   uVPAData::TurnData* oldD;
   uVPAData::TRec* tp;
   Bool plan;
+  Bool ai;
   i16 nplan;
   static constexpr int Y0 = 40;
   static constexpr int LH = 10;
-  static constexpr int NV = 40;
+  static constexpr int NV = 38;
   void KeyHelp(i16 x, i16 y, const rt::PStr<255>& k, const rt::PStr<255>& t) {
     uptcgraph::SetColor(uptcgraph::Yellow);
     uptcgraph::OutTextXY(x, y, k);
@@ -3835,21 +4381,20 @@ struct SimComparePage_F {
     i16 i;
     i16 y;
     uScreen::Clear(0, 0, uScreen::SRX, 479);
+    scr::page(true, 854);                                  // 1.0.36: the whole width (Clear goes back to 640)
     uptcgraph::SetColor(uptcgraph::White);
-    if (plan) {
-      uptcgraph::OutTextXY(0, 0, rt::cat(rt::lit("S I M U L A T I O N   turn "), rt::sv(uStrF::NStr0(uVPAData::c.today)), rt::lit(" - the plan of turn "), rt::sv(uStrF::NStr0(uVPAData::c.today - 1))));
+    if (plan || ai) {
+      uptcgraph::OutTextXY(0, 0, rt::cat(rt::lit("C H E C K   turn "), rt::sv(uStrF::NStr0(uVPAData::c.today)), plan ? rt::lit(" against the simulation") : rt::lit(""), plan && ai ? rt::lit(",") : rt::lit(""), ai ? rt::lit(" with the proposals of the AI") : rt::lit("")));
       uptcgraph::SetColor(uptcgraph::LightGray);
-      uptcgraph::OutTextXY(0, 14, rt::cat(rt::lit("Plan against the real turn, then the changes since turn "), rt::sv(uStrF::NStr0(uVPAData::c.today - 1)), rt::lit(". [x] = take over.")));
-      uptcgraph::SetColor(uptcgraph::DarkGray);
-      uptcgraph::OutTextXY(0, 26, rt::PStr<255>(rt::lit("    object                             difference to the plan")));
+      uptcgraph::OutTextXY(0, 14, rt::PStr<255>(rt::lit("Ships, then planets, each by number.  [x] = take over; nothing is changed before T or A.")));
     } else {
       uptcgraph::OutTextXY(0, 0, rt::cat(rt::lit("C H A N G E S   turn "), rt::sv(uStrF::NStr0(uVPAData::c.today)), rt::lit(" against turn "), rt::sv(uStrF::NStr0(uVPAData::c.today - 1))));
       uptcgraph::SetColor(uptcgraph::LightGray);
-      uptcgraph::OutTextXY(0, 14, rt::PStr<255>(rt::lit("No plan of the turn before - the changes, the largest first.")));
-      uptcgraph::SetColor(uptcgraph::DarkGray);
-      uptcgraph::OutTextXY(0, 26, rt::PStr<255>(rt::lit("    object                             change since the turn before")));
+      uptcgraph::OutTextXY(0, 14, rt::PStr<255>(rt::lit("No plan of the turn before. Ships, then planets, each by number.")));
     }
-    for (rt::Up f94(i, 0, 39); f94.go; f94.next()) {
+    uptcgraph::SetColor(uptcgraph::DarkGray);
+    uptcgraph::OutTextXY(0, 26, rt::PStr<255>(rt::lit("    object                         difference")));
+    for (rt::Up f94(i, 0, NV - 1); f94.go; f94.next()) {
       if (top + i > uSimul::pv.NRows) {
         break;
       }
@@ -3880,13 +4425,20 @@ struct SimComparePage_F {
               uptcgraph::OutTextXY(0, y, rt::PStr<255>(rt::lit("[ ]")));
             }
           }
-          uptcgraph::SetColor(uAuxF::IIF(w26.kind == 1, uptcgraph::LightCyan, uAuxF::IIF(w26.kind == 2, uptcgraph::LightGreen, uptcgraph::LightMagenta)));
+          static constexpr u8 kc[7] = {uptcgraph::White, uptcgraph::LightCyan, uptcgraph::LightGreen, uptcgraph::LightMagenta, uptcgraph::Yellow, uptcgraph::White, uptcgraph::LightRed};
+          uptcgraph::SetColor(kc[w26.kind]);
           if (w26.kind == 1) {
             rt::sassign(s, rt::cat(rt::lit("Ship "), rt::sv(uStrF::NStr0(w26.id)), rt::lit(" "), rt::sv(uSimul::ShipName(rt::nn(nowD)->ship[w26.id]))));
           } else if (w26.kind == 2) {
             rt::sassign(s, rt::cat(rt::lit("Planet "), rt::sv(uStrF::NStr0(w26.id)), rt::lit(" "), rt::sv(uSimul::PlName(w26.id))));
-          } else {
+          } else if (w26.kind == 3) {
             rt::sassign(s, rt::cat(rt::lit("Mines "), rt::sv(uStrF::NStr0(w26.id))));
+          } else if (w26.kind == 4) {
+            rt::sassign(s, w26.id == 0 ? rt::PStr<255>(rt::lit("Ion storms")) : rt::PStr<255>(rt::cat(rt::lit("Ion storm "), rt::sv(uStrF::NStr0(w26.id)))));
+          } else if (w26.kind == 6) {
+            rt::sassign(s, rt::cat(rt::lit("Foreign "), rt::sv(uStrF::NStr0(w26.id)), rt::lit(" "), rt::sv(uSimul::ShipName(rt::nn(uVPAData::c.TEnd)->data->ship[w26.id]))));
+          } else {
+            rt::sassign(s, w26.id == 1 ? rt::lit("all planets and ships") : rt::lit(""));
           }
           if (w26.kind == 1 && rt::cmp(rt::sv(s), rt::cat(rt::lit("Ship "), rt::sv(uStrF::NStr0(w26.id)), rt::lit(" "))) == 0 && plan && rt::nn(uSimul::pv.PV.S)->ship[w26.id] != nullptr) {
             rt::sassign(s, rt::cat(rt::sv(s), rt::sv(uSimul::ShipName(rt::nn(uSimul::pv.PV.S)->ship[w26.id]))));
@@ -3895,14 +4447,50 @@ struct SimComparePage_F {
             rt::sassign(s, rt::cat(rt::sv(s), rt::sv(uSimul::ShipName(rt::nn(oldD)->ship[w26.id]))));
           }
           uptcgraph::OutTextXY(32, y, rt::copy(rt::sv(s), 1, 30));
-          if (top + i > nplan) {
+          if (w26.part == 2) {
+            uptcgraph::SetColor(w26.orders ? uptcgraph::White : uptcgraph::DarkGray);
+          } else if (w26.part == 3) {
             uptcgraph::SetColor(uAuxF::IIF(w26.score >= 600, uptcgraph::LightRed, uAuxF::IIF(w26.score >= 100, uptcgraph::Yellow, uptcgraph::LightGray)));
           } else {
             uptcgraph::SetColor(uAuxF::IIF(w26.score >= 100, uptcgraph::LightRed, uAuxF::IIF(w26.score >= 20, uptcgraph::Yellow, uptcgraph::LightGray)));
           }
-          uptcgraph::OutTextXY(280, y, rt::copy(rt::sv(w26.txt), 1, 45));
+          if (w26.part == 4 && (w26.kind == 1 || w26.kind == 2 || (w26.kind == 5 && w26.id == 1))) {
+            // 1.0.37: the differences in columns, + green, - red, one or two units dark
+            for (int k = 0, x = 0; k < 13; x += CmpW[k++]) {
+              const std::string c((const char*)w26.txt.s + x, (size_t)CmpW[k]);
+              const size_t q = c.find_first_of("+-");
+              if (q == std::string::npos) {
+                continue;
+              }
+              const int n = std::abs(atoi(c.c_str() + q));
+              uptcgraph::SetColor(n > 0 && n <= 2 ? uptcgraph::DarkGray : c[q] == '+' ? uptcgraph::LightGreen : uptcgraph::LightRed);
+              uptcgraph::OutTextXY(280 + x * 8, y, rt::PStr<255>(rt::SV(c.data(), (i32)c.size())));
+            }
+            if (w26.txt.len > CmpEnd) {                    // the text stands in front of the empty columns, else behind them
+              const std::string c((const char*)w26.txt.s, CmpEnd), t((const char*)w26.txt.s + CmpEnd + 1, (size_t)(w26.txt.len - CmpEnd - 1));
+              const Bool empty = c.find_first_not_of(' ') == std::string::npos;
+              const i16 x = empty ? 280 : 280 + 42 * 8 + 8;
+              uptcgraph::SetColor(uptcgraph::Yellow);
+              uptcgraph::OutTextXY(x, y, rt::PStr<255>(rt::SV(t.data(), (i32)std::min<size_t>(t.size(), (size_t)((uScreen::SRX - x) / 8)))));
+            }
+          } else {
+            if (w26.part == 4) {
+              uptcgraph::SetColor(w26.kind == 5 ? uptcgraph::DarkGray : w26.score >= 20 ? uptcgraph::Yellow : uptcgraph::LightGray);
+            }
+            uptcgraph::OutTextXY(280, y, rt::copy(rt::sv(w26.txt), 1, (uScreen::SRX - 280) / 8));
+          }
         }
       }
+    }
+    if (cur >= 1 && cur <= uSimul::pv.NRows && (*rt::nn(uSimul::pv.Rows))[cur].txt.len > (uScreen::SRX - 280) / 8) {
+      // the whole text of the line, when it is longer
+      const auto& r = (*rt::nn(uSimul::pv.Rows))[cur];
+      const i16 w = (uScreen::SRX + 1) / 8;
+      uptcgraph::SetColor(uptcgraph::DarkGray);
+      uptcgraph::Line(0, 422, uScreen::SRX, 422);
+      uptcgraph::SetColor(uptcgraph::White);
+      uptcgraph::OutTextXY(0, 428, rt::copy(rt::sv(r.txt), 1, w));
+      uptcgraph::OutTextXY(0, 438, rt::copy(rt::sv(r.txt), w + 1, w));
     }
     if (uSimul::pv.NRows == 0) {
       uptcgraph::SetColor(uptcgraph::LightGreen);
@@ -3912,9 +4500,11 @@ struct SimComparePage_F {
         uptcgraph::OutTextXY(32, Y0, rt::PStr<255>(rt::lit("No changes.")));
       }
     }
-    if (plan) {
+    if (plan || ai) {
       KeyHelp(0, 456, rt::PStr<255>(rt::lit("Space")), rt::PStr<255>(rt::lit("select")));
-      KeyHelp(128, 456, rt::PStr<255>(rt::lit("A")), rt::PStr<255>(rt::lit("take all")));
+      if (plan) {
+        KeyHelp(648, 456, rt::PStr<255>(rt::lit("A")), rt::PStr<255>(rt::lit("take the whole plan")));
+      }
       KeyHelp(240, 456, rt::PStr<255>(rt::lit("T")), rt::PStr<255>(rt::lit("take the selected")));
       KeyHelp(448, 456, rt::PStr<255>(rt::lit("N/Esc")), rt::PStr<255>(rt::lit("nothing")));
     } else {
@@ -3927,12 +4517,13 @@ struct SimComparePage_F {
   void ShowLog() {
     i16 i;
     uScreen::Clear(0, 0, uScreen::SRX, 479);
+    scr::page(true, 854);
     uptcgraph::SetColor(uptcgraph::White);
-    uptcgraph::OutTextXY(0, 0, rt::PStr<255>(rt::lit("S I M U L A T I O N   -   orders taken over")));
+    uptcgraph::OutTextXY(0, 0, rt::PStr<255>(rt::lit("O R D E R S   taken over")));
     uptcgraph::SetColor(uptcgraph::LightGray);
     uptcgraph::OutTextXY(0, 14, rt::cat(rt::lit("Orders of "), rt::sv(uStrF::NStr0(uSimul::pv.SimTookS)), rt::sv(uSimul::IIFS(uSimul::pv.SimTookS == 1, rt::PStr<255>(rt::lit(" ship")), rt::PStr<255>(rt::lit(" ships")))), rt::lit(" and "), rt::sv(uStrF::NStr0(uSimul::pv.SimTookP)), rt::sv(uSimul::IIFS(uSimul::pv.SimTookP == 1, rt::PStr<255>(rt::lit(" planet")), rt::PStr<255>(rt::lit(" planets")))), rt::lit(" taken over.")));
     if (uSimul::pv.SimLogN == 0) {
-      uptcgraph::OutTextXY(0, 24, rt::PStr<255>(rt::lit("Everything as planned.")));
+      uptcgraph::OutTextXY(0, 24, rt::PStr<255>(rt::lit("Nothing had to be adapted.")));
     } else {
       uptcgraph::OutTextXY(0, 24, rt::PStr<255>(rt::lit("What did not fit any more was adapted:")));
     }
@@ -3962,7 +4553,11 @@ struct SimComparePage_F {
     if (tp != nullptr && (rt::nn(tp)->data != nullptr || uVPAData::LoadTurnData(tp))) {
       oldD = rt::nn(tp)->data;
     }
-    if (!plan && oldD == nullptr) {
+    ai = uAiHints::Load();
+    if (ai) {
+      uAiHints::Place();
+    }
+    if (!plan && !ai && oldD == nullptr) {
       if (!auto_) {
         uScreen::Clear(0, 468, uScreen::SMX, 479);
         uptcgraph::SetColor(uptcgraph::LightRed);
@@ -3974,20 +4569,66 @@ struct SimComparePage_F {
     }
     uScreen::MouseOff();
     uptcgraph::SetViewPort(0, 0, uScreen::SRX, 479, uptcgraph::ClipOn);
+    uptcgraph::ClearDevice();
+    scr::page(true, 854);                                  // 1.0.36: the whole width
     rt::new_(uSimul::pv.Rows);
     uSimul::pv.NRows = 0;
+    RowPart = 1;
     if (plan) {
+      // 1.0.37: only orders that can be carried out: they are tried on a copy, what changes nothing there does not stand here
+      // (lost, no longer possible or given already).  What the turn brought stands in the last part
       uSimul::BuildRows();
+      uVPAData::TurnData* now = rt::nn(uVPAData::c.TEnd)->data;
+      uVPAData::TurnData* t = uSimul::CopyTD(now);
+      uSimul::pv.UseSel = uAuxF::No;
+      uSimul::pv.Takeover = uAuxF::No;
+      uSimul::ApplyOrders(uSimul::pv.PV.S, uSimul::pv.PV.E, t, uVPAData::c.today);
+      std::vector<uSimul::TRow> keep;
+      i16 set = 0;
+      for (i16 q = 1; q <= uSimul::pv.NRows; q++) {
+        const uSimul::TRow r = (*rt::nn(uSimul::pv.Rows))[q];
+        if (!r.orders) {
+          continue;
+        }
+        if (r.kind == 1 ? now->ship[r.id] != nullptr && uSimul::ShipOrdersDiffer(now->ship[r.id], t->ship[r.id]) : now->planet[r.id] != nullptr && uSimul::PlanOrdersDiffer(now->planet[r.id], t->planet[r.id], now->base[r.id], t->base[r.id])) {
+          keep.push_back(r);
+        } else {
+          ++set;
+        }
+      }
+      uSimul::FreeTD(t);
+      uSimul::pv.NRows = 0;
+      uSimul::AddRow(0, 0, 0, uAuxF::No, rt::cat(rt::lit("execute last simulation T"), rt::sv(uStrF::NStr0(uVPAData::c.today - 1)), !keep.empty() ? rt::lit("") : set > 0 ? rt::lit(": all given already or no longer possible") : rt::lit(": no orders planned")));
+      for (const uSimul::TRow& r : keep) {
+        (*rt::nn(uSimul::pv.Rows))[++uSimul::pv.NRows] = r;
+      }
     }
     nplan = uSimul::pv.NRows;
+    if (ai) {
+      RowPart = 2;
+      uSimul::AddRow(0, 0, 0, uAuxF::No, rt::cat(rt::lit("proposals of the AI: "), rt::copy(rt::SV(uAiHints::File.data(), (i32)uAiHints::File.size()), 1, 60)));
+      AiS = uSimul::CopyTD(rt::nn(uVPAData::c.TEnd)->data);
+      AiE = uSimul::CopyTD(AiS);
+      const std::vector<uAiHints::Row> v = uAiHints::Propose(AiS, AiE);
+      for (const uAiHints::Row& r : v) {
+        uSimul::AddRow(r.kind, r.id, 0, r.ok, rt::PStr<255>(rt::SV(r.txt.data(), (i32)std::min<size_t>(r.txt.size(), 250))));
+        (*rt::nn(uSimul::pv.Rows))[uSimul::pv.NRows].sel = uAuxF::No;        // the player decides
+      }
+      if (v.empty()) {
+        uSimul::AddRow(0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("no orders proposed: the hints are markers and notes")));
+      }
+    }
+    RowPart = 3;
     if (oldD != nullptr) {
-      if (plan) {
+      if (plan || ai) {
         uSimul::AddRow(0, 0, 0, uAuxF::No, rt::cat(rt::lit("changes since turn "), rt::sv(uStrF::NStr0(uVPAData::c.today - 1))));
       }
       uSimul::BuildChanges(nowD, oldD, uSimul::pv.NRows + 1);
+      RowPart = 4;
+      BuildCompare(rt::nn(uVPAData::c.TEnd)->data, oldD);
     }
     top = 1;
-    cur = 1;
+    cur = uSimul::pv.NRows > 1 && (*rt::nn(uSimul::pv.Rows))[1].kind == 0 ? 2 : 1;
     done = uAuxF::No;
     took = uAuxF::No;
     do {
@@ -4038,7 +4679,7 @@ struct SimComparePage_F {
         break;
       }
       case 116: case 84: {
-        if (plan) {
+        if (plan || ai) {
           n = 0;
           for (rt::Up f96(i, 1, uSimul::pv.NRows); f96.go; f96.next()) {
             if ((*rt::nn(uSimul::pv.Rows))[i].sel && (*rt::nn(uSimul::pv.Rows))[i].orders) {
@@ -4058,12 +4699,16 @@ struct SimComparePage_F {
           // 4.1.64: to the object
           {
             auto& w27 = (*rt::nn(uSimul::pv.Rows))[cur];
-            if (w27.kind == 1 && rt::nn(rt::nn(uVPAData::c.TEnd)->data)->ship[w27.id] != nullptr) {
+            if ((w27.kind == 1 || w27.kind == 6) && rt::nn(rt::nn(uVPAData::c.TEnd)->data)->ship[w27.id] != nullptr) {
               uVPAData::c.force = w27.id | uVPAData::LockS;
               uScreen::c.ForceKey = 13;
               done = uAuxF::Yes;
             } else if (w27.kind == 2 && rt::nn(rt::nn(uVPAData::c.TEnd)->data)->planet[w27.id] != nullptr) {
               uVPAData::c.force = w27.id | uVPAData::LockP;
+              uScreen::c.ForceKey = 13;
+              done = uAuxF::Yes;
+            } else if (w27.kind == 4 && w27.id > 0 && rt::nn(rt::nn(uVPAData::c.TEnd)->data)->ion[w27.id] != nullptr) {
+              uVPAData::c.force = w27.id | uVPAData::LockI;
               uScreen::c.ForceKey = 13;
               done = uAuxF::Yes;
             } else if (w27.kind == 3 && rt::nn(rt::nn(uVPAData::c.TEnd)->data)->mines[w27.id] != nullptr) {
@@ -4086,6 +4731,7 @@ struct SimComparePage_F {
         uScreen::Help();
         uScreen::c.helpscr = i;
         uptcgraph::ClearDevice();
+        scr::page(true, 854);
         Draw();
         break;
       }
@@ -4095,8 +4741,18 @@ struct SimComparePage_F {
       ShowLog();
     }
     rt::freemem((void*)uSimul::pv.Rows);
+    if (ai) {
+      uSimul::FreeTD(AiS);
+      uSimul::FreeTD(AiE);
+      AiS = AiE = nullptr;
+    }
+    scr::page(true);
     uptcgraph::ClearDevice();
     uScreen::DrawRightScreen();
+    if (uScreen::c.ForceKey != 13 && uVPAData::c.lock != 0) {
+      uVPAData::c.force = uVPAData::c.lock;                // 1.0.39: as after Alt-R
+      uScreen::c.ForceKey = 13;
+    }
     uScreen::c.ch = 2;
     uScreen::MouseOn();
   }
@@ -4104,6 +4760,124 @@ struct SimComparePage_F {
 void SimComparePage(Bool auto_) {
   SimComparePage_F f_{auto_};
   f_.run();
+}
+
+// 1.0.38: the orders in the answer of an AI, tried on a copy like on the page of Alt-S.  Besides that: is the cargo there, does
+// it fit, does the ship move at all?
+void AiCheck(std::string& out) {
+  out += "\n## CHECK OF THE ANSWER\n";
+  if (!uAiHints::Load()) {
+    out += "all: the ships and planets in it are not ours, or turn and player are wrong\n";
+    return;
+  }
+  uVPAData::TurnData* s = uSimul::CopyTD(rt::nn(uVPAData::c.TEnd)->data);
+  uVPAData::TurnData* e = uSimul::CopyTD(s);
+  const i16 me = uVPAData::v.player;
+  static const char* const nm[7] = {"Ne", "Tri", "Dur", "Mol", "Sup", "clans", "MC"};
+  const auto load = [](const uVPAData::SRec& r, int k) -> i32 {
+    switch (k) {
+    case 0: return r.fuel;
+    case 1: return r.T;
+    case 2: return r.D;
+    case 3: return r.M;
+    case 4: return r.Sup;
+    case 5: return r.colonists;
+    default: return r.credits;
+    }
+  };
+  for (const uAiHints::Row& r : uAiHints::Propose(s, e)) {
+    if (!r.ok && r.txt != "is so already") {
+      out += (r.kind == 1 ? "S" : "P") + std::to_string(r.id) + ": " + r.txt + "\n";
+    }
+  }
+  std::vector<std::pair<i16, i16>> done;                   // the places seen
+  for (i16 i = 1; i <= uVPAData::NUM_SHIPS; i++) {
+    const uVPAData::SRec *a = s->ship[i], *b = e->ship[i];
+    if (a == nullptr || b == nullptr || a->owner != me || a->when != uVPAData::c.today) {
+      continue;
+    }
+    const std::string id = "S" + std::to_string(i) + ": ";
+    if ((b->wx != a->wx || b->wy != a->wy) && (b->wx != 0 || b->wy != 0) && b->warp == 0) {
+      out += id + "gets a course but has warp 0\n";
+    }
+    Bool more = false;
+    i32 old = std::max<i32>(a->TFnum, 0), sum = std::max<i32>(b->TFnum, 0);
+    for (int k = 0; k < 7; k++) {
+      more = more || load(*a, k) != load(*b, k);
+      if (k >= 1 && k <= 5) {
+        old += load(*a, k);
+        sum += load(*b, k);
+      }
+    }
+    if (b->hull >= 1 && b->hull <= uVPAData::NUM_HULLS && sum > uVPAData::v.Hulls[b->hull].cargo && sum > old) {
+      out += id + "cargo " + std::to_string(sum) + ", room for " + std::to_string(uVPAData::v.Hulls[b->hull].cargo) + "\n";
+    }
+    const std::pair<i16, i16> here{a->x, a->y};
+    if (!more || std::find(done.begin(), done.end(), here) != done.end()) {
+      continue;
+    }
+    done.push_back(here);
+    const i16 p = uSimul::PlanetAt(s, a->x, a->y);         // ships may give to each other: the place counts as a whole
+    const uVPAData::PRec* q = p > 0 && s->planet[p] != nullptr && s->planet[p]->owner == me ? s->planet[p] : nullptr;
+    const i32 have[7] = {q ? q->N : 0, q ? q->T : 0, q ? q->D : 0, q ? q->M : 0, q ? q->supplies : 0, q ? q->colonists : 0, q ? q->funds : 0};
+    for (int k = 0; k < 7; k++) {
+      i32 d = 0;
+      for (i16 j = 1; j <= uVPAData::NUM_SHIPS; j++) {
+        const uVPAData::SRec *x = s->ship[j], *y = e->ship[j];
+        if (x != nullptr && y != nullptr && x->owner == me && x->x == a->x && x->y == a->y) {
+          d += load(*y, k) - load(*x, k);
+        }
+      }
+      if (d > std::max(have[k], 0)) {
+        out += id + "loads " + std::to_string(d) + " " + nm[k] + ", " + (q ? "P" + std::to_string(p) + " has " + std::to_string(have[k]) : std::string("no planet of ours is here")) + "\n";
+      }
+    }
+  }
+  uSimul::FreeTD(s);
+  uSimul::FreeTD(e);
+}
+
+void AiChanges(std::string& out) {
+  uVPAData::TRec* tp = uVPAData::TSearch(uVPAData::c.today - 1);
+  if (tp == nullptr || (tp->data == nullptr && !uVPAData::LoadTurnData(tp))) {
+    return;
+  }
+  uVPAData::TurnData* now = rt::nn(uVPAData::c.TEnd)->data;
+  rt::new_(uSimul::pv.Rows);
+  for (int part = 3; part <= 4; part++) {
+    uSimul::pv.NRows = 0;
+    RowPart = part;
+    if (part == 3) {
+      out += "\n## CHANGES SINCE THE TURN BEFORE\n";
+      uSimul::BuildChanges(now, tp->data, 1);
+    } else {
+      out += "\n## REAL TURN AGAINST WHAT WAS EXPECTED\n";
+      BuildCompare(now, tp->data);
+    }
+    for (i16 i = part == 4 ? 2 : 1; i <= uSimul::pv.NRows; i++) {
+      const uSimul::TRow& r = (*rt::nn(uSimul::pv.Rows))[i];
+      static const char* const kind[7] = {"", "S", "P", "M", "I", "", "foreign S"};
+      std::string t((const char*)r.txt.s, r.txt.len);
+      if (part == 4 && (r.kind == 1 || r.kind == 2 || (r.kind == 5 && r.id == 1)) && r.txt.len >= CmpEnd) {      // the columns with their names
+        static const char* const col[13] = {"Ne", "Tri", "Dur", "Mol", "Sup", "clans", "MC", "mines", "factories", "defense", "happy", "nat. happy", "natives"};
+        std::string o;
+        for (int k = 0, x = 0; k < 13; x += CmpW[k++]) {
+          const std::string c = t.substr(x, CmpW[k]);
+          if (const size_t q = c.find_first_of("+-"); q != std::string::npos) {
+            o += std::string(o.empty() ? "" : ", ") + col[k] + " " + c.substr(q);
+          }
+        }
+        if (t.size() > (size_t)CmpEnd) {
+          o += (o.empty() ? "" : ", ") + t.substr(CmpEnd + 1);
+        }
+        t = o;
+      } else if (r.kind == 5) {
+        continue;
+      }
+      out += std::string(kind[r.kind]) + (r.kind == 5 ? "all" : r.id > 0 ? std::to_string(r.id) : "") + ": " + t + "\n";
+    }
+  }
+  rt::freemem((void*)uSimul::pv.Rows);
 }
 
 // ---------------------------------------------------------------------
@@ -4116,6 +4890,8 @@ void DrawStartHint() {
   // 4.1.67: centred, below the credits
   if (uSimul::v.StartHint == 1) {
     uptcgraph::OutTextXY(uScreen::MX0 + (uScreen::SRX + 1 - uScreen::MX0 - 120) / 2, 346, rt::PStr<255>(rt::lit("Sim plan: Alt-S")));
+  } else if (uSimul::v.StartHint == 3) {
+    uptcgraph::OutTextXY(uScreen::MX0 + (uScreen::SRX + 1 - uScreen::MX0 - 128) / 2, 346, rt::PStr<255>(rt::lit("AI hints: Alt-S")));
   } else {
     uptcgraph::OutTextXY(uScreen::MX0 + (uScreen::SRX + 1 - uScreen::MX0 - 112) / 2, 346, rt::PStr<255>(rt::lit("Changes: Alt-S")));
   }
@@ -4341,7 +5117,7 @@ Bool GameOverScreen() {
   return f_.run();
 }
 
-Bool SimStart() {
+static Bool SimStart0() {
   i16 n;
   i16 dirty;
   i16 k;
@@ -4393,6 +5169,9 @@ Bool SimStart() {
   if (n < 1) {
     return SimStart_r;
   }
+  if (uVPAData::TRec* tp = uVPAData::TSearch(uVPAData::c.today - 1); tp != nullptr && (rt::nn(tp)->data != nullptr || uVPAData::LoadTurnData(tp))) {
+    RenumberBuilt(rt::nn(tp)->data, rt::nn(uVPAData::c.TEnd)->data, &arr[1], n);
+  }
   uSimul::pv.PV = arr[1];
   uSimul::pv.PVHave = uAuxF::Yes;
   if (!havecur) {
@@ -4420,6 +5199,17 @@ Bool SimStart() {
     uSimul::SaveDB(uSimul::pv.SimT0, 0, 1, rt::open(uSimul::pv.ST));
   }
   return SimStart_r;
+}
+
+Bool SimStart() {
+  const Bool r = SimStart0();
+  if (uVPAData::c.TEnd != nullptr && rt::nn(uVPAData::c.TEnd)->data != nullptr && !uVPAData::c.Batch) {
+    if (uAiHints::Load()) {                                // 1.0.36
+      uSimul::v.StartHint = 3;
+    }
+    uAiHints::Place();                                     // also without a file: the hints of the turn before go
+  }
+  return r;
 }
 
 void init_() {

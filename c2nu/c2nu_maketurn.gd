@@ -539,6 +539,27 @@ func mkt_optional(orig: Variant, kv: Array) -> Array:
 	return result
 
 
+# VPA64NAM<player>.INI: "turn = n", then "ship = whole name"
+func mkt_own_name(parsed_reply: Variant, id: String) -> String:
+	var f := "VPA64NAM%s.INI" % S(rst_map_owner_to_race(parsed_reply, G3(parsed_reply, "rst", "player", "id")))
+	var e: int = errno
+	var there := file_exists(f)
+	errno = e
+	if not there:
+		return ""
+	var turn := -1
+	for l: String in read_file(f).split("\n"):
+		var q := l.find(" = ")
+		if q < 0:
+			continue
+		var value := l.substr(q + 3).trim_suffix("\r")
+		if l.substr(0, q) == "turn":
+			turn = value.to_int()
+		elif l.substr(0, q) == id and turn == I(G3(parsed_reply, "rst", "settings", "turn")):
+			return value
+	return ""
+
+
 func mkt_pack_ship(parsed_reply: Variant, s: Dictionary) -> String:
 	if dead:
 		return ""
@@ -552,6 +573,10 @@ func mkt_pack_ship(parsed_reply: Variant, s: Dictionary) -> String:
 	var name: Variant = s["name"]
 	if (S(name) + " ".repeat(20)).substr(0, 20) == S(G(os, "name")).substr(0, 20):
 		name = G(os, "name")
+	# 1.0.32: renamed in VPA64 with N, up to 30 letters
+	var own := mkt_own_name(parsed_reply, id)
+	if own != "" and own.substr(0, 20).strip_edges(false, true) == S(s["name"]).strip_edges(false, true):
+		name = own
 
 	# Mission: undo remapping
 	# Adddition for new VPA V3.81 client (30th Anniversary)

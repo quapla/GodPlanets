@@ -10,3 +10,6 @@ c2connect.ini
 c2rst.txt
 VPA64SUITE.INI
 android/*.zip
+
+# the texts for an AI hold turn data
+KI/

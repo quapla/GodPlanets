@@ -1583,56 +1583,317 @@ struct PProfPage_F {
       uptcgraph::OutTextXY(uScreen::SRX - rt::length(rt::cat(rt::lit("Fetched "), rt::sv(uScores::pv.PProfDate))) * 8, 31, rt::cat(rt::lit("Fetched "), rt::sv(uScores::pv.PProfDate)));
     }
   }
-  // all players against each other
+  // all players against each other; 1.0.35: every pair can be opened, and those who have left are there too.
+  // The idea of the matrix with its games and turns: Player Affinity Tool by derblondehans and Whisperer
+  struct Who { std::string key, name; i16 race, left; };                    // left: turn in which he went, 0 = still here
+  struct Both { std::string id, year, state, name; int ra, pa, rb, pb, slots, turn, both, last; };
+  static void Say(i16 x, i16 y, const std::string& t) {
+    uptcgraph::OutTextXY(x, y, rt::PStr<255>(rt::SV(t.data(), (i32)std::min<size_t>(t.size(), 255))));
+  }
+  static rt::AStr InGame(const char* name) {
+    return rt::AStr(rt::cat(rt::sv(uVPAData::c.addir), rt::SV(name, (i32)std::strlen(name))));
+  }
+  static std::vector<std::string> Lines(const char* name) {
+    std::vector<std::string> v;
+    rt::Text t;
+    rt::AStr l;
+    if (rt::ioresult() != 0) {
+      ;
+    }
+    const u8 fm = rt::filemode;
+    rt::filemode = 0;
+    rt::assign(t, InGame(name));
+    rt::iochk();
+    rt::reset(t);
+    rt::filemode = fm;
+    if (rt::ioresult() != 0) {
+      return v;
+    }
+    while (!rt::eof(t)) {
+      rt::rd(t, l);
+      rt::readln(t);
+      if (rt::ioresult() != 0) {
+        break;
+      }
+      std::string q;
+      for (i32 i = 1; i <= rt::length(rt::sv(l)); i++) {
+        if (l[i] != '\r') {
+          q += (char)l[i];
+        }
+      }
+      v.push_back(q);
+    }
+    rt::close(t);
+    rt::iochk();
+    if (rt::ioresult() != 0) {
+      ;
+    }
+    return v;
+  }
+  static std::string Low(std::string s) {
+    for (char& ch : s) {
+      ch = ch >= 'A' && ch <= 'Z' ? ch + 32 : ch;
+    }
+    return s;
+  }
+  static std::string Wide(std::string s, size_t n) {
+    s.resize(n, ' ');
+    return s;
+  }
+  // the games of two players, newest first
+  static std::vector<Both> Games(const std::vector<std::string>& pairs, const Who& a, const Who& b) {
+    std::vector<Both> v;
+    for (const bool turned : {false, true}) {
+      const std::string w = (turned ? b.key + "." + a.key : a.key + "." + b.key) + ".";
+      for (const std::string& l : pairs) {
+        const size_t p = l.find(" = ");
+        if (l.rfind(w, 0) != 0 || p == std::string::npos) {
+          continue;
+        }
+        std::string f[10];
+        size_t n = 0;
+        for (size_t i = p + 3; i < l.size(); i++) {
+          if (n < 9 && l[i] == (n == 0 ? '|' : ',')) {
+            n++;
+          } else {
+            f[n] += l[i];
+          }
+        }
+        const auto z = [&f](int i) { return std::atoi(f[i].c_str()); };
+        Both g{f[1], f[2], f[3], f[9], z(4), z(5), z(6), z(7), z(8), z(0), -1, 0};
+        if (turned) {
+          std::swap(g.ra, g.rb);
+          std::swap(g.pa, g.pb);
+          g.state = g.state == "idropped" ? "hedropped" : g.state == "hedropped" ? "idropped" : g.state;
+        }
+        v.insert(v.begin(), g);
+      }
+    }
+    return v;
+  }
+  static void Turns(std::vector<Both>& v, const Who& a, const Who& b) {
+    const std::string w[2] = {Low(a.name) + "." + Low(b.name) + ".", Low(b.name) + "." + Low(a.name) + "."};
+    for (const std::string& l : Lines("VPA64TURNS.INI")) {
+      for (const std::string& k : w) {
+        if (l.rfind(k, 0) != 0) {
+          continue;
+        }
+        const size_t p = l.find(" = ", k.size());
+        for (Both& g : v) {
+          if (p != std::string::npos && l.compare(k.size(), p - k.size(), g.id) == 0) {
+            std::sscanf(l.c_str() + p + 3, "%d,%d", &g.both, &g.last);
+          }
+        }
+      }
+    }
+  }
+  // VPA has no network: the suite sees VPA64ASK.TMP, renames it to .RUN while c2nu works, and deletes it at the end
+  static bool AskSuite(const Who& a, const Who& b) {
+    const rt::AStr ask = InGame("VPA64ASK.TMP"), work = InGame("VPA64ASK.RUN");
+    rt::Text t;
+    rt::assign(t, ask);
+    rt::iochk();
+    rt::rewrite(t);
+    if (rt::ioresult() != 0) {
+      return false;
+    }
+    const std::string s = a.key + " " + b.key;
+    rt::writeln(t, {rt::fs(rt::SV(s.data(), (i32)s.size()))});
+    rt::close(t);
+    rt::iochk();
+    if (rt::ioresult() != 0) {
+      ;
+    }
+    for (int i = 0; i < 1800; i++) {                                         // 3 minutes at most
+      uAuxF::Delay(100);
+      if (uKeyboard::KeyPressed() && uKeyboard::ReadKey() == 27) {
+        break;
+      }
+      const bool waits = uSysUtils::FileExists(ask);
+      if (!waits && !uSysUtils::FileExists(work)) {
+        return true;
+      }
+      if (waits && i > 40) {                                                 // nobody there
+        break;
+      }
+    }
+    if (uSysUtils::FileExists(ask)) {
+      rt::Text e;
+      rt::assign(e, ask);
+      rt::iochk();
+      rt::erase(e);
+      if (rt::ioresult() != 0) {
+        ;
+      }
+      return false;
+    }
+    return true;
+  }
+  void PairPage(const std::vector<std::string>& pairs, const Who& a, const Who& b) {
+    std::vector<Both> v = Games(pairs, a, b);
+    Turns(v, a, b);
+    const auto place = [](int r, int p) {
+      std::string s = r >= 1 && r <= 12 ? std::string((const char*)&uScores::pc.NuRaceShort[r][1], uScores::pc.NuRaceShort[r].len) : "?";
+      return Wide(s, 11) + Wide(p > 0 ? std::to_string(p) + "." : "-", 4);
+    };
+    const int page = 30;
+    int top = 0;
+    std::string note;
+    for (;;) {
+      uptcgraph::ClearDevice();
+      scr::page(true, 854);                                                  // ClearDevice goes back to 640
+      uptcgraph::SetColor(uptcgraph::White);
+      Say(4, 4, a.name + " and " + b.name);
+      uptcgraph::SetColor(uptcgraph::LightGray);
+      int sum = 0, all = 0;
+      for (const Both& g : v) {
+        sum += g.both > 0 ? g.both : 0;
+        all += g.both >= 0;
+      }
+      Say(4, 18, std::to_string(v.size()) + (v.size() == 1 ? " game" : " games") + " before or beside this one" + (all ? ", " + std::to_string(sum) + " turns together in " + std::to_string(all) + " of them" : ""));
+      uptcgraph::SetColor(uptcgraph::DarkGray);
+      Say(4, 40, Wide("Game", 34) + Wide("Year", 6) + Wide(a.name, 14) + " " + Wide(b.name, 14) + " " + Wide("State", 12) + Wide("Players", 9) + "Turns together");
+      uptcgraph::SetColor(uptcgraph::LightGray);
+      uptcgraph::Line(0, 52, uScreen::SRX, 52);
+      for (int i = top; i < (int)v.size() && i < top + page; i++) {
+        const Both& g = v[i];
+        const bool won = g.pa > 0 && (g.pb == 0 || g.pa < g.pb), lost = g.pb > 0 && (g.pa == 0 || g.pb < g.pa);
+        uptcgraph::SetColor(g.state == "running" ? uptcgraph::LightCyan : won ? uptcgraph::LightGreen : lost ? uptcgraph::LightRed : uptcgraph::LightGray);
+        const std::string st = g.state == "idropped" ? "1st left" : g.state == "hedropped" ? "2nd left" : g.state;
+        Say(4, 58 + 12 * (i - top), Wide(g.name, 33) + " " + Wide(g.year, 6) + place(g.ra, g.pa) + place(g.rb, g.pb) + Wide(st, 12) + Wide(std::to_string(g.slots), 9) + (g.both >= 0 ? std::to_string(g.both) + " of " + std::to_string(g.last) : g.turn > 0 ? "? of " + std::to_string(g.turn) : "?"));
+      }
+      uptcgraph::SetColor(uptcgraph::Yellow);
+      Say(4, 442, note);
+      uptcgraph::SetColor(uptcgraph::LightGray);
+      Say(4, 460, std::string((int)v.size() > page ? "Up/Dn: scroll   " : "") + "T: fetch the turns together (one question per game)   Esc: back");
+      const u16 q = uKeyboard::ReadKey();
+      if (q == 27 || q == 13) {
+        return;
+      }
+      if (q == 18432 || q == 18688) {
+        top = std::max(0, top - (q == 18432 ? 1 : page));
+      } else if (q == 20480 || q == 20736) {
+        top = std::max(0, std::min(top + (q == 20480 ? 1 : page), (int)v.size() - page));
+      } else if ((q == 't' || q == 'T') && !v.empty()) {
+        uptcgraph::SetColor(uptcgraph::Black);
+        uptcgraph::SetFillStyle(uptcgraph::SolidFill, uptcgraph::Black);
+        uptcgraph::Bar(0, 440, uScreen::SRX, 452);
+        uptcgraph::SetColor(uptcgraph::Yellow);
+        Say(4, 442, "Asking planets.nu, about " + std::to_string(std::max<int>(1, (int)(v.size() - all) * 2)) + " seconds. Esc: do not wait");
+        const bool ok = AskSuite(a, b);
+        Turns(v, a, b);
+        const long now = std::count_if(v.begin(), v.end(), [](const Both& g) { return g.both >= 0; });
+        note = !ok ? "No answer: this works when VPA64 has been started from the suite." : now == 0 ? "planets.nu gave no answer: see the log of the suite." : "";
+      }
+    }
+  }
   void Knows() {
-    uptcgraph::ClearDevice();
-    uptcgraph::SetColor(uptcgraph::White);
-    uptcgraph::OutTextXY(4, 4, rt::PStr<255>(rt::lit("WHO KNOWS WHOM")));
-    uptcgraph::SetColor(uptcgraph::LightGray);
-    uptcgraph::OutTextXY(4, 18, rt::PStr<255>(rt::lit("Games together before or beside this one. C championship, M melee, T team game.")));
-    uptcgraph::Line(0, 32, uScreen::SRX, 32);
-    Bool any = false;
+    scr::page(true, 854);
+    const std::vector<std::string> pairs = Lines("VPA64PAIRS.INI");
+    std::vector<Who> who;
+    for (i16 c = 1; c <= 11; c++) {
+      if (uScores::pv.PProf[c].ok) {
+        const auto& nm = uScores::pv.PProf[c].name;
+        who.push_back({std::to_string(c), std::string((const char*)&nm[1], nm.len), c, 0});
+      }
+    }
+    for (const std::string& l : pairs) {                                     // "xN = successor,turn", names before
+      int n, r, t;
+      if (std::sscanf(l.c_str(), "x%d = %d,%d", &n, &r, &t) == 3 && l[0] == 'x') {
+        Who w{"x" + std::to_string(n), "?", (i16)(r >= 1 && r <= 11 ? r : 0), (i16)t};
+        for (const std::string& q : pairs) {
+          if (const std::string k = "name." + w.key + " = "; q.rfind(k, 0) == 0) {
+            w.name = q.substr(k.size());
+          }
+        }
+        who.push_back(w);
+      }
+    }
+    const int n = (int)who.size();
+    Bool any = !pairs.empty();
     for (const auto& q : PKnows) {
       any = any || !q.empty();
     }
-    if (!any) {
-      uptcgraph::SetColor(uptcgraph::Yellow);
-      uptcgraph::OutTextXY(4, 44, rt::PStr<255>(rt::lit("Not in VPA64PLAYERS.INI yet: fetch the players again in the suite.")));
-    } else {
-      for (i16 c = 1; c <= 11; c++) {
-        if (uScores::pv.PProf[c].ok) {
-          uptcgraph::SetColor(uScores::pc.RaceColor[c]);
-          uptcgraph::OutTextXY(162 + (c - 1) * 44, 42, rt::PStr<255>(rt::sv(uStrF::NStr0(c))));
-        }
+    const auto head = [](const Who& w) { return w.left > 0 ? "(" + std::to_string(w.race) + ")" : std::to_string(w.race); };
+    const auto text = [&](int a, int c) -> std::string {
+      if (a == c) {
+        return "-";
       }
-      i16 y = 60;
-      for (i16 a = 1; a <= 11; a++) {
-        if (!uScores::pv.PProf[a].ok) {
-          continue;
-        }
-        uptcgraph::SetColor(uScores::pc.RaceColor[a]);
-        uptcgraph::OutTextXY(4, y, rt::copy(rt::cat(rt::sv(uStrF::NStr0(a)), rt::lit(" "), rt::sv(uScores::pv.PProf[a].name)), 1, 19));
-        for (i16 c = 1; c <= 11; c++) {
-          if (!uScores::pv.PProf[c].ok) {
-            continue;
-          }
-          std::string v = a == c ? "-" : ".";
-          const std::string l = "," + PKnows[a], w = "," + std::to_string(c) + ":";
-          if (const size_t p = l.find(w); p != std::string::npos) {
-            v = l.substr(p + w.size(), l.find(',', p + 1) - p - w.size());
-          }
-          uptcgraph::SetColor(v == "-" || v == "." ? uptcgraph::DarkGray : std::atoi(v.c_str()) >= 5 ? uptcgraph::Yellow : uptcgraph::White);
-          uptcgraph::OutTextXY(162 + (c - 1) * 44, y, rt::PStr<255>(rt::SV(v.data(), (i32)v.size())));
-        }
-        y += 18;
+      if (who[a].left == 0 && who[c].left == 0) {
+        const std::string l = "," + PKnows[who[a].race], w = "," + who[c].key + ":";
+        const size_t p = l.find(w);
+        return p == std::string::npos ? "." : l.substr(p + w.size(), l.find(',', p + 1) - p - w.size());
+      }
+      const size_t m = Games(pairs, who[a], who[c]).size();
+      return m ? std::to_string(m) : ".";
+    };
+    std::vector<std::vector<std::string>> cell(n, std::vector<std::string>(n));
+    for (int a = 0; a < n; a++) {
+      for (int c = 0; c < n; c++) {
+        cell[a][c] = text(a, c);
       }
     }
-    uptcgraph::SetColor(uptcgraph::LightGray);
-    uptcgraph::OutTextXY(4, 460, rt::PStr<255>(rt::lit("Esc: back")));
-    do {
+    int cy = 0, cx = n > 1 ? 1 : 0;
+    const int dx = std::min(50, (uScreen::SRX - 178) / std::max(n, 1)), dy = n > 18 ? 360 / n : 18;
+    for (;;) {
+      uptcgraph::ClearDevice();
+      scr::page(true, 854);                                                  // ClearDevice goes back to 640
+      uptcgraph::SetColor(uptcgraph::White);
+      Say(4, 4, "WHO KNOWS WHOM");
+      uptcgraph::SetColor(uptcgraph::LightGray);
+      Say(4, 18, "Games together before or beside this one. C championship, M melee, T team game. (n): has left this game.");
+      uptcgraph::Line(0, 32, uScreen::SRX, 32);
+      if (!any) {
+        uptcgraph::SetColor(uptcgraph::Yellow);
+        Say(4, 44, "Not in VPA64PLAYERS.INI yet: fetch the players again in the suite.");
+      } else {
+        for (int c = 0; c < n; c++) {
+          uptcgraph::SetColor(who[c].race ? uScores::pc.RaceColor[who[c].race] : uptcgraph::DarkGray);
+          Say(178 + c * dx, 42, head(who[c]));
+        }
+        for (int a = 0; a < n; a++) {
+          const int y = 60 + a * dy;
+          uptcgraph::SetColor(who[a].race ? uScores::pc.RaceColor[who[a].race] : uptcgraph::DarkGray);
+          Say(4, y, (head(who[a]) + " " + who[a].name).substr(0, 21));
+          for (int c = 0; c < n; c++) {
+            const std::string& v = cell[a][c];
+            const int m = std::atoi(v.c_str());
+            uptcgraph::SetColor(m <= 0 ? uptcgraph::DarkGray : m >= 10 ? uptcgraph::LightRed : m >= 5 ? uptcgraph::Yellow : m >= 3 ? uptcgraph::White : uptcgraph::LightGray);
+            Say(178 + c * dx, y, v);
+          }
+        }
+        if (n > 1 && !pairs.empty()) {
+          uptcgraph::SetColor(uptcgraph::White);
+          uptcgraph::Rectangle(174 + cx * dx, 57 + cy * dy, 174 + cx * dx + dx - 4, 57 + cy * dy + 13);
+          const Who &a = who[cy], &b = who[cx];
+          const auto gone = [&](const Who& w) { return w.left > 0 ? w.name + " left in turn " + std::to_string(w.left) + "   " : std::string(); };
+          Say(4, 430, cx == cy ? a.name : a.name + " and " + b.name + ": " + (cell[cy][cx] == "." ? "no game together" : cell[cy][cx]));
+          uptcgraph::SetColor(uptcgraph::LightGray);
+          Say(4, 442, gone(a) + (cx == cy ? "" : gone(b)));
+        }
+      }
+      uptcgraph::SetColor(uptcgraph::LightGray);
+      const bool list = any && n > 1 && !pairs.empty();
+      Say(4, 460, list ? "Arrows: choose a pair   Enter: its games   Esc: back" : any ? "Esc: back   (the games of every pair: fetch the players again in the suite)" : "Esc: back");
       k = uKeyboard::ReadKey();
-    } while (k != 27 && k != 13 && k != 119 && k != 87);
+      if (list && k == 18432) {
+        cy = (cy + n - 1) % n;
+      } else if (list && k == 20480) {
+        cy = (cy + 1) % n;
+      } else if (list && k == 19200) {
+        cx = (cx + n - 1) % n;
+      } else if (list && k == 19712) {
+        cx = (cx + 1) % n;
+      } else if (list && k == 13) {
+        if (cx != cy) {
+          PairPage(pairs, who[cy], who[cx]);
+        }
+      } else if (k == 27 || k == 13 || k == 119 || k == 87) {
+        break;
+      }
+    }
     k = 0;
+    scr::page(true);
   }
   void run() {
     if (cnt <= 0) {
@@ -3694,7 +3955,7 @@ struct NuTable_F {
         if (lim > 0) {
           if (ships >= lim) {
             uptcgraph::SetColor(uptcgraph::Yellow);
-            uptcgraph::OutTextXY((s.len + 3) * 8, 20, rt::PStr<255>(rt::lit("SHIP LIMIT REACHED")));
+            uptcgraph::OutTextXY((s.len + 3) * 8, 20, uNuGame::NuSetInt(rt::AStr(rt::lit("shiplimittype"))) != 0 ? rt::PStr<255>(rt::lit("SHIP LIMIT REACHED: no clones (own builds count per planet)")) : rt::PStr<255>(rt::lit("SHIP LIMIT REACHED")));
           } else {
             uptcgraph::SetColor(uptcgraph::LightGreen);
             uptcgraph::OutTextXY((s.len + 3) * 8, 20, rt::cat(rt::sv(uStrF::NStr0(lim - ships)), rt::lit(" to go")));
@@ -3716,7 +3977,7 @@ struct NuTable_F {
           rt::sassign(s, rt::cat(rt::lit("Your starbases: "), rt::sv(uStrF::NStr0(nb)), rt::lit(", without a build order: "), rt::sv(uStrF::NStr0(idle))));
         }
         if (!rt::empty(s) && uNuGame::NuSetOn(rt::AStr(rt::lit("productionqueue"))) && idle > 0 && uNuGame::NuSetInt(rt::AStr(rt::lit("productionstarbasereward"))) > 0) {
-          rt::sassign(s, rt::cat(rt::sv(s), rt::lit("  (+"), rt::sv(uStrF::NStr0(uNuGame::NuSetInt(rt::AStr(rt::lit("productionstarbasereward"))))), rt::lit(" points each once the limit is reached)")));
+          rt::sassign(s, rt::cat(rt::sv(s), rt::lit("  (+"), rt::sv(uStrF::NStr0(uNuGame::NuSetInt(rt::AStr(rt::lit("productionstarbasereward"))))), rt::lit(" points each at the limit)")));
         }
         uptcgraph::OutTextXY(4, 44, rt::PStr<255>(rt::sv(s)));
         if (!uNuGame::NuSetOn(rt::AStr(rt::lit("productionqueue"))) && uNuGame::v.NuMyPP > 20) {

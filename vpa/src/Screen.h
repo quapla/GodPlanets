@@ -12,6 +12,8 @@
 // *******************************************************************
 #pragma once
 #include "rt.h"
+#include <string>
+#include <vector>
 #include "TPCompat.h"
 #include "ptcgraph.h"
 #include "gp_screen.h"
@@ -88,6 +90,7 @@ constexpr int PVal = 88, P1 = 144, PChg = 198, PLin = 199;
 extern Bool PlanNext;   // the columns F'cast and T+1 are shown
 i16 HappyX(i16 h);
 void HalfPage();
+extern std::vector<std::string>* MenuTap;                 // set: menus are not shown, their lines go there (AiExport)
 void WrapXY(i16& x, i16& y);
 void WrapWayPoint(i16 x, i16 y, i16& mx, i16& my);
 void Scr2Abs(i16 sx, i16 sy, i16& ax, i16& ay);
@@ -221,6 +224,7 @@ struct C_ {
   Bool showC = uAuxF::No;
   Bool showF = uAuxF::Yes;
   u8 showY = 0;
+  Bool showCore = uAuxF::Yes;                              // 1.0.33: Shift-Y, the minerals in the core as a full circle
   u8 showW = 0;
   Bool showN = uAuxF::No;
   Bool showV = uAuxF::No;

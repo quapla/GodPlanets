@@ -4,6 +4,7 @@
 // https://mozilla.org/MPL/2.0/.
 #include <cmath>
 #include <algorithm>
+#include <cstring>
 #include "NuRules.h"
 #include "AuxF.h"
 #include "StrF.h"
@@ -141,6 +142,11 @@ double MineDensity(i32 units, Bool web) {
   return !web && units > 22500 && Game() ? units / 22500.0 : 1.0;
 }
 
+// 1.0.35: 102 finished games of planets.nu: 1.046 % for each ly with cloak (1159 hits on 110844 ly), as without; the help says 0.5
+double CloakOdds() {
+  return uVPAData::v.Addon.NU ? (double)uVPAData::c.MineHitOdds : uVPAData::c.MineHitOddsWhenCloakedX10 / 10.0;
+}
+
 double FieldR2(i32 units, i16 web) {
   units = std::max<i32>(units, 0);
   return units / MineDensity(units, (web & 1) == 1);
@@ -153,7 +159,7 @@ Bool BeamsReach(i16 x, i16 y, const uVPAData::MRec& m, i32 u, i16 o) {
   const Bool web = (m.web & 1) == 1;
   const double d = std::hypot((double)x - m.x, (double)y - m.y) - std::floor(std::sqrt(FieldR2(u, m.web)));
   if (uVPAData::v.Addon.NU) {
-    return d <= 0.0 || d < (web ? 1.0 : (double)uVPAData::c.SweepRange);
+    return d <= 0.0 || d < (web ? 1.0 : uVPAData::c.SweepRange + 1.0);      // 1.0.35: less than 6 ly, as the client counts and players have seen
   }
   return d <= (double)(web ? uVPAData::PlCfg(uVPAData::c.pWebSweepRange, uVPAData::c.WebSweepRange, o) : uVPAData::PlCfg(uVPAData::c.pSweepRange, uVPAData::c.SweepRange, o));
 }
@@ -341,6 +347,48 @@ Bool IonSafe(i16 ship) {
   return p > 0 && D()->base[p] != nullptr && D()->base[p]->owner == Me();
 }
 
+Bool StormOn(i16 ship, i16 when, StormHit& h) {
+  h = StormHit();
+  if (!uVPAData::v.Addon.NU || D() == nullptr || ship < 1 || ship > uVPAData::NUM_SHIPS || !Mine(D()->ship[ship]) || (when == 1 && IonSafe(ship))) {
+    return false;
+  }
+  SRec s = *D()->ship[ship];
+  if (uHullfunc::ShipOrHullDoes(ship, uHullfunc::SPC_IonShield, -1, -1) || (uVPAData::ShipIsCloaking(s.owner, s.mission) && uVPAData::IsShipFunc3(s, uHullfunc::SPC_Cloak, uHullfunc::SPC_HardenedCloak, uHullfunc::SPC_AdvancedCloak))) {
+    return false;
+  }
+  uVPAData::TIonDrag d;
+  if (when == 2) {
+    if (s.warp < 1 || std::abs(s.wx) >= 5000 || std::abs(s.wy) >= 5000) {
+      return false;
+    }
+    s.x += s.wx;
+    s.y += s.wy;
+  }
+  if (!uVPAData::IonDragAt(s.x, s.y, when, d) || d.volt < 150) {
+    return false;
+  }
+  uVPAData::SetShipMass(s);
+  const i32 exp = uNuGame::ShipExp(ship);
+  h.volt = d.volt;
+  h.shield = s.mass + exp - 20 * (10 - s.El) - (s.fuel < 1 ? 50 : 0);
+  h.damage = std::max<i32>(h.volt - h.shield, 0);
+  if (h.damage > 0) {
+    h.crew = std::clamp<i32>((i32)std::lround(h.volt - s.mass - 2.0 * exp + 0.3 * s.crew), 0, std::max<i32>(s.crew, 0));
+  }
+  return true;
+}
+
+rt::PStr<40> StormText(i16 ship, i16 when) {
+  StormHit h;
+  if (!StormOn(ship, when, h)) {
+    return rt::PStr<40>();
+  }
+  if (h.damage >= 100) {
+    return rt::PStr<40>(rt::lit(" LOST"));
+  }
+  return h.damage > 0 ? rt::PStr<40>(rt::cat(rt::lit(" dmg "), rt::sv(uStrF::NStr0(h.damage)), rt::lit("%"))) : rt::PStr<40>(rt::lit(" no dmg"));
+}
+
 Bool DragOf(i16 ship, i16 x, i16 y, uVPAData::TIonDrag& d) {
   return !IonSafe(ship) && uVPAData::IonDragAt(x, y, 1, d);
 }
@@ -360,6 +408,31 @@ void SweepFrom(i16 ship, i16& x, i16& y) {
     x += d.dx;
     y += d.dy;
   }
+  GroupMoved(ship, x, y);
+}
+
+// 1.0.35, Campaign: the ships at the place of a Command Ship move before mines are laid and swept (host order 19, 21, 24).
+// Not those that intercept, tow or are towed.  x, y = where the ship is then
+Bool GroupMoved(i16 ship, i16& x, i16& y) {
+  if (!Game() || D() == nullptr || !Mine(D()->ship[ship])) {
+    return false;
+  }
+  SRec s = *D()->ship[ship];
+  if (s.warp < 1 || (s.wx == 0 && s.wy == 0) || s.mission == 7 || s.mission == 8 || s.mission == 21 || uVPAData::UnderTow(ship) != 0) {
+    return false;
+  }
+  for (i16 k = 1; k <= uVPAData::NUM_SHIPS; k++) {
+    const SRec* o = D()->ship[k];
+    if (Mine(o) && o->x == s.x && o->y == s.y && Can(*o, rt::lit("Command Ship"))) {
+      s.x = x;
+      s.y = y;
+      uVPAData::CalcMove(s, nullptr, uAuxF::No);
+      x = s.x;
+      y = s.y;
+      return true;
+    }
+  }
+  return false;
 }
 
 // records of VPA64ION: ship = the drag it is aimed against, ship + 20000 = the waypoint set then
@@ -411,6 +484,15 @@ i16 IonAimTrouble(i16 ship, i16& turns) {
 
 // ---------------------------------------------------------------- Intercept Interference
 // protects every ship of the same owner that starts the turn where the cruiser is
+// 1.0.35: a cloaked ship that intercepts its Primary Enemy
+static Bool Priority(const SRec& s) {
+  if (!uVPAData::v.Addon.NU || (s.mission != 21 && s.mission != 8) || s.intr_ship < 1 || s.intr_ship > uVPAData::NUM_SHIPS || !Known(D()->ship[s.intr_ship])) {
+    return false;
+  }
+  const i16 o = D()->ship[s.intr_ship]->owner;
+  return o != s.owner && s.enemy == o && (s.mission == 21 || uVPAData::IsShipFunc(s, uVPAData::hfCloak) || uVPAData::IsShipFunc(s, uVPAData::hfAdvCloak));
+}
+
 Bool InterceptBlocked(i16 ship) {
   if (!uVPAData::v.Addon.NU || D() == nullptr || !Mine(D()->ship[ship])) {
     return false;
@@ -673,6 +755,137 @@ i16 GroundDef(i16 race) {
   return race == Me() && Adv(81) ? std::max<i16>(n, 5) : n;
 }
 
+i16 MostDefense(i32 clans) {
+  return clans > 50 ? 50 + (i16)std::sqrt((double)clans - 50) : (i16)std::max<i32>(clans, 0);
+}
+
+Ground DropClans(uVPAData::PRec& p, uVPAData::BRec* b, uVPAData::SRec& s) {
+  Ground g;
+  if (s.CC <= 0 || s.owner < 1 || s.owner > 11) {
+    return g;
+  }
+  const i32 n = s.CC;
+  s.CC = 0;
+  if (p.owner == s.owner) {
+    p.colonists += n;
+    g.what = dropOwn;
+    g.clans = p.colonists;
+    return g;
+  }
+  const auto take = [&](i32 clans) {
+    p.owner = s.owner;
+    p.colonists = g.clans = clans;
+    p.Ctax = 0;
+    p.build = 0;
+    if (b != nullptr) {                                    // the base changes hands: no orders, no hulls
+      b->owner = s.owner;
+      b->order = b->fOp = b->fShip = 0;
+      b->cHl = b->cEl = b->cWl = b->cWn = b->cTl = b->cTn = b->cBn = 0;
+      rt::fill(&b->HH, (int)sizeof(b->HH), (int)0);
+    }
+  };
+  if (p.owner <= 0) {
+    p.Cstat = 100;
+    take(n);
+    g.what = dropFree;
+    return g;
+  }
+  const i16 foe = p.owner;
+  const i32 kill = std::max<i32>(GroundKill(s.owner), 1), def = foe <= 11 ? std::max<i32>(GroundDef(foe), 1) : 1;
+  if (n >= 10 && s.fuel > 0 && s.damage <= 0 && uVPAData::IsShipFunc(s, uVPAData::hfImperialAssault)) {
+    p.defense = 0;
+    take(n);
+    g.what = dropTaken;
+    return g;
+  }
+  if (p.colonists <= 0) {                                  // somebody's planet has clans: they are not known
+    g.what = dropUnknown;
+    return g;
+  }
+  const double each = def * (1.0 + 0.05 * std::max<i16>(p.defense, 0));
+  const i64 a = (i64)n * kill, d = (i64)std::floor(p.colonists * each + 1e-6);
+  g.need = (i32)(d / kill + 1);
+  if (a > d) {
+    take(std::max<i32>(1, (i32)std::lround((double)(a - d) / kill)));
+    g.what = dropTaken;
+  } else if (a == d) {
+    p.owner = 0;
+    p.colonists = 0;
+    g.what = dropTie;
+  } else {
+    p.colonists = std::max<i32>(1, (i32)std::lround((double)(d - a) / each));
+    g.what = dropLost;
+    g.clans = p.colonists;
+  }
+  return g;
+}
+
+Ground DropResult(i16 ship, Bool low) {
+  Ground g;
+  const SRec* t = D() == nullptr || ship < 1 || ship > uVPAData::NUM_SHIPS ? nullptr : D()->ship[ship];
+  if (t == nullptr || t->CC <= 0 || !PlanetOK(t->CPl) || t->owner != Me()) {
+    return g;
+  }
+  const i16 n = t->CPl;
+  PRec p;
+  if (D()->planet[n] != nullptr) {
+    p = *D()->planet[n];
+  } else {
+    rt::fill(&p, (int)sizeof(p), (int)255);
+    p.owner = 0;
+  }
+  if (p.owner <= 0 && D()->eplan[n].owner >= 1 && D()->eplan[n].owner <= 12) {      // known to belong to somebody, nothing more
+    p.owner = D()->eplan[n].owner;
+    p.colonists = -1;
+  }
+  if (p.owner > 0 && p.defense < 0) {
+    p.defense = low ? 0 : MostDefense(p.colonists);
+  }
+  uVPAData::BRec b;
+  uVPAData::BRec* pb = nullptr;
+  if (D()->base[n] != nullptr) {
+    b = *D()->base[n];
+    pb = &b;
+  }
+  for (i16 k = 1; k <= ship; k++) {
+    const SRec* o = D()->ship[k];
+    if (Mine(o) && o->CC > 0 && o->CPl == n && o->x == t->x && o->y == t->y) {
+      SRec s = *o;
+      g = DropClans(p, pb, s);
+      if (g.what == dropTie) {
+        pb = nullptr;
+      }
+    }
+  }
+  return g;
+}
+
+rt::PStr<40> DropText(i16 ship, u8& color) {
+  rt::PStr<40> r;
+  const Ground g = DropResult(ship, false), e = DropResult(ship, true);
+  const auto num = [](i32 v_) { return uStrF::NStr0(v_); };
+  color = uptcgraph::LightGreen;
+  if (g.what == dropFree) {
+    rt::sassign(r, rt::lit("new colony"));
+  } else if (g.what == dropTaken) {
+    rt::sassign(r, rt::cat(rt::lit("TAKEN, "), rt::sv(num(g.clans)), rt::lit(" left")));
+  } else if (g.what == dropTie || g.what == dropLost || g.what == dropUnknown) {
+    color = uptcgraph::LightRed;
+    if (g.what == dropUnknown) {
+      color = uptcgraph::Yellow;
+      rt::sassign(r, rt::lit("clans unknown"));
+    } else if (e.need != g.need) {                         // the defense posts are not known
+      color = e.what == dropTaken ? uptcgraph::Yellow : uptcgraph::LightRed;
+      rt::sassign(r, rt::cat(rt::lit("need "), rt::sv(num(e.need)), rt::lit("-"), rt::sv(num(g.need))));
+    } else if (g.what == dropTie) {
+      rt::sassign(r, rt::lit("TIE, nobody's"));
+    } else {
+      rt::sassign(r, rt::cat(rt::lit("FAILS, need "), rt::sv(num(g.need))));
+    }
+  }
+  return r;
+}
+
 // mission 27: 1 clan from 1 kt of supplies and 1 kt of a mineral; which mineral goes first is not documented
 i32 BuildClans(SRec& s) {
   if (s.mission != 27 || s.owner != Me() || !Adv(71)) {
@@ -836,8 +1049,197 @@ i32 HiveGain(i16 ship) {
   return sum;
 }
 
+// 1.0.35: "since T12: Ne-400 Mo+55", from the last two reports with minerals (Dark Sense and others).  Ne far down = ships
+// have taken fuel, one mineral up and others down = a Merlin, all down = something was built
+rt::PStr<60> SenseDelta(i16 planet) {
+  static i16 lastP = 0, lastT = 0;
+  static const uVPAData::TRec* lastR = nullptr;
+  static rt::PStr<60> kept;
+  if (lastP == planet && lastT == uVPAData::v.turn && lastR == uVPAData::v.TTurn) {
+    return kept;
+  }
+  lastP = planet;
+  lastT = uVPAData::v.turn;
+  lastR = uVPAData::v.TTurn;
+  kept.len = 0;
+  const PRec* p = PlanetOK(planet) ? D()->planet[planet] : nullptr;
+  if (p == nullptr || p->owner <= 0 || p->owner == Me() || p->N < 0 || p->T < 0 || p->D < 0 || p->M < 0) {
+    return kept;
+  }
+  i16 n = 0;
+  for (uVPAData::TRec* t = uVPAData::v.TTurn->prev; t != nullptr && n < 25; t = t->prev, ++n) {
+    if (t->data == nullptr) {
+      uVPAData::LoadTurnData(t);
+    }
+    const PRec* q = t->data == nullptr ? nullptr : t->data->planet[planet];
+    if (q == nullptr || q->when >= p->when || q->N < 0 || q->T < 0 || q->D < 0 || q->M < 0) {
+      continue;
+    }
+    if (q->owner != p->owner) {
+      return kept;
+    }
+    rt::PStr<255> s(rt::cat(rt::lit("Since T"), rt::sv(uStrF::NStr0(q->when)), rt::lit(":")));
+    const i32 d[5] = {p->N - q->N, p->T - q->T, p->D - q->D, p->M - q->M, p->funds >= 0 && q->funds >= 0 ? p->funds - q->funds : 0};
+    static const char* const w[5] = {" N", " T", " D", " M", " $"};
+    Bool any = false;
+    for (int k = 0; k < 5; k++) {
+      if (d[k] != 0) {
+        any = true;
+        rt::sassign(s, rt::cat(rt::sv(s), rt::SV(w[k], 2), rt::sv(uStrF::NSStr(d[k]))));
+      }
+    }
+    if (any) {
+      rt::sassign(kept, rt::sv(rt::copy(rt::sv(s), 1, 60)));
+    }
+    return kept;
+  }
+  return kept;
+}
+
 Bool HarmonicFight(const SRec& own, const SRec& foe) {
   return Adv(84) && own.owner == Me() && foe.owner != own.owner && own.fcode[1] == foe.fcode[1] && own.fcode[2] == foe.fcode[2] && own.fcode[3] == foe.fcode[3];
+}
+
+// ---------------------------------------------------------------- 1.0.35: battle order of planets.nu
+// Priority Intercept (cloaked, intercepts its Primary Enemy) comes before all others, the highest number first, codes do not
+// matter (help.planets.nu/cloak-intercept).  Then numeric codes, Kill with enemy, Kill, enemy, none; in each group the lowest
+// number (help.planets.nu/battle-order).  The Horwasp have their own order: kind of ship, then the most clans (horwasp-details)
+void BattleKey(const SRec* p, uVPAData::ShipSortRecord& r) {
+  const SRec& s = *p;
+  r.Key2 = r.Id;
+  static const char* const kind[] = {"Stinger", "Jacker", "Brood", "Soldier", "Hive", "Sentry", "Nest", "Accelerator"};
+  if (uVPAData::NuR(s.owner) == 12 && Known(p)) {
+    i16 k = 0;
+    while (k < 8 && !(rt::pos(rt::SV(kind[k], (i32)std::strlen(kind[k])), rt::sv(uVPAData::v.Hulls[s.hull].name)) > 0 && (k != 6 || rt::pos(rt::lit("Arm"), rt::sv(uVPAData::v.Hulls[s.hull].name)) > 0))) {
+      ++k;
+    }
+    r.Key = 5000 + k;
+    r.Key2 = (u16)(60000 - std::max<i32>(0, std::min<i32>(s.colonists, 57000)) + (s.colonists > 0 ? 0 : r.Id));
+    r.Icon = uVPAData::mrkRhombe;
+    r.Color = uVPAData::COLOR_SHIP_NO_FC;
+    return;
+  }
+  if (s.fuel == -1 || s.mission == -1 || s.enemy == -1 || rt::cmp(rt::sv(s.fcode), rt::lit("\377\377\377")) == 0) {
+    r.Key = 9000;
+    return;
+  }
+  if (s.fuel <= 0) {
+    r.Key = 8000;
+    r.Icon = uVPAData::mrkCross;
+    r.Color = uVPAData::COLOR_SHIP_NO_FUEL;
+    return;
+  }
+  if (s.weapons <= 0 && s.bays <= 0 && s.launchers <= 0) {
+    r.Key = 7000;
+    r.Icon = uVPAData::mrkRhombe;
+    r.Color = uVPAData::COLOR_SHIP_PASSIVE;
+    return;
+  }
+  if (Priority(s)) {
+    r.Key = (u16)(2100 - r.Id);
+    r.Icon = uVPAData::mrkSquare;
+    r.Color = uVPAData::COLOR_SHIP_BEFORE_PLANET;
+    return;
+  }
+  const i16 n = uVPAData::ShipBattleOrder(s.fcode, s.mission == 4, uAuxF::Yes, s.enemy != 0, uAuxF::Yes);
+  r.Key = (u16)(3000 + n);
+  r.Icon = n < 1015 ? uVPAData::mrkCircle : uVPAData::mrkRhombe;
+  r.Color = n < 1000 ? uVPAData::COLOR_SHIP_AFTER_PLANET : n < 1015 ? uVPAData::COLOR_SHIP_NO_FC : uVPAData::COLOR_SHIP_NO_FIGHT;
+}
+
+// ---------------------------------------------------------------- 1.0.35: gsX, X = number of the player at planets.nu, not the race
+i16 GiveTo(const uVPAData::fcstr& fc) {                    // the number in VPA; 0 = no such code, -1 = nobody
+  if (!uVPAData::v.Addon.NU || !uVPAData::FCPre(fc, 'g', 's')) {
+    return 0;
+  }
+  const char c = (char)fc[3];
+  const i32 n = c >= '1' && c <= '9' ? c - '0' : c >= 'a' && c <= 'z' ? c - 'a' + 10 : c >= 'A' && c <= 'Z' ? c - 'A' + 10 : 0;
+  if (n == 0) {
+    return 0;
+  }
+  if (!uNuGame::v.NuHasRel) {
+    return n <= 12 && n != Me() ? (i16)n : -1;
+  }
+  for (i16 r = 1; r <= 12; r++) {
+    if (uNuGame::v.NuRel[r].known && uNuGame::v.NuRel[r].pid == n) {
+      return r;
+    }
+  }
+  return -1;
+}
+
+rt::PStr<40> GiveName(const uVPAData::fcstr& fc) {
+  rt::PStr<40> t;
+  t.len = 0;
+  const i16 r = GiveTo(fc);
+  if (r == 0) {
+    return t;
+  }
+  if (Set(rt::lit("fcodesnogsx"))) {
+    rt::sassign(t, rt::lit("off here"));
+  } else if (r < 0) {
+    rt::sassign(t, rt::lit("nobody"));
+  } else if (!rt::empty(uNuGame::v.NuPlName[r])) {
+    rt::sassign(t, rt::sv(uNuGame::v.NuPlName[r]));
+  } else {
+    rt::sassign(t, rt::sv(uVPAData::v.RaceName[r]));
+  }
+  return t;
+}
+
+// 0 = nothing to say, 1 = a clan is beamed over or nothing else to do, 2 = a ship of him is here, does it have a clan?, 3 = none in sight
+static i16 GiveState(const SRec& s, i16 ship) {
+  const i16 r = GiveTo(s.fcode);
+  if (r <= 0) {
+    return 0;
+  }
+  Bool here = false;
+  for (i16 k = 1; k <= uVPAData::NUM_SHIPS; k++) {
+    const SRec* o = D()->ship[k];
+    if (Known(o) && o->owner == r && o->when == Now() && o->x == s.x && o->y == s.y) {
+      here = true;
+      for (i16 q = 1; q <= uVPAData::NUM_SHIPS; q++) {     // any own ship may send the clan
+        const SRec* m = D()->ship[q];
+        if (Mine(m) && m->TSh == k && m->TC > 0 && m->x == s.x && m->y == s.y) {
+          return 1;
+        }
+      }
+    }
+  }
+  (void)ship;
+  return here ? 2 : 3;
+}
+
+// ---------------------------------------------------------------- 1.0.35: room for a clone
+// 0 = yes, 1 = the own limit (planet limited ships) is reached, 2 = the limit of the whole game.  planets.nu checks the
+// second one for clones in games with planet limited ships, too (seen by players, not in the help)
+i16 CloneFull() {
+  if (!uVPAData::v.Addon.NU || D() == nullptr) {
+    return 0;
+  }
+  auto num = [](rt::SV k) { return uNuGame::NuSetInt(rt::AStr(k)); };
+  if (num(rt::lit("shiplimittype")) != 0) {
+    i32 ns = 0, np = 0;
+    for (i16 k = 1; k <= uVPAData::NUM_SHIPS; k++) {
+      ns += Mine(D()->ship[k]) ? 1 : 0;
+    }
+    for (i16 k = 1; k <= uVPAData::NUM_PLANETS; k++) {
+      const PRec* q = D()->planet[k];
+      np += q != nullptr && q->owner == Me() && q->when == Now() ? 1 : 0;
+    }
+    if (ns >= std::max(np * num(rt::lit("plsshipsperplanet")) + num(rt::lit("plsextraships")), num(rt::lit("plsminships")))) {
+      return 1;
+    }
+  }
+  const i32 lim = num(rt::lit("shiplimit"));
+  if (lim <= 0 || !uNuGame::v.NuHasScore) {
+    return 0;
+  }
+  i32 all = 0;
+  for (i16 r = 1; r <= 12; r++) {
+    all += uNuGame::v.NuScore[r][3] + uNuGame::v.NuScore[r][4];
+  }
+  return all >= lim ? 2 : 0;
 }
 
 // ---------------------------------------------------------------- Common Mistakes
@@ -885,13 +1287,87 @@ void PlanetWarn(i16 i, std::vector<Warn>& l) {
   }
 }
 
-// PP for a recycled ship: 1; Enhanced Recycle: 75 % (rounded up) of what the ship costs as a priority build
+// PP for a recycled ship: 1; Enhanced Recycle: 75 % of mass / 50, rounded up twice.
+// S104 (1.0.35): the help page (adv-enhanced-recycle) takes 75 % of the price of a priority build, with its + 1.  Two players
+// have measured less in games of January 2026, a Nova gives 10 and not 11: so we count as they do.  If a turn shows
+// something else: the old formula was ((1 + ceil(mass / 50)) * 3 + 3) / 4.  Cheaper hulls (Thor, D3) are not known to be different
 i16 RecyclePP(const SRec& s) {
   if (!Adv(74) || s.hull < 1 || s.hull > uVPAData::NUM_HULLS) {
     return 0;
   }
-  const i32 cost = 1 + (std::min<i32>(uVPAData::v.Hulls[s.hull].mass, 1000) + 49) / 50;
+  const i32 cost = (std::min<i32>(uVPAData::v.Hulls[s.hull].mass, 1000) + 49) / 50;
   return (i16)((cost * 3 + 3) / 4);
+}
+
+// 1.0.35: one line for the ship and its entry in Common Mistakes: the worst first.  off: bit 0 own or allied planet, 1 NUK, 2 cloak
+u8 HintOff = 0;
+rt::PStr<40> ShipHint(i16 i, u8& color) {
+  rt::PStr<40> t;
+  t.len = 0;
+  if (D() == nullptr || uVPAData::v.turn != uVPAData::c.today || !Mine(D()->ship[i])) {
+    return t;
+  }
+  const SRec& s = *D()->ship[i];
+  const i16 race = uVPAData::c.Race[Me()], ext = uVPAData::c.ExtMissionsStartAt;
+  auto end = [&](i16& x, i16& y) {                         // where it is after its move
+    SRec h = s;
+    if (h.warp > 0 && (h.wx != 0 || h.wy != 0) && uVPAData::UnderTow(i) == 0) {
+      const i16 q = h.mission == 7 ? h.tow_ship : 0;
+      SRec w;
+      if (q >= 1 && q <= uVPAData::NUM_SHIPS && D()->ship[q] != nullptr) {
+        w = *D()->ship[q];
+      }
+      uVPAData::CalcMove(h, q >= 1 && q <= uVPAData::NUM_SHIPS && D()->ship[q] != nullptr && w.mass > 0 ? &w : nullptr, uAuxF::No);
+    }
+    x = h.x;
+    y = h.y;
+  };
+  // Pillage / Plunder (Fury) and Ground Attack (Rebels) spare nobody: no alliance helps
+  const Bool special = s.mission == 9 || s.mission == ext + 11;
+  i16 x, y;
+  if (!(HintOff & 1) && special && s.fuel > 0 && ((race == 4 && s.weapons > 0) || race == 10)) {
+    end(x, y);
+    const i16 p = PlanetHere(x, y);
+    const PRec* q = p > 0 ? D()->planet[p] : nullptr;
+    if (q != nullptr && q->owner > 0 && (q->owner == Me() || uVPAData::IsAllied(4, q->owner, Me()) || (uVPAData::v.Addon.NU && q->owner <= 12 && uNuGame::v.NuRel[q->owner].known && uNuGame::v.NuRel[q->owner].lto >= 3))) {
+      const Bool own = q->owner == Me();
+      rt::sassign(t, rt::cat(own ? rt::lit("OWN planet ") : rt::lit("ALLY planet "), rt::sv(uStrF::NStr0(p)), race == 4 ? rt::lit(" is pillaged") : rt::lit(" is attacked")));
+      color = own ? uptcgraph::Yellow : uptcgraph::LightRed;
+      return t;
+    }
+  }
+  // Rob inside of a protofield: the robber is lost (help.planets.nu/mis-rob-ship).  It counts before the move
+  if (uVPAData::v.Addon.NU && race == 5 && special) {
+    for (i16 k = 1; k <= uVPAData::NUM_MINES; k++) {
+      const uVPAData::MRec* m = D()->mines[k];
+      if (m != nullptr && m->units > 0 && m->when >= uVPAData::c.today && uVPAData::NuR(m->owner) == 12 && Dist2(s.x, s.y, m->x, m->y) <= m->units) {
+        rt::sassign(t, rt::lit("PROTOFIELD: no Rob!"));
+        color = uptcgraph::LightRed;
+        return t;
+      }
+    }
+  }
+  // a foreign ship without fuel towed to an own planet with NUK: it is shot, not taken
+  if (!(HintOff & 2) && s.mission == 7 && s.tow_ship >= 1 && s.tow_ship <= uVPAData::NUM_SHIPS && Known(D()->ship[s.tow_ship]) && D()->ship[s.tow_ship]->owner != Me() && D()->ship[s.tow_ship]->fuel == 0) {
+    end(x, y);
+    const i16 p = PlanetHere(x, y);
+    const PRec* q = p > 0 ? D()->planet[p] : nullptr;
+    if (q != nullptr && q->owner == Me() && q->defense > 0 && uVPAData::FCEq(q->fcode, rt::lit("NUK"))) {
+      rt::sassign(t, rt::cat(rt::lit("NUK on planet "), rt::sv(uStrF::NStr0(p)), rt::lit(" kills it")));
+      color = uptcgraph::LightRed;
+      return t;
+    }
+  }
+  if (const i16 g = GiveState(s, i); g >= 2) {
+    rt::sassign(t, g == 2 ? rt::lit("gs: beam 1 clan to him") : rt::lit("gs: he has no ship here"));
+    color = uptcgraph::Yellow;
+    return t;
+  }
+  if (uVPAData::v.Addon.NU && !(HintOff & 4) && s.enemy != 0 && s.fuel > 0 && s.mission != 21 && uVPAData::ShipIsCloaking(s.owner, s.mission) && (s.weapons > 0 || s.bays > 0 || s.launchers > 0)) {
+    rt::sassign(t, rt::lit("CLOAK + enemy: fights"));
+    color = uptcgraph::Yellow;
+  }
+  return t;
 }
 
 void ShipWarn(i16 i, std::vector<Warn>& l) {
@@ -899,10 +1375,36 @@ void ShipWarn(i16 i, std::vector<Warn>& l) {
     Add(l, rt::lit("S-RefitWp:"), i, uptcgraph::Yellow, 1000 + i);
     Add(l, rt::lit("  use warp:"), w, uptcgraph::Yellow, 1000 + i);
   }
+  if (D() != nullptr && Mine(D()->ship[i])) {              // 1.0.32: every host
+    if (const Ground g = DropResult(i, false); g.what == dropLost || g.what == dropTie) {
+      const Bool may = DropResult(i, true).what == dropTaken;
+      Add(l, may ? rt::lit("S-Ground?:") : rt::lit("S-NoTake :"), i, may ? uptcgraph::Yellow : uptcgraph::Red, 1000 + i);
+      Add(l, rt::lit("  need   :"), (i16)std::min<i32>(g.need, 30000), may ? uptcgraph::Yellow : uptcgraph::Red, 1000 + i);
+    }
+  }
+  u8 wc = 0;
+  if (const rt::PStr<40> t = ShipHint(i, wc); t.len > 0) {  // 1.0.35
+    static const struct { rt::SV head, line; } T[] = {
+        {rt::lit("OWN"), rt::lit("S-OwnHit :")}, {rt::lit("ALLY"), rt::lit("S-AllyHit:")}, {rt::lit("NUK"), rt::lit("S-NukTow :")},
+        {rt::lit("PROTO"), rt::lit("S-RobProt:")}, {rt::lit("gs"), rt::lit("S-Give 1C:")}, {rt::lit("CLOAK"), rt::lit("S-CloakPE:")}};
+    for (const auto& q : T) {
+      if (rt::pos(q.head, rt::sv(t)) == 1) {
+        Add(l, q.line, i, wc, 1000 + i);
+      }
+    }
+  }
   if (!uVPAData::v.Addon.NU || D() == nullptr || !Mine(D()->ship[i])) {
     return;
   }
   const SRec& s = *D()->ship[i];
+  StormHit hit;
+  if ((StormOn(i, 1, hit) || StormOn(i, 2, hit)) && hit.damage > 0) {      // 1.0.32
+    Add(l, hit.damage >= 100 ? rt::lit("S-IonLost:") : rt::lit("S-IonDmg :"), i, uptcgraph::Red, 1000 + i);
+    Add(l, rt::lit("  damage :"), (i16)hit.damage, uptcgraph::Red, 1000 + i);
+    if (hit.crew > 0) {
+      Add(l, rt::lit("  crew  -:"), (i16)hit.crew, uptcgraph::Red, 1000 + i);
+    }
+  }
   const i16 id = 1000 + i;
   if (InterceptBlocked(i)) {
     Add(l, s.mission == 21 ? rt::lit("S-IcptOff:") : rt::lit("S-NoPrior:"), i, uptcgraph::Red, id);

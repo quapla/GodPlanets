@@ -1,0 +1,36 @@
+GodPlanets im Browser - Testfassung (proof of concept), V@V@
+
+VPA64 laeuft im Browser, die Zuege kommen direkt von planets.nu. Es ist ein Versuch und ersetzt die
+Fassungen fuer Windows und Linux nicht: Suite, KI-Pruefung und Einstellungen fehlen.
+Getestet mit Chrome. Bitte zuerst mit einem Spiel probieren, an dem nichts haengt.
+
+Auf dem eigenen Rechner
+  Windows: start.bat doppelklicken.        Linux: ./start.sh (braucht Python 3)
+  Der Browser oeffnet http://localhost:8070/ . Das Fenster offen lassen, solange du spielst.
+Auf einem Webserver
+  Den Inhalt des Ordners hochladen, ohne start.bat, start.sh und server.ps1. Die Seite muss ueber https laufen.
+  PHP oder eine Datenbank sind nicht noetig. Apache: htaccess.txt in .htaccess umbenennen.
+  vpa64/VPA64.INI muss abrufbar sein (manche Server sperren .ini).
+
+Ablauf
+  Anmelden mit dem Konto von planets.nu -> Spiel waehlen -> Spielen (holt den Zug, startet VPA64)
+  -> Alt-X beendet VPA64 -> Zug senden.
+
+Urlaubsspiel, Notzug
+  1. Zu Hause: den Spielordner als ZIP packen (oder die Sicherung aus ARCH nehmen).
+  2. Im Browser: Spiel waehlen, Import. Datenbank, Notizen und Einstellungen kommen aus der Datei.
+     Ist es derselbe Zug, kommen auch die Befehle mit. Zugangsdaten in der Datei werden uebergangen.
+  3. Fehlen Zuege dazwischen: "Fehlende Zuege (#)".
+  4. Wieder zu Hause: Export im Browser, das ZIP in den Spielordner entpacken, dann den Zug holen.
+THost, PHost
+  "Neues THost/PHost-Spiel", dann Import: ZIP des Spielordners oder die Dateien, auch die RST.
+  Spielen, dann "TRN speichern" und die Datei beim Spielserver hochladen. Naechster Zug: "RST einlesen".
+Tasten
+  Strg-N und Strg-T gehoeren dem Browser. In VPA64 stattdessen Strg-Alt-N und Strg-Alt-T.
+  "Vollbild" (Chrome, Edge) gibt auch Strg-N und Strg-T frei; Esc lange druecken beendet es.
+
+Gut zu wissen
+  Name und Passwort gehen direkt vom Browser an planets.nu. Sie werden nicht gespeichert.
+  Gib dein Passwort nur auf einer Seite ein, der du vertraust: am besten auf dem eigenen Rechner.
+  Die Spiele liegen im Speicher des Browsers, je Adresse. Wer die Browserdaten loescht, loescht auch sie: "Export".
+Lizenzen: Ordner licenses. Quelltext: https://github.com/quapla/GodPlanets

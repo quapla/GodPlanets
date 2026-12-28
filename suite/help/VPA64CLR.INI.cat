@@ -1,0 +1,127 @@
+# VPA64 Suite - Einstellungskatalog fuer VPA64CLR<Spieler>.INI
+# (Farben der Rassen: eigene, Verbuendete, Gegner)
+# Quelle: vpa/src/Config.cpp FinishColorSetup, AutoAllies, THostAllies
+
+@file      VPA64CLR*.INI
+@format    ini
+@title.de  Verbündete und Gegner (Farben)
+@title.en  Allies and enemies (colours)
+@intro.de  Hier steht für jede Rasse, in welchen Farben VPA sie auf der Karte zeigt: OWN = eigene, ALLY = Verbündeter, ENEMY = Gegner. Es geht nur um die Farben, nicht um Befehle an den Host.
+@intro.de  AUTO ist die Vorgabe: VPA schaut bei jedem Start nach, ob ein Bündnis besteht. planets.nu: beide Seiten haben mindestens „Safe Passage“ gegeben. PHost: beide Seiten haben „Ship“ (keine Angriffe) oder „Combat“ gegeben. THost: du hast ffX gegeben und nicht mit eeX beendet; ob der andere zugestimmt hat, meldet THost nicht.
+@intro.de  Die Datei liegt im Spielordner und heißt VPA64CLR mit der eigenen Spielernummer, z. B. VPA64CLR3.INI. Eine Änderung wirkt beim nächsten Start von VPA.
+@intro.en  Here you find for each race in which colours VPA shows it on the map: OWN = yours, ALLY = an ally, ENEMY = an enemy. This is about the colours only, not about orders to the host.
+@intro.en  AUTO is the default: at each start VPA looks whether there is an alliance. planets.nu: both sides have given at least “Safe Passage”. PHost: both sides have given “Ship” (no attacks) or “Combat”. THost: you have given ffX and not ended it with eeX; THost does not tell whether the other one has agreed.
+@intro.en  The file is in the game folder and is called VPA64CLR plus your player number, e.g. VPA64CLR3.INI. A change works from the next start of VPA.
+
+@group Rassen | Races
+
+== /RACECOLOR1
+type:      choice AUTO|ENEMY|ALLY|OWN
+default:   AUTO
+short.de:  Spieler 1
+short.en:  Player 1
+de:        AUTO: VPA entscheidet nach dem Bündnis, siehe „Über die Datei“. ENEMY, ALLY oder OWN: gilt immer, auch wenn sich das Bündnis ändert.
+en:        AUTO: VPA decides by the alliance, see “About the file”. ENEMY, ALLY or OWN: always counts, also when the alliance changes.
+de:        Auch der Name eines eigenen Farbprofils aus VPA64.INI (Profile = ...) ist möglich.
+en:        The name of your own colour profile of VPA64.INI (Profile = ...) is possible, too.
+
+== /RACECOLOR2
+type:      choice AUTO|ENEMY|ALLY|OWN
+default:   AUTO
+short.de:  Spieler 2
+short.en:  Player 2
+de:        AUTO: VPA entscheidet nach dem Bündnis, siehe „Über die Datei“. ENEMY, ALLY oder OWN: gilt immer, auch wenn sich das Bündnis ändert.
+en:        AUTO: VPA decides by the alliance, see “About the file”. ENEMY, ALLY or OWN: always counts, also when the alliance changes.
+de:        Auch der Name eines eigenen Farbprofils aus VPA64.INI (Profile = ...) ist möglich.
+en:        The name of your own colour profile of VPA64.INI (Profile = ...) is possible, too.
+
+== /RACECOLOR3
+type:      choice AUTO|ENEMY|ALLY|OWN
+default:   AUTO
+short.de:  Spieler 3
+short.en:  Player 3
+de:        AUTO: VPA entscheidet nach dem Bündnis, siehe „Über die Datei“. ENEMY, ALLY oder OWN: gilt immer, auch wenn sich das Bündnis ändert.
+en:        AUTO: VPA decides by the alliance, see “About the file”. ENEMY, ALLY or OWN: always counts, also when the alliance changes.
+de:        Auch der Name eines eigenen Farbprofils aus VPA64.INI (Profile = ...) ist möglich.
+en:        The name of your own colour profile of VPA64.INI (Profile = ...) is possible, too.
+
+== /RACECOLOR4
+type:      choice AUTO|ENEMY|ALLY|OWN
+default:   AUTO
+short.de:  Spieler 4
+short.en:  Player 4
+de:        AUTO: VPA entscheidet nach dem Bündnis, siehe „Über die Datei“. ENEMY, ALLY oder OWN: gilt immer, auch wenn sich das Bündnis ändert.
+en:        AUTO: VPA decides by the alliance, see “About the file”. ENEMY, ALLY or OWN: always counts, also when the alliance changes.
+de:        Auch der Name eines eigenen Farbprofils aus VPA64.INI (Profile = ...) ist möglich.
+en:        The name of your own colour profile of VPA64.INI (Profile = ...) is possible, too.
+
+== /RACECOLOR5
+type:      choice AUTO|ENEMY|ALLY|OWN
+default:   AUTO
+short.de:  Spieler 5
+short.en:  Player 5
+de:        AUTO: VPA entscheidet nach dem Bündnis, siehe „Über die Datei“. ENEMY, ALLY oder OWN: gilt immer, auch wenn sich das Bündnis ändert.
+en:        AUTO: VPA decides by the alliance, see “About the file”. ENEMY, ALLY or OWN: always counts, also when the alliance changes.
+de:        Auch der Name eines eigenen Farbprofils aus VPA64.INI (Profile = ...) ist möglich.
+en:        The name of your own colour profile of VPA64.INI (Profile = ...) is possible, too.
+
+== /RACECOLOR6
+type:      choice AUTO|ENEMY|ALLY|OWN
+default:   AUTO
+short.de:  Spieler 6
+short.en:  Player 6
+de:        AUTO: VPA entscheidet nach dem Bündnis, siehe „Über die Datei“. ENEMY, ALLY oder OWN: gilt immer, auch wenn sich das Bündnis ändert.
+en:        AUTO: VPA decides by the alliance, see “About the file”. ENEMY, ALLY or OWN: always counts, also when the alliance changes.
+de:        Auch der Name eines eigenen Farbprofils aus VPA64.INI (Profile = ...) ist möglich.
+en:        The name of your own colour profile of VPA64.INI (Profile = ...) is possible, too.
+
+== /RACECOLOR7
+type:      choice AUTO|ENEMY|ALLY|OWN
+default:   AUTO
+short.de:  Spieler 7
+short.en:  Player 7
+de:        AUTO: VPA entscheidet nach dem Bündnis, siehe „Über die Datei“. ENEMY, ALLY oder OWN: gilt immer, auch wenn sich das Bündnis ändert.
+en:        AUTO: VPA decides by the alliance, see “About the file”. ENEMY, ALLY or OWN: always counts, also when the alliance changes.
+de:        Auch der Name eines eigenen Farbprofils aus VPA64.INI (Profile = ...) ist möglich.
+en:        The name of your own colour profile of VPA64.INI (Profile = ...) is possible, too.
+
+== /RACECOLOR8
+type:      choice AUTO|ENEMY|ALLY|OWN
+default:   AUTO
+short.de:  Spieler 8
+short.en:  Player 8
+de:        AUTO: VPA entscheidet nach dem Bündnis, siehe „Über die Datei“. ENEMY, ALLY oder OWN: gilt immer, auch wenn sich das Bündnis ändert.
+en:        AUTO: VPA decides by the alliance, see “About the file”. ENEMY, ALLY or OWN: always counts, also when the alliance changes.
+de:        Auch der Name eines eigenen Farbprofils aus VPA64.INI (Profile = ...) ist möglich.
+en:        The name of your own colour profile of VPA64.INI (Profile = ...) is possible, too.
+
+== /RACECOLOR9
+type:      choice AUTO|ENEMY|ALLY|OWN
+default:   AUTO
+short.de:  Spieler 9
+short.en:  Player 9
+de:        AUTO: VPA entscheidet nach dem Bündnis, siehe „Über die Datei“. ENEMY, ALLY oder OWN: gilt immer, auch wenn sich das Bündnis ändert.
+en:        AUTO: VPA decides by the alliance, see “About the file”. ENEMY, ALLY or OWN: always counts, also when the alliance changes.
+de:        Auch der Name eines eigenen Farbprofils aus VPA64.INI (Profile = ...) ist möglich.
+en:        The name of your own colour profile of VPA64.INI (Profile = ...) is possible, too.
+
+== /RACECOLOR10
+type:      choice AUTO|ENEMY|ALLY|OWN
+default:   AUTO
+short.de:  Spieler 10
+short.en:  Player 10
+de:        AUTO: VPA entscheidet nach dem Bündnis, siehe „Über die Datei“. ENEMY, ALLY oder OWN: gilt immer, auch wenn sich das Bündnis ändert.
+en:        AUTO: VPA decides by the alliance, see “About the file”. ENEMY, ALLY or OWN: always counts, also when the alliance changes.
+de:        Auch der Name eines eigenen Farbprofils aus VPA64.INI (Profile = ...) ist möglich.
+en:        The name of your own colour profile of VPA64.INI (Profile = ...) is possible, too.
+
+== /RACECOLOR11
+type:      choice AUTO|ENEMY|ALLY|OWN
+default:   AUTO
+short.de:  Spieler 11
+short.en:  Player 11
+de:        AUTO: VPA entscheidet nach dem Bündnis, siehe „Über die Datei“. ENEMY, ALLY oder OWN: gilt immer, auch wenn sich das Bündnis ändert.
+en:        AUTO: VPA decides by the alliance, see “About the file”. ENEMY, ALLY or OWN: always counts, also when the alliance changes.
+de:        Auch der Name eines eigenen Farbprofils aus VPA64.INI (Profile = ...) ist möglich.
+en:        The name of your own colour profile of VPA64.INI (Profile = ...) is possible, too.
+

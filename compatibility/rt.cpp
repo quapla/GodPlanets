@@ -22,8 +22,14 @@ std::string cwd, exedir, exename = "program.exe"; bool filetee;
 void (*outhook)(const char*, size_t); int (*inhook)();
 static std::vector<std::string> args;
 alignas(16) char nilblock[4 << 20]; int nilhits; void* nilref() { nilhits++; memset(nilblock, 0, 65536); return nilblock; }
-void halt(int c) { exitcode = c; throw HaltEx{c}; }
-void runerror(int c) { exitcode = c; erroraddr = (void*)1; throw HaltEx{c}; }
+#ifdef __EMSCRIPTEN__   // Asyncify and C++ exceptions do not go together: the end of the program runs on top, then the page gets the control back for good
+void webend(); static void leave() { webend(); }
+#define LEAVE leave()
+#else
+#define LEAVE throw HaltEx{c}
+#endif
+void halt(int c) { exitcode = c; LEAVE; __builtin_unreachable(); }
+void runerror(int c) { exitcode = c; erroraddr = (void*)1; LEAVE; __builtin_unreachable(); }
 S255 catv(std::initializer_list<SV> l) { S255 r; int n = 0; for (auto& v : l) { int k = v.n > 255 - n ? 255 - n : v.n; memcpy(r.s + n, v.d(), k); n += k; } r.len = (u8)n; memset(r.s + n, 0, 255 - n); return r; }
 AStr catav(std::initializer_list<SV> l) { std::string s; for (auto& v : l) s.append((const char*)v.d(), v.n); return AStr(SV(s.data(), (i32)s.size())); }
 int cmp(const SV& a, const SV& b) { int n = a.n < b.n ? a.n : b.n; int c = memcmp(a.d(), b.d(), n); return c ? c : a.n - b.n; }
@@ -163,12 +169,22 @@ S255 paramstr(i64 k) { std::string s = k == 0 ? latin(exedir) + "\\" + exename :
 void chdir(const SV& s) { if (inoutres) return; std::string p = ospath(s); while (p.size() > 1 && p.back() == '/') p.pop_back(); if (!isdir(p)) { inoutres = 3; return; } cwd = p; }
 void mkdir(const SV& s) { if (inoutres) return; if (MKDIR(ospath(s))) inoutres = ioerr() == 2 ? 3 : ioerr(); } void rmdir(const SV& s) { if (inoutres) return; if (RMDIR(ospath(s))) inoutres = ioerr(); }
 S255 getdir_() { std::string s = latin(cwd); for (auto& c : s) if (c == '/') c = '\\'; return S255(SV(s.data(), (i32)s.size())); }
+#ifdef __EMSCRIPTEN__
+static void (*webfini)(); void (*webdone)(int);
+void webend() { while (exitproc) { void* p = exitproc; exitproc = nullptr; inoutres = 0; ((void (*)())p)(); }
+  if (webfini) { auto f = webfini; webfini = nullptr; inoutres = 0; if (erroraddr) { write(Output, {fs(lit("Runtime error ")), fi(exitcode)}); writeln(Output); } f(); wflush(Output.i); }
+  for (auto* i : texts) if (i->mode && !i->con) tclose(i); for (auto* i : files) if (i->fd >= 0) CLOSE(i->fd); webdone(exitcode); }
+#endif
 int runprog(void (*rs)(), void (*run)(), void (*fini)(), const std::string* av, int ac) {
   args.assign(av, av + ac); exitproc = nullptr; exitcode = 0; erroraddr = nullptr; filemode = 2; randseed = 0; oldseed = 0; mti = 625; inoutres = 0;
   Output.i = Input.i = nullptr; assign(Output, SV("", 0)); rewrite(Output); assign(Input, SV("", 0)); reset(Input); rs();
+#ifdef __EMSCRIPTEN__
+  webfini = fini; run(); webend(); }
+#else
   try { run(); } catch (HaltEx&) {}
   while (exitproc) { void* p = exitproc; exitproc = nullptr; inoutres = 0; try { ((void (*)())p)(); } catch (HaltEx&) {} }
   inoutres = 0; if (erroraddr) { write(Output, {fs(lit("Runtime error ")), fi(exitcode)}); writeln(Output); }
   try { fini(); } catch (HaltEx&) {} wflush(Output.i);
   for (auto* i : texts) { if (i->mode && !i->con) tclose(i); delete i; } for (auto* i : files) { if (i->fd >= 0) CLOSE(i->fd); delete i; } texts.clear(); files.clear(); Output.i = Input.i = nullptr; rs(); freeall(); return exitcode; }
+#endif
 }}

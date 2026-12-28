@@ -8,6 +8,9 @@ extends Node
 ##   optional before the player: --dir=FOLDER (working folder) --shots=FOLDER (picture every 2 s, for tests)
 
 func _ready() -> void:
+	if OS.has_feature("web"):		# browser version (web/)
+		get_tree().change_scene_to_file.call_deferred("res://web/web_main.tscn")
+		return
 	if Suite.mobile():
 		get_tree().change_scene_to_file.call_deferred("res://suite/main.tscn")
 		return

@@ -347,8 +347,10 @@ static func _links(text: String) -> String:
 		out += _emph(text.substr(pos, m.get_start() - pos))
 		var label: String = _emph(m.get_string(1))
 		var url: String = m.get_string(2)
-		if url.begins_with("https://") or url.begins_with("http://"):
+		if url.begins_with("https://") or url.begins_with("http://") or url.begins_with("#"):		# 1.0.35: #heading = jump within the page
 			out += "[url=%s][color=%s][u]%s[/u][/color][/url]" % [_esc_url(url), COL_LINK, label]
+			if not url.begins_with("#"):		# 1.0.36: this one leaves the suite
+				out += " [color=%s](Web)[/color]" % COL_LINK
 		else:
 			out += "[color=%s]%s[/color]" % [COL_LINK, label]
 		pos = m.get_end()
@@ -413,6 +415,17 @@ static func _esc_plain(text: String) -> String:
 
 static func _esc_url(url: String) -> String:
 	return url.replace("[", "%5B").replace("]", "%5D")
+
+
+## "Friendly Codes: allgemein" -> "friendly-codes-allgemein": the name of a heading in a link, as on GitHub
+static func slug(heading: String) -> String:
+	var out: String = ""
+	for ch: String in heading.to_lower().strip_edges():
+		if ch == " " or ch == "-":
+			out += "-"
+		elif ch == "_" or ch.is_valid_int() or ch.to_upper() != ch or ch == "ß":
+			out += ch
+	return out
 
 
 ## Heading text without Markdown marks (for the table of contents).

@@ -16,5 +16,6 @@ their authors. All texts are in the folder `licenses`.
 | Small font (`resources/font`) | SIL Open Font License 1.1, (c) 2025 S M Astrid Bin, made from Little Character: `licenses/OFL-LittleCharacter.txt` |
 | `vpa64/PICTURES.GP`: pictures of ships, planets and the starbase | From [Planets VCR Sim](https://github.com/Kecupo/planets-vcr-sim) by Kecupo, used with his permission; colours of the planets adapted. **Not** under the MPL: ask Kecupo before using them elsewhere. The explosion and the Aggregator Class Interdictor (`tools/ships`) are part of GodPlanets (MPL 2.0) |
 | Godot Engine 4.5.1, godot-cpp | MIT: `licenses/Godot-MIT.txt`, `licenses/Godot-third-party.txt`, `licenses/godot-cpp-MIT.md` |
+| Browser version only: `vpa64.js`, `vpa64.wasm` hold the run-time library of Emscripten | MIT / University of Illinois NCSA, (c) Emscripten authors, with musl (MIT) and libc++ (Apache 2.0 with LLVM exceptions): `licenses/Emscripten.txt` |
 
 Randgen, Randmax, Perl and the programs of VGA Planets itself are not included. The game in the tests is made up.

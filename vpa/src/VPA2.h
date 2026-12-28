@@ -28,6 +28,7 @@ void DrawMap(Bool clr);
 i16 GoToShipXY(uVPAData::SRec*& h, i16 x, i16 y, i16 k);
 i16 GoToShipXYSorted(uVPAData::SRec*& h, i16 x, i16 y, i16 k);
 void MouseMove();
+i16 HomeworldsOf(i16 owner);                               // 1.0.35
 u8 NuWebColor(i16 r);
 Bool WebAltE();
 void DrawWLine(i16 x1, i16 y1, i16 x2, i16 y2, Bool FindMin);
@@ -42,16 +43,22 @@ void DrawMark(i16 x, i16 y, u8 c_, uVPAData::MarkType t);
 void DrawPath();
 void SayMoving();
 void ShipInfo();
+void SimSweep(uVPAData::TurnData* t, i16 tno, rt::Arr<uVPAData::MRec*,1,2047>& f);
 Bool ForeignLoad();
 void MineInfo();
 void InitObjList();
 void ObjList();
 rt::PStr<255> FullName(const uVPAData::SRec& r, i16 id);
+rt::PStr<255> FullName(i16 id);
 i16 CheckClone(i16 baseId);
 u16 ShipNumXY(uVPAData::SRec* h, i16 x, i16 y);
 void GetObjectCoord(i16 obj, i16& lx, i16& ly);
 void CenterMap(i16 x, i16 y, Bool forced);
 void Zoom(u8 k);
+// 1.0.34: a key for a chooser on the map; 0 = the map was zoomed at the pointer or moved (wheel, middle and right button,
+// edge of the map, Ctrl-arrows): draw again.  ChooserEnd: at the end of the chooser
+u16 ChooserKey();
+void ChooserEnd();
 void LockDistTarget(i16 xx, i16 yy);
 void ResetMouseAndVideo();
 void Main();

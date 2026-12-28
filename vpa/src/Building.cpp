@@ -1112,6 +1112,10 @@ struct BaseBuild_F {
       lim = uNuGame::NuSetInt(rt::AStr(rt::lit("plsminships")));
     }
     if (ns < lim) {
+      if (uNuRules::CloneFull() == 2) {                                      // 1.0.35: the limit of the game still holds for clones
+        uScreen::c.TextAttr = uptcgraph::Yellow;
+        uScreen::WriteXY(24, StY, rt::PStr<255>(rt::lit("Game ship limit: no clones")));
+      }
       return;
     }
     uScreen::c.TextAttr = uptcgraph::LightRed;
@@ -3647,21 +3651,9 @@ struct RunHost_F {
                 }
               }
               if (w41.CC > 0 && w41.CPl == number) {
-                if (rt::nn(uVPAData::v.lplan)->owner == 0 || rt::nn(uVPAData::v.lplan)->owner == w41.owner) {
-                  // 4.1.50: own planet - no ground combat
-                  rt::nn(uVPAData::v.lplan)->owner = w41.owner;
-                  rt::nn(uVPAData::v.lplan)->colonists += w41.CC;
-                } else {
-                  Rt = rt::trunc_(rt::fdiv((double)(w41.CC * uNuRules::GroundKill(w41.owner) - (i64)rt::nn(uVPAData::v.lplan)->colonists * uNuRules::GroundDef(rt::nn(uVPAData::v.lplan)->owner)), (double)uNuRules::GroundKill(w41.owner)));
-                  if (Rt > 0) {
-                    rt::nn(uVPAData::v.lplan)->colonists = Rt;
-                    rt::nn(uVPAData::v.lplan)->owner = w41.owner;
-                  } else if (Rt == 0) {
-                    rt::nn(uVPAData::v.lplan)->colonists = 0;
-                    rt::nn(uVPAData::v.lplan)->owner = 0;
-                  } else {
-                    rt::nn(uVPAData::v.lplan)->colonists += w41.CC;
-                  }
+                // 1.0.32: with defense posts, losses of the defender, Imperial Assault, the base
+                if (uNuRules::DropClans(*uVPAData::v.lplan, uVPAData::v.lbase, w41).what == uNuRules::dropTie) {
+                  uVPAData::v.lbase = nullptr;
                 }
                 w41.CC = 0;
               }
@@ -4754,16 +4746,25 @@ struct RunHost_F {
                 rt::nn(uVPAData::v.lplan)->D += (i64)Rd * uVPAData::c.RecycleRate / 100;
                 rt::nn(uVPAData::v.lplan)->M += (i64)Rm * uVPAData::c.RecycleRate / 100;
               }
-              if ((uVPAData::IsShipFunc((*rt::nn(TempShips[i])), uVPAData::hfGloryDeviceH) || (uVPAData::IsShipFunc((*rt::nn(TempShips[i])), uVPAData::hfGloryDeviceL) && uVPAData::FCEq(rt::nn(TempShips[i])->fcode, rt::lit("pop")))) && !uVPAData::c.GloryDevice) {
+              // 1.0.35: the condition was the wrong way round (off where the device is allowed), and one of the two kinds needed no code
+              if ((uVPAData::IsShipFunc((*rt::nn(TempShips[i])), uVPAData::hfGloryDeviceH) || uVPAData::IsShipFunc((*rt::nn(TempShips[i])), uVPAData::hfGloryDeviceL)) && uVPAData::FCEq(rt::nn(TempShips[i])->fcode, rt::lit("pop")) && uVPAData::c.GloryDevice) {
                 // Glory Device
                 {
                   auto& w67 = (*rt::nn(uVPAData::v.lplan));
                   if (!(w67.owner == rt::nn(TempShips[i])->owner)) {
                     // Glory Device over foreign Planet -> Damage
-                    w67.mines = uExtFeat::TRound((double)((float)w67.mines * 0.75f));
-                    w67.factories = uExtFeat::TRound((double)((float)w67.factories * 0.75f));
+                    const double left = uVPAData::v.Addon.NU && uNuRules::Hull(*TempShips[i]) == 138 ? 0.875 : 0.75;      // planets.nu: D7b half
+                    w67.mines = uExtFeat::TRound((double)w67.mines * left);
+                    w67.factories = uExtFeat::TRound((double)w67.factories * left);
+                    if (w67.defense > 0) {
+                      w67.defense = uExtFeat::TRound((double)w67.defense * left);
+                    }
+                    const Bool people = w67.colonists > 0;
                     if (!(uVPAData::NuR(w67.owner) == 2 || uVPAData::NuR(w67.owner) == 7)) {
                       w67.colonists = uExtFeat::TRound((double)w67.colonists * 0.6);
+                      if (people && w67.colonists < 1) {
+                        w67.colonists = 1;
+                      }
                     }
                     // Not for LIZ and CRYS
                     if (!((w67.Nrace == 2 || w67.Nrace == 3) || w67.Nrace == 9)) {
@@ -4771,7 +4772,7 @@ struct RunHost_F {
                     }
                   }
                   if (w67.Nrace == 5) {
-                    w67.supplies = (i64)w67.supplies + w67.natives;
+                    w67.supplies = (i64)w67.supplies + w67.natives / 10;      // 1.0.35: 1 for each 1000 of them (planets.nu, THost); was 1 for each clan
                     w67.natives = 0;
                     w67.Nrace = 0;
                   }
@@ -4808,6 +4809,11 @@ struct RunHost_F {
     {
       auto& w68 = (*rt::nn(uVPAData::v.lplan));
       // 13a. Pillage
+      // PILLAGE-CHECK (1.0.35, note of Steffen Frey, 27 Dec 2026): what "Pil:" shows has often been compared with hosts and
+      // is right.  Whether THIS calculation (preview of the next turn) hits the host has not been proved: to be compared in
+      // the next game with the Fury.  To look at: money and supplies from the population before the loss (people / 10000,
+      // each), 20 % + 1 (120 / 20 clans here because of the rounding) of natives and colonists, -10 happiness for both, only
+      // one pillage per planet and turn, who gets the loot (lowest id first).  All places: grep PILLAGE-CHECK
       if (uVPAData::v.lplan != nullptr && !uBuilding::v.SimRun) {
         // 4.1.50: not in the simulation
         k = 0;
@@ -5472,7 +5478,7 @@ void PretendHostAnywhere(Bool showF_, i16 ShpNum) {
     uBuilding::ShowShips(uVPAData::c.today + 1, 292, showF_, Ships);
   } else if (ShpNum == 0 && !showF_) {
     // _F1
-    uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 358);
+    uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 359);
     uBuilding::showPlanetorNot(uScreen::MX0, 72, x_, y_, uVPAData::v.turn);
     uptcgraph::SetColor(uptcgraph::LightGray);
     uptcgraph::OutTextXY(uScreen::MX0, 108, rt::cat(rt::lit("Neut : "), rt::sv(uStrF::NStr0(N_))));
@@ -5739,58 +5745,9 @@ struct ShowShips_F {
           uVPAData::BattleOrderSortKey(TempShips[(*rt::nn(ShipSortTablePtr))[i].Id], (*rt::nn(ShipSortTablePtr))[i], uVPAData::PlanetBattleOrderAt(x, y));
         }
       } else if (uVPAData::v.ShipSortTableType == 1) {
-        for (rt::Up f95(i, 1, ShipSortTableIndex); f95.go; f95.next()) {
-          {
-            auto& w73 = (*rt::nn(TempShips[(*rt::nn(ShipSortTablePtr))[i].Id]));
-            if (w73.fuel != -1 && w73.mission != -1 && w73.enemy != -1 && rt::cmp(rt::sv(w73.fcode), rt::lit("\377\377\377")) != 0) {
-              if (w73.fuel > 0) {
-                if ((w73.weapons > 1 || w73.bays > 0) || w73.launchers > 0) {
-                  if (w73.mission == 4 || w73.enemy != 0) {
-                    // KILL mission
-                    rt::val(rt::sv(w73.fcode), fc, fa);
-                    if (fa == 0 && fc >= -99 && fc <= 999) {
-                      (*rt::nn(ShipSortTablePtr))[i].Key = fc + 1000;
-                      // agressive ships
-                      if (fc < 0) {
-                        (*rt::nn(ShipSortTablePtr))[i].Icon = uVPAData::mrkCircle;
-                        (*rt::nn(ShipSortTablePtr))[i].Color = uVPAData::COLOR_SHIP_BEFORE_PLANET;
-                      } else {
-                        (*rt::nn(ShipSortTablePtr))[i].Icon = uVPAData::mrkCircle;
-                        (*rt::nn(ShipSortTablePtr))[i].Color = uVPAData::COLOR_SHIP_AFTER_PLANET;
-                      }
-                    } else {
-                      // (fa=0) and (fc >= -99) and (fc <= 999) FALSE
-                      (*rt::nn(ShipSortTablePtr))[i].Key = (*rt::nn(ShipSortTablePtr))[i].Id + 2000;
-                      // agressive but FC not set
-                      (*rt::nn(ShipSortTablePtr))[i].Icon = uVPAData::mrkCircle;
-                      (*rt::nn(ShipSortTablePtr))[i].Color = uVPAData::COLOR_SHIP_NO_FC;
-                    }
-                  } else {
-                    // (mission = 4) or (enemy <> 0) FALSE
-                    (*rt::nn(ShipSortTablePtr))[i].Key = (*rt::nn(ShipSortTablePtr))[i].Id + 3000;
-                    // can fight but not willing
-                    (*rt::nn(ShipSortTablePtr))[i].Icon = uVPAData::mrkRhombe;
-                    (*rt::nn(ShipSortTablePtr))[i].Color = uVPAData::COLOR_SHIP_NO_FIGHT;
-                  }
-                } else {
-                  // (weapons>1) or (bays>0) or (launchers>0) FALSE
-                  (*rt::nn(ShipSortTablePtr))[i].Key = (*rt::nn(ShipSortTablePtr))[i].Id + 4000;
-                  // cannot fight
-                  (*rt::nn(ShipSortTablePtr))[i].Icon = uVPAData::mrkRhombe;
-                  (*rt::nn(ShipSortTablePtr))[i].Color = uVPAData::COLOR_SHIP_PASSIVE;
-                }
-              } else {
-                // (fuel > 0) FALSE
-                (*rt::nn(ShipSortTablePtr))[i].Key = (*rt::nn(ShipSortTablePtr))[i].Id + 5000;
-                // ships without fuel
-                (*rt::nn(ShipSortTablePtr))[i].Icon = uVPAData::mrkCross;
-                (*rt::nn(ShipSortTablePtr))[i].Color = uVPAData::COLOR_SHIP_NO_FUEL;
-              }
-            } else {
-              // (fuel <>-1) and (mission <> -1) and (enemy <> -1) and (fcode <>#$FF#$FF#$FF) FALSE
-              (*rt::nn(ShipSortTablePtr))[i].Key = (*rt::nn(ShipSortTablePtr))[i].Id + 6000;
-            }
-          }
+        // 1.0.35: planets.nu
+        for (i = 1; i <= ShipSortTableIndex; i++) {
+          uNuRules::BattleKey(TempShips[(*rt::nn(ShipSortTablePtr))[i].Id], (*rt::nn(ShipSortTablePtr))[i]);
         }
       }
       // enemy ships
@@ -6263,18 +6220,21 @@ struct MineSim_F {
             continue;
           }
           // kein Minenlegen, next ship
+          i16 lx = rt::nn(s)->x, ly = rt::nn(s)->y;
+          uNuRules::GroupMoved(j, lx, ly);                 // 1.0.35
           field = 0;
           free = 0;
           for (rt::Up f109(i, 1, uVPAData::NUM_MINES); f109.go; f109.next()) {
             m = (*rt::nn(mine2))[i];
             if (m != nullptr && rt::nn(m)->units > 0) {
-              r1 = (double)uVPAData::Distance(rt::nn(s)->x, rt::nn(s)->y, rt::nn(m)->x, rt::nn(m)->y);
+              r1 = (double)uVPAData::Distance(lx, ly, rt::nn(m)->x, rt::nn(m)->y);
               // writeln('i:',i,' m-unit:',Trunc(sqrt(m^.units)),' Distance:',distance(s^.x,s^.y,m^.x,m^.y),
               // ' MX:',m^.x,' MY:',m^.y,' Ship: ',s^.ship_id,' SX:',s^.x,' SY:',s^.y,' Inside:',(sqrt(m^.units)>=r1)=TRUE);
               // if (sqrt(m^.units)>=r1) then
               // writeln('in Minefied:', i,' C-F B4:',field,' Lay for:',TargetField,' TWeb: ',tweb,'=',m^.web and 1,
               // ' Dist: ',int(round(r1)),' Owner: ',trace,'=',m^.owner,' Ship:',s^.ship_id);
-              if (rt::sqrt_((double)rt::nn(m)->units) >= r1 && tweb == (rt::nn(m)->web & 1) && trace == rt::nn(m)->owner && (TargetField == i || TargetField == 0)) {
+              // 1.0.35: planets.nu takes the field with the nearest centre, and only if the ship is inside of that one
+              if ((uVPAData::v.Addon.NU || rt::sqrt_((double)rt::nn(m)->units) >= r1) && tweb == (rt::nn(m)->web & 1) && trace == rt::nn(m)->owner && (TargetField == i || TargetField == 0)) {
                 if (field == 0) {
                   field = i;
                   r2 = r1;
@@ -6287,6 +6247,9 @@ struct MineSim_F {
               free = i;
             }
           }
+          if (uVPAData::v.Addon.NU && field > 0 && std::sqrt(uNuRules::FieldR2((*mine2)[field]->units, tweb)) < r2) {
+            field = 0;
+          }
           if (field == 0 && TargetField == 0) {
             field = free;
             if ((*rt::nn(mine2))[free] == nullptr) {
@@ -6295,8 +6258,8 @@ struct MineSim_F {
             m = (*rt::nn(mine2))[free];
             rt::nn(m)->units = 0;
             // to be filled later
-            rt::nn(m)->x = rt::nn(s)->x;
-            rt::nn(m)->y = rt::nn(s)->y;
+            rt::nn(m)->x = lx;
+            rt::nn(m)->y = ly;
             rt::nn(m)->owner = trace;
             rt::nn(m)->web = tweb;
           }

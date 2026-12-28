@@ -120,6 +120,7 @@ Keine Sorge – du kannst nichts kaputt machen, und alles Wichtige steht hier.
   bedient, die Maus hilft auf der Karte.
 - Für **Android** (Handy oder Tablet, 64 Bit) gibt es eine **Testfassung**, einen Machbarkeitsnachweis: VPA ist für
   Tastatur und großen Bildschirm gemacht. Siehe [Android](#android-testfassung).
+- **Im Browser** gibt es ebenfalls eine **Testfassung**, für einen Zug von unterwegs. Siehe [Browser](#browser-testfassung).
 - Für **iPhone, iPad, Mac und Steam** gibt es noch keine Fassung; bei Nachfrage ist das möglich.
 - Dein **Benutzername und Passwort von planets.nu**, und die **Nummer** des
   Spiels.
@@ -215,6 +216,12 @@ Play Store gibt es sie nicht. Eine Tastatur zum Anschließen hilft sehr.
 - Mit dem Zugriff auf alle Dateien liegen deine Spiele im Ordner `GodPlanets` neben `Download`.
 - **Exportieren** und **Importieren** bringen ein Spiel vom PC aufs Handy und zurück. Spiele es immer nur auf einem Gerät.
 
+#### Browser (Testfassung)
+
+`GodPlanets-…-Web-POC.zip` entpacken und `start.bat` (Windows) oder `./start.sh` (Linux, braucht Python 3) starten. Der
+Browser öffnet `http://localhost:8070/`. Der Ordner kann auch auf einem Webserver mit https liegen. Der Ablauf steht in
+seiner `LIESMICH.txt`. Gib dein Passwort von planets.nu nur auf einer Seite ein, der du vertraust.
+
 **Neue Fassung:** GodPlanets ganz schließen und unter Windows `GodPlanets-…-Windows-Update.zip` über den Ordner
 auspacken, unter Linux wieder die `tar.gz`. Das Update enthält nur, was sich seit der vorigen Veröffentlichung geändert
 hat; hast du eine ausgelassen, nimm die große ZIP. Spiele und Einstellungen bleiben erhalten. Hast du `vpa64/FCODES.TXT`
@@ -263,9 +270,29 @@ wurde.
 ### 6. Planeten
 
 Steuern, Gebäude und Friendly Codes stellt VPA in jedem neuen Zug beim Start selbst ein. `Alt+R` zeigt, was
-eingestellt wurde und warum, und enthält die Regeln. `K` setzt für einen Planeten eigene Werte oder lässt ihn ganz
-in deiner Hand, `T` gibt ihm eigene Steuerregeln, `A` schaltet das ganze Spiel auf manuell. Alles lässt sich danach von
+eingestellt wurde und warum, und enthält die Regeln. `K` öffnet dort und am Planeten dasselbe Fenster: Gebäude,
+Steuern und Steuermethode dieses Planeten, oder ihn ganz in deine Hand nehmen. `A` schaltet das ganze Spiel auf manuell. Alles lässt sich danach von
 Hand ändern.
+
+In `Alt+R` geht `Enter` zum gewählten Planeten auf der Karte, `Alt+R` bringt dich an dieselbe Stelle zurück. `S` speichert und
+übernimmt alle grünen Häkchen, `Esc` verlässt die Seite. `P`, `N`, `C`, `B` und `o` wechseln
+zwischen Planeten und den Regeln für Natives, Kolonisten, Gebäude und Codes.
+
+Die Spalte **Way** nennt für jeden Planeten, wie er besteuert wird, ebenso der Planetenschirm hinter `Natives`:
+
+| Anzeige | Bedeutung |
+|---|---|
+| `growth+` | Keine Steuer, bis die Zufriedenheit 100 erreichen würde, dann einmal hoch. Dazwischen wachsen die Natives voll. |
+| `growth` | Wie `growth+`, wartet aber, bis 100 erreicht ist. |
+| `max MC` | Das meiste Geld über die nächsten Züge, möglichst in jedem Zug eine Steuer. |
+| `MC now` | Möglichst viel sofort. |
+
+Weiß oder grau heißt automatisch: Es gilt der Weg aus den Regeln, normalerweise `growth+`. Fehlen dort Clans, um die Steuer
+einzutreiben, bleibt es dabei, und der Kasten sagt, wie viele du schicken solltest, zum Beispiel `send 3208 clans more`. `max MC`
+nimmt VPA nur, wo sich das Wachsen nicht lohnt: in Wüste und Arktis, wenn dort zu wenige Clans leben können, bei einer Regierung
+unter 80 %, bei weniger als 1000K Natives, oder wenn sie nicht mehr wachsen. Der Grund steht im Kasten, die Grenzen stellst du auf
+Seite `N` ein. Mit `K` stellst du den Weg für einen Planeten fest ein. Er steht dann gelb da und bleibt, bis du ihn dort wieder auf
+`automatic` stellst. `Tab` wechselt zwischen Natives und Kolonisten.
 
 ### 7. Spielen
 
@@ -359,6 +386,63 @@ Browser, Dateien mit dem Windows-Standardprogramm oder mit `HelpViewer=` im
 Abschnitt `[Global]`. `Defaults=1` setzt die Suite, sobald du die Liste änderst;
 dann gilt sie genau so. Ohne diese Zeile zeigt die Suite ihre sechs Vorgaben und
 deine eigenen Einträge (auch die aus `VPA64HELP.INI` bzw. `VPAHELP.INI`).
+
+`.md` und `.txt` zeigt die Suite selbst an, mit Inhalt, Suche und Sprungmarken. Der Haken **intern** beim Eintrag
+schaltet das ab, in der Datei steht dann `|extern` am Ende der Zeile. Im Menü heißt ein Eintrag ohne Zeichen „in der
+Suite“, **(extern)** „in einem anderen Programm“ und **(Web)** „im Browser“.
+
+### KI-Prüfung in der Suite
+
+Der Knopf **KI-Prüfung** beim Spiel macht aus dem gespeicherten Zug einen Text für eine KI: die Zugdaten, wie VPA64 sie
+rechnet, die Regeln deines Spiels, eine Anweisung und die passenden Tipps. Die Suite schickt nichts selbst ab.
+
+1. **Text kopieren**, im Chat der KI einfügen und abschicken. Mit **KI gleich im Browser öffnen** geht auch die Seite auf.
+2. Die ganze Antwort kopieren oder als `.md` herunterladen. Das Fenster offen lassen: Nach dem Klick achtet die Suite auf die
+   Zwischenablage, den Download-Ordner und den Ordner, aus dem du zuletzt eine Antwort geholt hast.
+3. VPA64 probiert die Vorschläge an einer Kopie. Was nicht geht, wird gezeigt: **Korrektur kopieren** gibt der KI die Fehler
+   zurück, **Trotzdem übernehmen** nimmt die Antwort, wie sie ist.
+4. Die Antwort kommt als `KI_<Spieler>_<Zug>.md` ins Spiel. Die eingelesene Datei im Download-Ordner legt
+   die Suite danach in den Papierkorb. Ist es angekreuzt, startet dann VPA64, wie mit **Spielen und hochladen**. Sonst öffnet
+   sich der Bericht.
+
+Der Text enthält keine Nachrichten und keine Namen von Mitspielern. **Zugdaten ansehen** zeigt, was mitgeht. Er liegt auch im
+Ordner `KI` der Suite, nie im Ordner eines Spiels. Ob eine KI in deinem Spiel erlaubt ist, entscheidet der Host. Eine eigene
+Anweisung legst du als `KI-WISSEN.md` in den Hauptordner, sie ersetzt dann die mitgelieferte.
+
+### Zuganalyse einer KI in VPA64
+
+VPA64 liest eine Analyse des laufenden Zugs, wenn eine Datei `*.md` mit dem Block `[VPA64KI]` im Ordner des Spiels liegt.
+Den Text darüber kannst du frei gestalten und in der Suite lesen. VPA64 macht daraus dreierlei:
+
+- **Marker** auf der Karte: Kreuz für Informationen, das Zeichen ähnlich Bluetooth für Aufgaben, mit kurzem Text rechts unten.
+- **Notiz** am Schiff oder Planeten (`Strg+N`), unter der Zeile `AI`. Deine eigenen Zeilen darüber bleiben stehen.
+- **Vorschläge** in `Alt+S`: ansehen, mit der Leertaste ankreuzen, mit `T` übernehmen. Von selbst ändert VPA64 nichts.
+
+Eine neue Analyse ersetzt die alten Marker und Notizen der KI, eigene bleiben immer unverändert. Im nächsten Zug sind sie
+weg, mit `-` siehst du sie im alten Zug. Änderst du einen Marker der KI, gehört er dir.
+
+```
+[VPA64KI]
+Format=1
+Zug=16
+Spieler=5
+
+[1]
+Objekt=Schiff 12
+Art=Aufgabe
+Marker=zu wenig Fuel
+Notiz=Reicht nicht bis zum Ziel. Vorher tanken.
+Neutronium=100 ; alt=20
+Warp=8 ; alt=9
+Grund=kommt sonst nicht an
+```
+
+- `Objekt`: `Schiff` oder `Planet` mit Nummer. `Art`: `Aufgabe` oder `Information`. `Marker`: bis 19 Zeichen.
+- Schiff: `Ziel=x,y`, `Warp`, `Mission` (Nummer oder Name, bei Tow und Intercept `7,25`), `Enemy`, `FCode`, `Neutronium`,
+  `Tritanium`, `Duranium`, `Molybdenum`, `Supplies`, `Clans`, `MC`, `Torpedoes`, `Fighters`. Bei Ladung ist es die Menge
+  danach an Bord.
+- Planet: `FCode`, `Mines`, `Factories`, `Defense` (Anzahl danach), `NativeTax`, `ColonistTax`, `Starbase=1`.
+- `alt` ist der Wert, von dem die KI ausging. Stimmt er nicht mehr, lehnt VPA64 den Vorschlag ab.
 
 ---
 
@@ -458,6 +542,156 @@ Die ZIP-Sicherungen in `<Spiel>\ARCH` sind vollständig, also mit `c2nu.ini` bzw
 Das Neueste zuerst. Ab V1.0.0 zählt GodPlanets eigene Versionen; darunter folgt die Geschichte von VPA64, 4.1.85 bis
 4.0.0.
 
+### GodPlanets V1.0.41
+
+- **Im Browser (Testfassung, Proof of Concept):** eigenes Paket `GodPlanets-1.0.41-Web-POC.zip`. Bei planets.nu anmelden,
+  Spiel wählen, mit VPA64 spielen, Zug senden; mit Import und Export für unterwegs, auch für THost und PHost. Startet unter
+  Windows mit `start.bat`, unter Linux mit `start.sh`, oder liegt auf einem Webserver. Näheres in `LIESMICH.txt` im Paket.
+- **Enttarnt (alle Hosts):** Hat ein Tachyonfeld dein getarntes Schiff in diesem Zug gefunden, steht am Schiff unter
+  `Enemy` in Gelb `Decloaked by Loki`.
+- **Minenräumer ohne Treibstoff (alle Hosts):** Er sucht keine Minen. Alte Felder in seiner Nähe bleiben deshalb auf der
+  Karte. Bisher löschte VPA64 sie, weil kein Bericht kam. Vorlage: Pablo (promano), VPA-Linux.
+- **Minen gegen Minen (PHost):** Was an einem anderen Feld explodiert, wird vom Feld abgezogen. Bisher blieben zerstörte
+  Felder in voller Größe stehen. Vorlage: Pablo (promano), VPA-Linux.
+
+### GodPlanets V1.0.40
+
+- **Alt+R, Tasten:** `Enter` geht zum Planeten auf der Karte, `S` speichert und übernimmt. Was du am Planeten änderst, bleibt
+  bei der Rückkehr mit `Alt+R` erhalten.
+- **Alt+R, Seiten mit Buchstaben:** `P`, `N`, `C`, `B` und `o` statt 1 bis 5, der Buchstabe ist hell. Die Ziffern gehen weiter.
+- **F1 in Alt+R:** Jede Seite hat ihre eigene Hilfe mit allen Tasten, allen Regeln und der Logik dahinter. Unten geht es mit
+  `P`, `N`, `C`, `B` und `o` zu den anderen Seiten, mit `K` zum Fenster eines Planeten.
+- **Zurück auf automatisch:** Auf einem Planeten mit `h` steht in der Tastenzeile `Space automatic`. Danach `S`.
+
+### GodPlanets V1.0.39
+
+- **Alt+R, Steuermethode je Planet:** Die neue Spalte `Way` zeigt `growth+`, `growth`, `max MC` oder `MC now`, am Planeten
+  steht es hinter `Natives`. Grau oder weiß ist automatisch, gelb ist von dir festgelegt und bleibt so.
+- **Ein Fenster für alles, `K`:** In `Alt+R` und am Planeten öffnet `K` dasselbe Fenster mit Gebäuden, Steuern und
+  Steuermethode. `G` entfällt, `T` (weitere Steuerregeln) ist jetzt in diesem Fenster.
+- **growth+** besteuert schon in dem Zug, in dem die Zufriedenheit 100 erreichen würde. Bisher wartete es, bis sie darüber
+  ginge. Fehlen Clans zum Eintreiben, sagt der Kasten, wie viele du schicken solltest.
+- **Automatisch `max MC`** nur, wo Wachsen sich nicht lohnt: Wüste und Arktis, Regierung unter 80 %, unter 1000K Natives oder
+  kein Wachstum mehr. Die Grenzen stehen auf Seite 2.
+- **Darstellung:** Nach `Alt+R` oder `Alt+S` und `Esc` ist der Planet oder das Schiff rechts wieder ganz zu sehen.
+- **KI-Prüfung:** Die eingelesene Antwort kommt aus dem Download-Ordner in den Papierkorb, sobald sie im Spiel liegt.
+
+### GodPlanets V1.0.38
+
+- **KI-Prüfung (Suite, neuer Knopf):** gibt deinen Zug als Text an eine KI deiner Wahl und nimmt ihre Analyse an, siehe
+  „KI-Prüfung in der Suite“. Ein Token ist nicht nötig, du nutzt den Chat der KI.
+- **Steuern und Raten (planets.nu):** VPA64 beachtet, welche Vorteile deiner Rasse im Spiel abgeschaltet sind. Ohne
+  „200% Taxing“ zahlt der Host auch der Federation nur den einfachen Satz; bisher zeigte VPA64 das Doppelte. Ebenso bei
+  Mining, Bodenkampf, freien Fighters, Mine Laying und Quantum Torpedos.
+- **Start:** Eine Nachricht, die zu keiner Regel passt, hält VPA64 nicht mehr mit „Bad line number“ an. Betroffen war der
+  Sensor Sweep an einem Wormhole.
+
+### GodPlanets V1.0.37
+
+- **Prüfseite, `Alt+S`, oben:** „execute last simulation T…“ zeigt nur noch geplante Befehle, die sich jetzt ausführen lassen.
+  Der Befehl steht vorn, dahinter in Klammern, was anders kam.
+- **Prüfseite, ganz unten (neu):** Der letzte Zug wird mit deinen Befehlen nachgerechnet und mit dem verglichen, was der Host
+  geschickt hat. In Spalten stehen nur die Unterschiede, Plus grün, Minus rot, ein oder zwei Einheiten dunkel. Ein Planet zählt
+  zusammen mit deinen Schiffen dort, Umladen und Bauen fallen also nicht auf. Dazu kommen Minenfelder, Ionenstürme und
+  fremde Schiffe, die von ihrem Kurs abgewichen sind. Das hilft auch, Fehler der Simulation zu finden.
+- **Wachstum der Natives:** Über 66.000 Clans wachsen sie nur halb so schnell. Simulation und Vorschau rechneten bei planets.nu
+  und THost doppelt so viel; der neue Vergleich hat es gezeigt.
+
+### GodPlanets V1.0.36
+
+- **Prüfseite, `Alt+S`:** neu geordnet in drei Abschnitte: Abweichungen vom Plan der Simulation, Vorschläge einer KI,
+  Änderungen seit dem letzten Zug. In jedem stehen erst die Schiffe, dann die Planeten, nach Nummer. Hinter Zeilen mit `[x]`
+  steht, was geplant war. Die Seite nutzt die ganze Breite.
+- **Prüfseite, Neubau:** Ein in der Simulation gebautes Schiff wird dem echten zugeordnet. Bisher stand es als `lost` da.
+- **Zuganalyse einer KI:** VPA64 liest sie aus einer Datei und zeigt sie als Marker, Notizen und Vorschläge, siehe
+  „Zuganalyse einer KI in VPA64“.
+- **Simulation, Mine Sweep:** Eigene Schiffe räumen jetzt auch in der Simulation, in der Campaign auch Starbases mit diesem
+  Auftrag. Fremde Felder zerfallen nur noch einmal je Zug, und `Alt+E` findet sie auch in simulierten Zügen.
+- **Karte:** Ebenen wie Ionenstürme (`Umschalt+I`) verschwinden beim Ausschalten ganz.
+- **Hinweis am Schiff** (z. B. `CLOAK + enemy: fights`): Er steht unter `Enemy` und wird nicht mehr abgeschnitten. Ohne
+  Enemy verschwindet er sofort.
+- **Notizen, breites Bild:** Der Text steht wieder im Rahmen.
+- **Hilfen:** eigene `.md`- und `.txt`-Dateien öffnen in der Suite, andere Ziele sind gekennzeichnet. Links in Anleitungen, die
+  in den Browser führen, tragen „(Web)“.
+- **Tipps und Tricks:** neu gefasst. Ohne Zeichen gilt ein Tipp für alle Hosts. Neu sind Debris Disks und Planetoiden.
+  Berichtigt: Mines werden vor der Bewegung gelegt und geräumt.
+
+### GodPlanets V1.0.35
+
+- **Tipps und Tricks** (Suite, **Hilfen**): neu geordnet nach allgemein, Planeten, Basen, Schiffen, Kampf, Minen, Codes,
+  Aufklären, Diplomatie und allen zwölf Rassen. Über 80 Tipps sind neu. Ein Menü oben springt zum Thema.
+- **Friendly Codes** (Suite, **Hilfen**): alle Codes mit Erklärung, getrennt nach allgemein, planets.nu, PHost, THost und
+  Rassen, mit demselben Menü.
+- **Minen (planets.nu):** Am eigenen Schiff steht `Mines`: wie viele Lichtjahre dieser Zug durch fremde Felder führt und
+  wie wahrscheinlich ein Treffer ist, rot, wenn er tödlich wäre. Beim Messen mit der Leertaste steht die Chance je Warp
+  daneben. Getarnt gerechnet wird mit 1 % je Lichtjahr, wie in echten Spielen gemessen.
+- **Minen legen und räumen (planets.nu):** Die Vorschau vergrößert nur noch das Feld, dessen Mitte am nächsten liegt, sonst
+  entsteht ein neues. Räumen reicht bis unter 6 Lichtjahre vom Rand. Mit einem Command Ship (Campaign) wird am neuen Ort
+  gelegt und geräumt.
+- **Schiff verschenken (planets.nu):** Hinter `gsX` steht der Name des Spielers, auch in der Auswahl mit `?`. Ein Hinweis
+  erinnert daran, dass der Empfänger einen Clan an Bord braucht.
+- **Häufige Fehler, `Umschalt+F11`:** neu sind Pillage Planet oder Rebel Ground Attack auf eigene und verbündete Planeten, Schleppen
+  eines leeren fremden Schiffs zu einem Planeten mit `NUK`, Rob Ship im Protofield, Cloak mit Primary Enemy und Klonen beim
+  Schiffslimit des Spiels. Einzeln abschaltbar, die meisten stehen auch am Schiff.
+- **Wer kennt wen** (Spielerprofil, `W`): Feld wählen, `Enter` zeigt die gemeinsamen Spiele des Paars, `T` holt die Züge,
+  in denen beide zugleich dabei waren. Wer das Spiel verlassen hat, steht jetzt auch dabei. Die Spielerprofile dafür
+  einmal neu holen. Vorbild: Player Affinity Tool von derblondehans und Whisperer.
+- **Alt+R:** Fabriken und Minen lassen sich im Verhältnis bauen, zum Beispiel 2 zu 1. Das letzte Steuerprozent entfällt,
+  wenn zu wenige Clans es eintreiben können. Ideen aus Economy Management von Leonce.
+- **Schiffsliste „Battle Order“ (planets.nu):** folgt jetzt genau der Regel des Hosts, auch Priority Intercept und Horwasp.
+- **Dark Sense (Empire):** zeigt am Planeten den Unterschied zum letzten Bericht.
+- **Glory Device (Fury):** Die Planetenvorschau rechnet die Explosion jetzt mit, auch an Verteidigungsposten und Amorphous.
+  Bisher fehlte sie ganz.
+- **Kampfsimulator (planets.nu):** ein Hangar mehr je Heimatwelt für Schiffe mit Emork's Spirit Bonus.
+- **Enhanced Recycle (Campaign):** Rückgabe der Bauaufträge so, wie Spieler sie gemessen haben.
+- **Karten mit Umlauf (planets.nu):** Heimatwelten werden über den Kartenrand richtig gesucht. Ist die Karte nicht
+  quadratisch, sagt die Suite beim Laden, dass VPA64 den Umlauf abschaltet.
+
+### GodPlanets V1.0.34
+
+- **Fluchtpunkte, `Alt+E` (THost, planets.nu):** alles in einer Ansicht, immer mit Warp 9. **Grün:** noch in diesem Zug
+  in den Warpwell eines Planeten, den der Verfolger knapp nicht erreicht. **Rot:** Doppelsprung, erst zum Punkt, im
+  nächsten Zug zum Planeten; der zweite Sprung ist bei planets.nu höchstens 81,5 Lichtjahre weit, sein Ziel steht unten.
+  **Gelb:** die übrigen. `NO FUEL` warnt, wenn der Treibstoff nicht reicht. `Umschalt+Alt+E` entfällt.
+- **Zoomen und Verschieben** gehen in `Alt+E` (auch bei den Räumpunkten) wie auf der Karte: Mausrad am Zeiger, rechte
+  Maustaste und Kartenrand, `Strg`+Pfeile.
+- **Zugende bei weiten Wegpunkten (planets.nu):** war manchmal um 1 Lichtjahr falsch vorhergesagt.
+- **Verbündete und Gegner:** Die Farben der Rassen stehen jetzt auf `AUTO` und richten sich nach dem Bündnis.
+  planets.nu: beide Seiten ab „Safe Passage“. PHost: beide Seiten „Ship“ oder „Combat“. THost: ab `ffX`, bis `eeX`.
+  Von Hand geht es in der Suite unter den Einstellungen von VPA, „Verbündete und Gegner (Farben)“.
+
+### GodPlanets V1.0.33
+
+- **Warpkreis, `Shift+W` (planets.nu):** zeigt jetzt die echte Reichweite eines Zuges, bei Warp 9 also 81,5 statt
+  81,9 Lichtjahre.
+- **`Shift+Y`:** Zu jedem gewählten Mineral zeigt ein durchgezogener Kreis, was im Kern liegt, in derselben Farbe und
+  demselben Maßstab. Gestrichelt ist wie bisher die Oberfläche. „Minerals in Core“ schaltet die Kernkreise ab.
+- **Neu übernommene Planeten:** Hat der Planet noch den Code, mit dem er kam, ist das F von „FCode“ gelb. `R` würfelt
+  einen neuen, `F` nimmt deinen eigenen.
+- **Alt+R:** würfelt den ersten Code neu übernommener Planeten immer, auch wenn er nur aus Ziffern besteht. Planeten von
+  Hand und besondere Codes bleiben.
+- **Alt+R, Vorgaben für neue Spiele:** Zufriedenheit an der Wachstumsgrenze 70 statt 40, erster Ausbau bis 16
+  Verteidigungsposten statt 15.
+
+### GodPlanets V1.0.32
+
+- **Planet übernehmen in der Simulation (alle Hosts):** Lädt ein Schiff Clans auf einem fremden oder freien Planeten ab,
+  gehört er dir im simulierten nächsten Zug, wenn es gelingt. Gerechnet wird der Bodenkampf mit Rasse,
+  Verteidigungsposten und Verlusten.
+- **Gelingt die Übernahme?** Hinter „Unload to N“ steht das Ergebnis: `new colony`, `TAKEN, 30 left`, `FAILS, need 41`,
+  bei unbekannten Posten `need 21-86`. „Common Mistakes“ warnt mit `S-NoTake`.
+- **Alt+R, Steuern:** `growth+` besteuert schon in dem Zug, in dem die Zufriedenheit über 100 ginge, `growth` erst bei
+  100. Sind Eingeborene oder Kolonisten zu unzufrieden zum Wachsen, gilt `max money`. Vorgabe für wachsende Eingeborene
+  in neuen Spielen: 70 statt 40.
+- **Schiffsnamen (planets.nu):** `N` nimmt bis zu 30 Buchstaben, der ganze Name geht in die Zugdatei.
+- **Schaden im Ionensturm (planets.nu):** Hinter „ION DRAG“ und „INTO ION STORM“ steht `dmg 29%`, `no dmg` oder `LOST`,
+  gerechnet aus Spannung, Masse, Antrieb, Treibstoff und Erfahrung. „Common Mistakes“ zeigt `S-IonDmg` mit Schaden und
+  Mannschaftsverlust. Formel: Stefan Reuther; Anregung: Maberi.
+- **Heimatwelten finden, `Shift+B` (planets.nu):** erkennt deutlich mehr Heimatwelten. Auch Karten mit einer
+  Heimatwelt in der Mitte und Karten ohne Rand werden beachtet; sind sie zufällig verteilt, steht das da. Anregung:
+  Meteor's Homeworlds.
+- **Darstellung:** Der gelbe Rest unten rechts nach dem Startbild ist weg.
+
 ### GodPlanets V1.0.31
 
 - **Rebellen:** Träger mit Tritanium, Molybdän und Vorräten an Bord bauen Jäger auch ohne Auftrag. Vorschau, Masse und
@@ -467,7 +701,7 @@ Das Neueste zuerst. Ab V1.0.0 zählt GodPlanets eigene Versionen; darunter folgt
   wird noch nicht gerechnet, planets.nu nennt keine Formel.
 - **Strecke durch Minen (THost, PHost):** Meldet der Host, wie viele Lichtjahre ein Schiff durch Minen geflogen ist, ist
   dieser Teil seines letzten Wegs dick und rot, auch wenn ein Ionensturm das Feld verdeckt. `Alt+M` zählt vom anderen
-  Ende. Idee und Vorlage: Pablo (promano), VPA-Linux.
+  Ende. Idee: At0mix, Vorlage: Pablo (promano), VPA-Linux.
 - **PHost, Missionen 24 und 32:** Die Vorschau lädt vom befreundeten Planeten und baut Torpedos (24) oder Jäger (32).
 - **PHost, Erfahrung:** Chunnel zählt, Training auch bei gleichem Friendly Code von Schiff und Planet.
 - **Minenfelder unter einem Ionensturm (THost, PHost)** werden nicht mehr vergessen.
@@ -1715,7 +1949,9 @@ alles in der Anleitung von [VPA64](https://github.com/quapla/VPA64).
 - VPA: (c) 1993-98 Alex V. Ivlev, 2002-23 VPA Team.
 - Randmax: Steffen Pietsch und Thomas Voigt; V3.4 für planets.nu: Quapla.
 - Randgen: Thomas Voigt, V1.4.11 Hantig Dacian.
-- Die Planetenverwaltung folgt der Idee von Randmax und Randgen, ohne deren Code.
+- Die Planetenverwaltung folgt der Idee von Randmax und Randgen, ohne deren Code; einzelne Regeln nach Economy
+  Management von Leonce (MIT).
+- „Wer kennt wen“: Idee aus dem Player Affinity Tool von derblondehans und Whisperer.
 - Bilder der Schiffe, Planeten und Basis: Planets VCR Sim von Kecupo, mit seiner Erlaubnis; Farben der Planeten angepasst.
 - Kleine Schrift: Little Character, (c) 2025 S M Astrid Bin, SIL OFL 1.1.
 - c2nu.pl, c2connect.pl: Stefan Reuther.

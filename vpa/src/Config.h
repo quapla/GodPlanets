@@ -12,6 +12,7 @@ namespace GodPlanet {
 namespace uConfig {
 enum cfgSec : u8 { sColor, sMarkers, sInterface, sSystem, sConfig, sPHOST, sRace, sData, sMap, sFreeCISReg, sUnknown };
 void ReadConfig1();
+void AutoAllies();                                         // 1.0.34
 void ReadConfig2(Bool RWMode);
 Bool ReadConfigFile(rt::PStr<79> fnm, uConfig::cfgSec sec);
 void WriteHConfig();

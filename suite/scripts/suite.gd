@@ -740,8 +740,18 @@ func helps() -> Array:
 			have[d[1]] = true
 		own = own.filter(func(e): return not have.has(e[1]) and not is_old_default_help(e[0], e[1]))
 	for e in own:
-		out.append({"title": e[0] if e[0] != "" else e[1].replace("\\", "/").get_file(), "path": e[1]})
+		var ext: bool = str(e[1]).to_lower().ends_with("|extern")		# 1.0.36: a third field
+		var p: String = str(e[1]).left(-7).strip_edges() if ext else str(e[1])
+		out.append({"title": e[0] if e[0] != "" else p.replace("\\", "/").get_file(), "path": p, "ext": ext})
 	return out
+
+
+## 1.0.36: where a help entry opens: "" = in the suite (.md, .txt), "ext" = another program, "web" = the browser
+func help_kind(h: Dictionary) -> String:
+	var p := str(h["path"])
+	if p.find("://") > 0:
+		return "web"
+	return "" if p.get_extension().to_lower() in ["md", "txt"] and not h.get("ext", false) else "ext"
 
 
 ## 0.57: writes the whole list (Array of {"title", "path"}).  Only the lines of
@@ -754,7 +764,7 @@ func save_helps(list: Array) -> bool:
 	for i in list.size():
 		# "|" separates title and target in the file
 		var t := str(list[i]["title"]).replace("|", "/").strip_edges()
-		done = ini.put("Helps", "Help%d" % (i + 1), t + "|" + str(list[i]["path"]).strip_edges()) and done
+		done = ini.put("Helps", "Help%d" % (i + 1), t + "|" + str(list[i]["path"]).strip_edges() + ("|extern" if list[i].get("ext", false) else "")) and done
 	var i := list.size() + 1
 	while ini.has_value("Helps", "Help%d" % i):
 		done = ini.remove_key("Helps", "Help%d" % i) and done

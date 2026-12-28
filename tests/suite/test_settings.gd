@@ -340,11 +340,13 @@ func test_all_catalogues_ui() -> void:
 	print("\n== editor with all five catalogues")
 	write_bytes(TMP + "VPA64ADDON.INI", "[Host]\r\nNU=Yes\r\nNU-NoSupplies=No\r\n\r\n[Addon]\r\nUnity=No\r\nStarbase+=Yes\r\n\r\n[Starbase+]\r\nMaxMoney=1000\r\n".to_ascii_buffer())
 	write_bytes(TMP + "VPA64CM3.INI", "[Planets]\r\nP-Bovis=Yes\r\nP-Detect=No\r\n[Setup]\r\nAccurate Pill/RGA=Yes\r\n[Ships]\r\nS-LowFuel=Yes\r\nS-Unknown=Yes\r\n".to_ascii_buffer())
+	write_bytes(TMP + "VPA64CLR3.INI", "RACECOLOR1 = ALLY\r\nRACECOLOR2 = ENEMY\r\n".to_ascii_buffer())
 	var sets := [
 		[TMP + "VPA64SUITE.INI", "VPA64SUITE.INI.cat"],
 		[TMP + "VPA64.INI", "VPA64.INI.cat"],
 		[TMP + "VPA64ADDON.INI", "VPA64ADDON.INI.cat"],
 		[TMP + "VPA64CM3.INI", "VPA64CM.INI.cat"],
+		[TMP + "VPA64CLR3.INI", "VPA64CLR.INI.cat"],
 		[TMP + "randmax.ini", "randmax.ini.cat"],
 	]
 	var ed = new_editor()

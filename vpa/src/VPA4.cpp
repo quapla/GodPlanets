@@ -76,9 +76,10 @@ struct CMistakes {
   Bool radiation, wormhole;
   Bool seen, psweep, hypwell, interd;
   Bool nurules;
+  Bool ownhit, nuktow, cloakpe;                            // 1.0.35
 };
 #pragma pack(pop)
-static_assert(sizeof(CMistakes)==34);
+static_assert(sizeof(CMistakes)==37);
 #pragma pack(push,1)
 struct VPAHELP {
   Bool List, Help1, Help2, Help3, Help4;
@@ -905,6 +906,9 @@ void Ini_Init_CMistakes() {
   // 4.1.67
   uIni::ini_add(uIni::ini_file_cmistakes, rt::PStr<20>(rt::lit("Ships")), rt::PStr<20>(rt::lit("S-Interd")), rt::PStr<20>(rt::lit("")), uIni::ini_size_boolinv, &uVPA4::pv.CMistakes.interd);
   uIni::ini_add(uIni::ini_file_cmistakes, rt::PStr<20>(rt::lit("Ships")), rt::PStr<20>(rt::lit("NU-Rules")), rt::PStr<20>(rt::lit("")), uIni::ini_size_boolinv, &uVPA4::pv.CMistakes.nurules);
+  uIni::ini_add(uIni::ini_file_cmistakes, rt::PStr<20>(rt::lit("Ships")), rt::PStr<20>(rt::lit("S-OwnHit")), rt::PStr<20>(rt::lit("")), uIni::ini_size_boolinv, &uVPA4::pv.CMistakes.ownhit);
+  uIni::ini_add(uIni::ini_file_cmistakes, rt::PStr<20>(rt::lit("Ships")), rt::PStr<20>(rt::lit("S-NukTow")), rt::PStr<20>(rt::lit("")), uIni::ini_size_boolinv, &uVPA4::pv.CMistakes.nuktow);
+  uIni::ini_add(uIni::ini_file_cmistakes, rt::PStr<20>(rt::lit("Ships")), rt::PStr<20>(rt::lit("S-CloakPE")), rt::PStr<20>(rt::lit("")), uIni::ini_size_boolinv, &uVPA4::pv.CMistakes.cloakpe);
   // 4.1.67
   uIni::ini_add(uIni::ini_file_cmistakes, rt::PStr<20>(rt::lit("Setup")), rt::PStr<20>(rt::lit("Accurate Pill/RGA")), rt::PStr<20>(rt::lit("")), uIni::ini_size_bool, &uVPA4::pv.CMistakes.accurate);
 }
@@ -1364,7 +1368,9 @@ void MyMax() {
               }
               if (!uVPA4::pv.CMistakes.nurules) {            // 1.0.22
                 std::vector<uNuRules::Warn> l;
+                uNuRules::HintOff = (pv.CMistakes.ownhit ? 1 : 0) | (pv.CMistakes.nuktow ? 2 : 0) | (pv.CMistakes.cloakpe ? 4 : 0);
                 uNuRules::ShipWarn(i, l);
+                uNuRules::HintOff = 0;
                 for (const auto& q : l) {
                   if (mline >= maxids) {
                     break;
@@ -1608,6 +1614,8 @@ void MyMax() {
                         clnerror = 'W';
                       } else if (!uNuRules::Adv(52) && rt::nn(b)->cHl + rt::nn(b)->cEl + rt::nn(b)->cWl + rt::nn(b)->cWn + rt::nn(b)->cTl + rt::nn(b)->cTn > 0) {
                         clnerror = 'S';
+                      } else if (uNuRules::CloneFull() > 0) {        // 1.0.35: no room, own limit or the whole game
+                        clnerror = 'F';
                       } else if (cln > 0) {
                         // already clone
                         ++cln;
@@ -1638,7 +1646,7 @@ void MyMax() {
                 }
               }
             }
-            if (uVPAData::IsShipFunc((*rt::nn(s)), uVPAData::hfGloryDeviceH) || (uVPAData::IsShipFunc((*rt::nn(s)), uVPAData::hfGloryDeviceL) && !uVPAData::c.GloryDevice)) {
+            if (uVPAData::c.GloryDevice && (uVPAData::IsShipFunc((*rt::nn(s)), uVPAData::hfGloryDeviceH) || uVPAData::IsShipFunc((*rt::nn(s)), uVPAData::hfGloryDeviceL))) {
               if (!uVPA4::pv.CMistakes.pop && uVPAData::FCEq(w11.fcode, rt::lit("pop"))) {
                 uScreen::AddMenuItem(rt::PStr<50>(rt::cat(rt::lit("S-GlryPOP:"), rt::sv(uStrF::NStr(i)))), uptcgraph::Yellow, uAuxF::No);
                 ids[mline] = 1000 + i;
@@ -1780,7 +1788,7 @@ void PlanetInfo() {
     ep = w13.eplan[number];
     newpln = w13.newplan[number];
   }
-  uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 358);
+  uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 359);
   uVPAData::v.lplan = p;
   uVPA4::WriteNext(number);
   if ((uVPAData::v.actlist[number] & uVPAData::LockP) != uVPAData::LockP || uVPAData::v.turn != uVPAData::c.today) {
@@ -1874,6 +1882,14 @@ void PlanetInfo() {
         uptcgraph::SetColor(uAuxF::IIF((newpln & uVPAData::NP_NRace_NPop) == 0, uScreen::c.cOPInfo, uScreen::c.cPInfo));
         if (w14.Nrace != 0) {
           uptcgraph::OutTextXY(uScreen::MX0, 136, rt::PStr<255>(rt::lit("Natives  :")));
+          if (w14.owner == uVPAData::v.player) {           // 1.0.39: the way they are taxed, yellow = set for this planet
+            Bool own = false;
+            const rt::PStr<255> way = uManager::MgrWay(number, own);
+            const auto was = uptcgraph::GetColor();
+            uptcgraph::SetColor(own ? uptcgraph::Yellow : uptcgraph::LightGray);
+            uptcgraph::OutTextXY(uScreen::MX0 + 88, 136, way);
+            uptcgraph::SetColor(was);
+          }
           uptcgraph::OutTextXY(uScreen::MX0, 144, rt::cat(rt::lit(" "), rt::sv(uVPAData::c.NatRace[w14.Nrace])));
           l = 8;
           if (uScreen::c.ShowMaxPop) {
@@ -2059,6 +2075,14 @@ void PlanetInfo() {
       if ((w14.N & w14.T & w14.D & w14.M) != -1) {
         uptcgraph::SetColor(uAuxF::IIF((newpln & uVPAData::NP_NTDM_Funds) == 0, uScreen::c.cOPInfo, uScreen::c.cPInfo));
         uptcgraph::OutTextXY(uScreen::MX0, 288, rt::PStr<255>(rt::lit("Minerals: ")));
+        if (const rt::PStr<60> sd = uNuRules::SenseDelta(uVPAData::c.lock & uVPAData::LockLo); sd.len > 0) {      // 1.0.35
+          const u8 was = uptcgraph::GetColor();
+          uptcgraph::SetColor(uptcgraph::Yellow);
+          uptcgraph::SetTextStyle(uptcgraph::SmallFont, uptcgraph::HorizDir, 4);
+          uptcgraph::OutTextXY(uScreen::MX0, 277, rt::PStr<255>(rt::sv(sd)));
+          uptcgraph::SetTextStyle(uptcgraph::DefaultFont, uptcgraph::HorizDir, 1);
+          uptcgraph::SetColor(was);
+        }
         uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::NormWidth);
         i = uAuxF::IIF((w14.Nm & w14.Tm & w14.Dm & w14.Mm) != -1, uScreen::PlanNext ? uScreen::SRX : uScreen::MX0 + uScreen::P1, uScreen::MX0 + 96);
         uptcgraph::Line(uScreen::MX0 + 16, 306, i, 306);
@@ -2095,7 +2119,9 @@ void PlanetInfo() {
         uptcgraph::OutTextXY(uScreen::MX0 + 8, 160 + uAuxF::IIF(uScreen::c.ShowMaxPop, 0, 8), rt::PStr<255>(rt::lit("T")));
       }
       if (uVPAData::c.RWMode && uVPAData::v.turn == uVPAData::c.today && w14.when == uVPAData::c.today && uVPAData::c.distlock == 0 && w14.owner == uVPAData::v.player) {
+        uptcgraph::SetColor(uVPAData::OldCode(number) ? uptcgraph::Yellow : uptcgraph::White);      // 1.0.33
         uptcgraph::OutTextXY(uScreen::MX0, 112, rt::PStr<255>(rt::lit("F")));
+        uptcgraph::SetColor(uptcgraph::White);
         uptcgraph::OutTextXY(uScreen::MX0 + 24, 200, rt::PStr<255>(rt::lit("x")));
         uptcgraph::OutTextXY(uScreen::MX0, 224, rt::PStr<255>(rt::lit("M")));
         uptcgraph::OutTextXY(uScreen::MX0 + 8, 232, rt::PStr<255>(rt::lit("a")));
@@ -2320,7 +2346,7 @@ void BaseInfo() {
   if (uVPAData::v.lbase == nullptr) {
     return;
   }
-  uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 358);
+  uScreen::Clear(uScreen::MX0, 70, uScreen::SRX, 359);
   if ((uVPAData::v.actlist[number] & uVPAData::LockB) != uVPAData::LockB || uVPAData::v.turn != uVPAData::c.today) {
     uptcgraph::SetColor(uScreen::c.cActive);
   } else {

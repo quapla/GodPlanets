@@ -1,6 +1,6 @@
 # Ablauf für die Weiterentwicklung
 
-**Am Anfang jeder Sitzung zuerst lesen.** Stand: 26.12.2026, GodPlanets V1.0.31.
+**Am Anfang jeder Sitzung zuerst lesen.** Stand: 26.12.2026, GodPlanets V1.0.34.
 
 **Neue Version nur auf Ansage (seit 25.12.2026).** Meldungen und Wünsche erst sammeln, bewerten, bei Unklarheit nachfragen. Programm ändern, Version erhöhen und Paket bauen erst, wenn es ausdrücklich gesagt wird.
 

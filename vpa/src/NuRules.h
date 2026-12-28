@@ -28,6 +28,13 @@ Bool SweepShut(const uVPAData::MRec& m, Bool fighters);
 Bool ChunnelStable(const uVPAData::SRec& s, i16 x, i16 y);
 Bool HiveStays(const uVPAData::SRec& s);
 Bool IonSafe(i16 ship);
+// 1.0.32, planets.nu: what a storm of 150 MeV or more does to an own ship that is not cloaked (Stefan Reuther, ion.html).
+// when: 1 = next turn where it is, 2 = the turn after at its waypoint
+struct StormHit {
+  i32 volt = 0, shield = 0, damage = 0, crew = 0;          // damage in %, crew = men lost
+};
+Bool StormOn(i16 ship, i16 when, StormHit& h);             // false: no such storm, or it does not matter to the ship
+rt::PStr<40> StormText(i16 ship, i16 when);
 // 1.0.25, every host: does a storm drag the ship at x,y before it moves next turn?
 Bool DragOf(i16 ship, i16 x, i16 y, uVPAData::TIonDrag& d);
 // a growing storm just below 150 MeV: it gains 0 to 10 MeV a turn, in steps of 2 (204 turns of planets.nu storms).
@@ -50,10 +57,23 @@ i32 FearAt(i16 planet);
 i16 ColTemp(i16 owner, i16 climate);                      // temperature the colonists grow by
 i16 GroundKill(i16 race);
 i16 GroundDef(i16 race);
+// 1.0.32: clans that ship s drops on planet p, every host: a free planet is taken, an own one gets them, else ground combat
+// (help.planets.nu/ground-attack; survivors and ties after donovansvgap.com, cargodrop.htm)
+enum Drop : u8 { dropNone, dropOwn, dropFree, dropTaken, dropTie, dropLost, dropUnknown };
+struct Ground {
+  Drop what = dropNone;
+  i32 clans = 0;                                           // on the planet afterwards
+  i32 need = 0;                                            // clans that would have been enough
+};
+i16 MostDefense(i32 clans);
+Ground DropClans(uVPAData::PRec& p, uVPAData::BRec* b, uVPAData::SRec& s);
+// what the drop of ship comes to, after those of the ships with lower numbers.  low: with the least defense that is possible
+Ground DropResult(i16 ship, Bool low);
+rt::PStr<40> DropText(i16 ship, u8& color);
 i32 BuildClans(uVPAData::SRec& s);
 double FieldR2(i32 units, i16 web);                       // radius squared
 // do the beams of a ship of race o at x,y reach field m with u units?  Every host: the whole radius counts.
-// planets.nu: less than 5 ly from the edge, webs less than 1 ly (help.planets.nu/minefields-examples);
+// planets.nu: less than 6 ly from the edge, webs less than 1 ly (help.planets.nu/minefields-examples);
 // THost and PHost: up to the range of the game's configuration (defaults 5/0 and 10/5)
 Bool BeamsReach(i16 x, i16 y, const uVPAData::MRec& m, i32 u, i16 o);
 double MineDensity(i32 units, Bool web);                  // 1 = normal, more in dense fields (only the Robots have them)
@@ -72,6 +92,16 @@ Bool HarmonicFight(const uVPAData::SRec& own, const uVPAData::SRec& foe);
 void PlanetWarn(i16 planet, std::vector<Warn>& l);
 i16 RecyclePP(const uVPAData::SRec& s);
 void ShipWarn(i16 ship, std::vector<Warn>& l);
+// 1.0.35
+Bool GroupMoved(i16 ship, i16& x, i16& y);
+void BattleKey(const uVPAData::SRec* s, uVPAData::ShipSortRecord& r);
+i16 GiveTo(const uVPAData::fcstr& fc);
+rt::PStr<40> GiveName(const uVPAData::fcstr& fc);
+i16 CloneFull();
+extern u8 HintOff;
+double CloakOdds();                                       // percent for each ly in normal mines, cloaked
+rt::PStr<60> SenseDelta(i16 planet);                      // a foreign planet: what has changed since the report before
+rt::PStr<40> ShipHint(i16 ship, u8& color);
 void init_();
 void fini_();
 void reset_();

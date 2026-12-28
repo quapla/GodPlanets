@@ -3,6 +3,9 @@
 #include "gp_screen.h"
 #include "gp_os.h"
 #include <deque>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 #include <chrono>
 #include <thread>
 #include <atomic>
@@ -18,7 +21,11 @@ void wheel(int d) { std::lock_guard<std::mutex> g(qm); mice.push_back({0, 0, 0, 
 bool warp(int& x, int& y) { std::lock_guard<std::mutex> g(qm); x = wx; y = wy; wx = wy = -1; return x >= 0; } int tone() { return tonehz; } void stop() { stopping = 1; }
 void out(const char* p, size_t n) { std::lock_guard<std::mutex> g(qm); outbuf.append(p, n); } std::string take() { std::lock_guard<std::mutex> g(qm); std::string s; s.swap(outbuf); return s; }
 static void chk() { if (stopping == 1) { stopping = 2; rt::halt(0); } }
+#ifdef __EMSCRIPTEN__   // no second thread in the browser: waiting gives the time back to the page
+void sleep(double ms) { chk(); emscripten_sleep((unsigned)std::max(0.0, ms)); chk(); }
+#else
 void sleep(double ms) { auto e = std::chrono::steady_clock::now() + std::chrono::duration<double, std::milli>(ms); do { chk(); auto l = e - std::chrono::steady_clock::now(); if (l <= l.zero()) break; std::this_thread::sleep_for(std::min<std::chrono::duration<double, std::milli>>(l, std::chrono::milliseconds(20))); } while (stopping != 2); }
+#endif
 int inkey() { // console input: a line is typed with echo
   static std::string line; static size_t at; if (at < line.size()) return (u8)line[at++]; line.clear(); at = 0; for (;;) { int k = uGPHost::HostKey(); if (k < 0) { sleep(5); if (stopping == 2) return -1; continue; } if (k == 13) { out("\r\n", 2); line += '\r'; break; } if (k == 8) { if (line.size()) { line.pop_back(); out("\b \b", 3); } } else if (k >= 32 && k < 256) { char c = (char)k; line += c; out(&c, 1); } } return (u8)line[at++]; }
 }

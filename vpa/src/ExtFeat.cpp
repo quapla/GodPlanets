@@ -18,6 +18,9 @@
 // * separately.
 // *
 // *******************************************************************
+#include <cmath>
+#include <cstdio>
+#include <cstring>
 #include "ExtFeat.h"
 #include "AuxF.h"
 #include "Building.h"
@@ -268,7 +271,7 @@ void IonFcGetCenters(uVPAData::IRec* ion, i16 turns, uExtFeat::IonFcCenters& c_)
 void IonFcDraw(uVPAData::IRec* ion, i16 turns, u8 col);
 void IonForecastHost();
 void SetIonStormColors();
-void EscapeShip(Bool special);
+void EscapeShip();
 void IonFixShip();
 void IonStormWayPoint();
 void CalcShipCosts(i16 hull, i16 engine, i16 nBeam, i16 beam, i16 nTorp, i16 torp, i32& t, i32& d, i32& m, i32& c_);
@@ -1757,6 +1760,9 @@ i32 NativeGrowth(uVPAData::PRec* p, i16 num) {
           g = (double)temp / 100.0 * ((double)current / 25.0) * rt::fdiv(5.0, (double)(w12.Ntax + 5));
         } else {
           g = rt::sin_(3.14 * ((double)(100 - temp) / 100.0)) * ((double)current / 25.0) * rt::fdiv(5.0, (double)(w12.Ntax + 5));
+        }
+        if (current > 66000 && (uVPAData::v.Addon.NU || !uVPAData::c.PHOST)) {
+          g = g / 2.0;                                     // 1.0.37: as for the clans and as the line below Happy says; a real turn showed it
         }
         current = current + rt::round_(g);
       }
@@ -5077,6 +5083,82 @@ Bool HasNote(i16 item) {
   return HasNote_r;
 }
 
+// 1.0.36: the notes of the AI stand at the bottom of a note under a line of their own.  They belong to one turn: later turns
+// see the note without them.  Own lines are never touched.
+static constexpr rt::SV AiLine = rt::lit("------ AI ------");
+static i16 AiStart(const uExtFeat::Note* n) {
+  for (i16 i = 1; n != nullptr && i <= n->lines && i <= uExtFeat::NoteLines; i++) {
+    if (rt::cmp(rt::sv(n->text[i]), AiLine) == 0) {
+      return i;
+    }
+  }
+  return 0;
+}
+static uExtFeat::Note* OwnPart(i16 item) {                 // a new note with the own lines
+  const uExtFeat::Note* o = uExtFeat::GetNote(item, uVPAData::c.today);
+  uExtFeat::Note* n = uExtFeat::CreateNote(item);
+  const i16 a = AiStart(o);
+  for (i16 i = 1; o != nullptr && i <= o->lines && i <= uExtFeat::NoteLines && (a == 0 || i < a); i++) {
+    rt::sassign(n->text[i], rt::sv(o->text[i]));
+  }
+  return n;
+}
+void DropAiNotes() {
+  for (i16 k = 1; k <= uVPAData::NUM_SHIPS; k++) {
+    for (const i16 item : {(i16)(k | uVPAData::LockS), (i16)(k | uVPAData::LockP)}) {
+      if ((item == (i16)(k | uVPAData::LockS) || k <= uVPAData::NUM_PLANETS) && AiStart(uExtFeat::GetNote(item, uVPAData::c.today)) != 0) {
+        uExtFeat::SetNote(OwnPart(item), uVPAData::c.today);
+      }
+    }
+  }
+}
+void SetAiNote(i16 item, const std::string& text) {
+  std::vector<std::string> l;
+  std::string cur;
+  for (size_t i = 0; i < text.size();) {
+    size_t e = text.find(' ', i);
+    e = e == std::string::npos ? text.size() : e;
+    std::string w = text.substr(i, e - i);
+    i = e + 1;
+    while (!w.empty()) {
+      if (cur.size() + (cur.empty() ? 0 : 1) + w.size() <= (size_t)uExtFeat::NoteCols) {
+        cur += (cur.empty() ? "" : " ") + w;
+        w.clear();
+      } else if (cur.empty()) {
+        l.push_back(w.substr(0, uExtFeat::NoteCols));
+        w = w.substr(uExtFeat::NoteCols);
+      } else {
+        l.push_back(cur);
+        cur.clear();
+      }
+    }
+  }
+  if (!cur.empty()) {
+    l.push_back(cur);
+  }
+  uExtFeat::Note* n = OwnPart(item);
+  i16 own = uExtFeat::NoteLines;
+  while (own > 0 && uStrF::RLen(rt::PStr<255>(rt::sv(n->text[own]))) == 0) {
+    --own;
+  }
+  const i16 room = uExtFeat::NoteLines - own - 1;
+  if (room < 1 || l.empty()) {
+    rt::freemem((void*)n);
+    return;
+  }
+  if ((i16)l.size() > room) {
+    l.resize(room);
+    l.back() = l.back().substr(0, uExtFeat::NoteCols - 2) + "..";
+  }
+  i16 y = uExtFeat::NoteLines - (i16)l.size();
+  rt::sassign(n->text[y], AiLine);
+  for (const std::string& s : l) {
+    const std::string r = std::string(uExtFeat::NoteCols - s.size(), ' ') + s;
+    rt::sassign(n->text[++y], rt::SV(r.data(), (i32)r.size()));
+  }
+  uExtFeat::SetNote(n, uVPAData::c.today);
+}
+
 void DrawNoteIcon(i16 x, i16 y, u8 c_) {
   uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::NormWidth);
   uptcgraph::SetWriteMode(uptcgraph::NormalPut);
@@ -5109,7 +5191,7 @@ void ClearNoteArea() {
 void WriteLine(u8 y, rt::PStr<40> s) {
   u16 sx;
   u16 sy;
-  sx = 504;
+  sx = uScreen::MX0 + 8;                                   // 1.0.36: was 504, beside the frame on a wide screen
   sy = (uExtFeat::NoteY + y - 1) * uExtFeat::NoteLineHeight;
   uptcgraph::SetFillStyle(uptcgraph::SolidFill, uptcgraph::Black);
   uptcgraph::Bar(sx, sy, sx + 128 - 1, sy + uExtFeat::NoteLineHeight - 1);
@@ -5149,7 +5231,7 @@ struct EditNote_F {
     uptcgraph::SetWriteMode(uptcgraph::XORPut);
     uptcgraph::SetColor(uScreen::c.cMsg);
     uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::NormWidth);
-    uptcgraph::Rectangle((uExtFeat::NoteX + x - 1) * 8, (uExtFeat::NoteY + y) * uExtFeat::NoteLineHeight - 2, (uExtFeat::NoteX + x - 1) * 8 + 7, (uExtFeat::NoteY + y) * uExtFeat::NoteLineHeight - 1);
+    uptcgraph::Rectangle(uScreen::MX0 + x * 8, (uExtFeat::NoteY + y) * uExtFeat::NoteLineHeight - 2, uScreen::MX0 + x * 8 + 7, (uExtFeat::NoteY + y) * uExtFeat::NoteLineHeight - 1);
     uptcgraph::SetWriteMode(uptcgraph::NormalPut);
     cur = !cur;
   }
@@ -5922,7 +6004,6 @@ void SetIonStormColors() {
 
 // 4.1.84: warp before Alt-Shift-E, plus 1
 struct EscapeShip_F {
-  Bool special;
   i16 n;
   i16 ox;
   i16 oy;
@@ -5992,34 +6073,15 @@ struct EscapeShip_F {
     uVPAData::EscDY = dragged ? drag.dy : 0;
     const i16 bx = hs->x + uVPAData::EscDX, by = hs->y + uVPAData::EscDY;
     // 4.1.46: all escape points around the ship for its warp (warp 0: 9)
-    w = rt::nn(hs)->warp;
-    if (w < 1 || w > 9) {
-      w = 9;
-    }
-    if (special) {
-      w = 9;
-    }
-    // 4.1.84
-    if (special && !uVPAData::c.Gravity) {
-      Say(rt::PStr<255>(rt::lit("Escape: no warp wells in this game")), rt::PStr<255>(rt::lit("")));
-      return;
-    }
-    if (special) {
-      uVPAData::EscSpecial(n);
-    } else {
-      uVPAData::EscCompute(n, w);
-    }
-    if (special && uVPAData::v.EscN == 0) {
-      Say(rt::PStr<255>(rt::lit("Escape: from here no point with a planet that only you reach")), rt::PStr<255>(rt::lit("Warp 9 now and in the next turn; Alt-E shows all points")));
-      return;
-    }
+    w = 9;                                                 // 1.0.34: an interceptor would come with warp 9, too
+    uVPAData::EscAll(n);
     if (uVPAData::v.EscN == 0) {
       Say(rt::cat(rt::lit("Escape: no escape point at warp "), rt::sv(uStrF::NStr0(w))), rt::PStr<255>(rt::lit("")));
       return;
     }
     k = 1;
-    if (rt::nn(hs)->wx != 0 || rt::nn(hs)->wy != 0) {
-      // start: the one in the direction set now
+    if (uVPAData::EscInfo(1).kind == 0 && (rt::nn(hs)->wx != 0 || rt::nn(hs)->wy != 0)) {
+      // start: the first green or red one, else the one in the direction set now
       a0 = uVPAData::EscAngle(rt::nn(hs)->wx, rt::nn(hs)->wy);
       best = 99.0;
       for (rt::Up f55(i, 1, uVPAData::v.EscN); f55.go; f55.next()) {
@@ -6037,18 +6099,23 @@ struct EscapeShip_F {
       uVPA2::DrawMap(uAuxF::Yes);
       uptcgraph::SetViewPort(0, 0, uScreen::SMX, 479, uptcgraph::ClipOn);
       uScreen::Abs2Scr(bx, by, sx, sy);
-      uptcgraph::SetColor(uptcgraph::Yellow);
-      for (rt::Up f56(i, 1, uVPAData::v.EscN); f56.go; f56.next()) {
+      for (i = uVPAData::v.EscN; i >= 1; i--) {            // 1.0.34: green over red over yellow
         if (uScreen::Abs2Scr(bx + uVPAData::v.EscX[i], by + uVPAData::v.EscY[i], x2, y2)) {
-          uptcgraph::Line(x2 - 2, y2, x2 + 2, y2);
-          uptcgraph::Line(x2, y2 - 2, x2, y2 + 2);
+          const i16 kd = uVPAData::EscInfo(i).kind;
+          uptcgraph::SetWriteMode(0);
+          uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::NormWidth);
+          uptcgraph::SetColor(kd == 1 ? uptcgraph::LightGreen : kd == 2 ? uptcgraph::LightRed : uptcgraph::Yellow);
+          const i16 z = kd > 0 ? 4 : 2;                    // the few good ones are larger
+          uptcgraph::Line(x2 - z, y2, x2 + z, y2);
+          uptcgraph::Line(x2, y2 - z, x2, y2 + z);
         }
       }
       uScreen::Abs2Scr(bx + uVPAData::v.EscX[k], by + uVPAData::v.EscY[k], x2, y2);
       uptcgraph::SetColor(uptcgraph::White);
       uptcgraph::SetLineStyle(uptcgraph::DottedLn, 0, uptcgraph::NormWidth);
       uptcgraph::Line(sx, sy, x2, y2);
-      if (special) {
+      const uVPAData::EscMore& em = uVPAData::EscInfo(k);
+      if (em.kind > 0) {
         // 4.1.84: the way of the next turn
         {
           auto& w37 = (*rt::nn(rt::nn(uVPAData::v.TTurn)->data));
@@ -6071,21 +6138,44 @@ struct EscapeShip_F {
       uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::NormWidth);
       uptcgraph::Circle(x2, y2, 4);
       uptcgraph::SetViewPort(0, 0, uptcgraph::GetMaxX(), uptcgraph::GetMaxY(), uptcgraph::ClipOn);
-      rt::sassign(m, rt::cat(rt::lit("Escape "), rt::sv(uStrF::NStr0(k)), rt::lit("/"), rt::sv(uStrF::NStr0(uVPAData::v.EscN)), rt::lit(" warp "), rt::sv(uStrF::NStr0(w)), rt::lit(": ends "), rt::sv(uStrF::NStr0(bx + uVPAData::v.EscX[k])), rt::lit(","), rt::sv(uStrF::NStr0(by + uVPAData::v.EscY[k])), rt::lit(" ("), rt::sv(uStrF::NStr0(rt::round_((double)rt::sqrt_(1.0f * (float)uVPAData::v.EscX[k] * (float)uVPAData::v.EscX[k] + 1.0f * (float)uVPAData::v.EscY[k] * (float)uVPAData::v.EscY[k])))), rt::lit(" ly)")));
-      if (special) {
-        rt::sassign(m, rt::cat(rt::lit("Escape "), rt::sv(uStrF::NStr0(k)), rt::lit("/"), rt::sv(uStrF::NStr0(uVPAData::v.EscN)), rt::lit(" warp 9: "), rt::sv(uStrF::NStr0(bx + uVPAData::v.EscX[k])), rt::lit(","), rt::sv(uStrF::NStr0(by + uVPAData::v.EscY[k])), rt::lit(", next turn "), rt::sv(rt::copy(rt::sv(uVPAData::PlName(uVPAData::v.EscPl[k], uAuxF::Yes)), 1, 24))));
+      {
+        char t[120];
+        snprintf(t, sizeof t, "Escape %d/%d: ends %d,%d (%.1f ly)", (int)k, (int)uVPAData::v.EscN, bx + uVPAData::v.EscX[k], by + uVPAData::v.EscY[k], std::hypot((double)uVPAData::v.EscX[k], (double)uVPAData::v.EscY[k]));
+        rt::sassign(m, rt::SV(t, (i32)strlen(t)));
       }
-      if (!special && (rt::nn(hs)->fuel < 25 || uVPAData::v.Hulls[rt::nn(hs)->hull].engines < 2)) {
+      if (em.kind > 0) {                                   // 1.0.34
+        const double d = std::hypot((double)uVPAData::v.EscX[k], (double)uVPAData::v.EscY[k]);
+        char t[200], pn[40];
+        const rt::PStr<255> name(rt::sv(rt::copy(rt::sv(uVPAData::PlName(em.planet, uAuxF::Yes)), 1, 24)));
+        snprintf(pn, sizeof pn, "%.*s", (int)name.len, (const char*)&name.s[0]);
+        if (em.kind == 1) {
+          snprintf(t, sizeof t, "Escape %d/%d: %s in this turn, %.1f ly", (int)k, (int)uVPAData::v.EscN, pn, d);
+        } else {
+          snprintf(t, sizeof t, "Escape %d/%d: %d,%d, next turn to %d,%d %.1f ly %s", (int)k, (int)uVPAData::v.EscN, bx + uVPAData::v.EscX[k], by + uVPAData::v.EscY[k], (int)em.nx, (int)em.ny, em.nd, pn);
+        }
+        rt::sassign(m, rt::SV(t, (i32)strlen(t)));
+      }
+      if (em.kind != 2 && (rt::nn(hs)->fuel < 25 || uVPAData::v.Hulls[rt::nn(hs)->hull].engines < 2)) {
         rt::sassign(m, rt::cat(rt::sv(m), rt::lit(" no tow break")));
+      }
+      {
+        uVPAData::SRec c = *hs;                            // 1.0.34: enough fuel for the first jump?
+        c.warp = 9;
+        c.wx = uVPAData::v.EscWX[k];
+        c.wy = uVPAData::v.EscWY[k];
+        uVPAData::CalcMove(c, uVPAData::StdTowPtr(c), uAuxF::No);
+        if (c.fuel < 0) {
+          rt::sassign(m, rt::cat(rt::sv(m), rt::lit(" NO FUEL")));
+        }
       }
       if (dragged) {
         rt::sassign(m, rt::cat(rt::sv(m), rt::lit(", ion "), rt::sv(uStrF::NStr0(drag.prob)), rt::lit("%")));
       }
-      Say(rt::PStr<255>(rt::sv(m)), rt::PStr<255>(rt::lit("<- -> choose  Tab/wheel zoom  Ctrl-Enter set  Esc")));
+      Say(rt::PStr<255>(rt::sv(m)), rt::PStr<255>(rt::lit("Green: planet now, red: next turn. <- -> choose, Ctrl-Enter set, Esc")));
       uMouse::c.ClickKeys = uAuxF::Yes;
       // 4.1.72: zoom and clicks as in the sweep chooser
       uMouse::c.WheelZoom = uAuxF::Yes;
-      kk = uKeyboard::ReadKey();
+      kk = uVPA2::ChooserKey();                            // 1.0.34: zoom and move the map as always
       uMouse::c.WheelZoom = uAuxF::No;
       uMouse::c.ClickKeys = uAuxF::No;
       if (kk == 64768) {
@@ -6144,6 +6234,7 @@ struct EscapeShip_F {
       }
       }
     } while (!((kk == 13 || kk == 10) || kk == 27));
+    uVPA2::ChooserEnd();
     if (kk == 13 || kk == 10) {
       if (uVPAData::c.distlock != 0) {
         uVPAData::c.distlock = 0;
@@ -6157,7 +6248,7 @@ struct EscapeShip_F {
       // the old waypoint is kept for Alt-E
       rt::nn(hs)->wx = uVPAData::v.EscWX[k];
       rt::nn(hs)->wy = uVPAData::v.EscWY[k];
-      if (special) {
+      if (rt::nn(hs)->warp != 9) {
         uExtFeat::pv.EscWas[n] = rt::nn(hs)->warp + 1;
         rt::nn(hs)->warp = 9;
       }
@@ -6175,8 +6266,8 @@ struct EscapeShip_F {
     uScreen::c.ForceKey = 13;
   }
 };
-void EscapeShip(Bool special) {
-  EscapeShip_F f_{special};
+void EscapeShip() {
+  EscapeShip_F f_{};
   f_.run();
 }
 
@@ -7426,16 +7517,11 @@ void ExtFeatKeyHook(u16 ch) {
     uExtFeat::IonStormWayPoint();
     break;
   }
-  // ~_e
-  case 61440: {
-    uExtFeat::EscapeShip(uAuxF::Yes);
-    break;
-  }
-  // 4.1.84: Alt-Shift-E
+  // 1.0.34: Alt-Shift-E is gone, its points are red ones of Alt-E
   // ~e
   case 4608: {
     if (!uVPA2::WebAltE()) {
-      uExtFeat::EscapeShip(uAuxF::No);
+      uExtFeat::EscapeShip();
     }
     break;
   }

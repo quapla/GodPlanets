@@ -247,6 +247,30 @@ def foreign(p):
 scenario("foreign ship", prep + [("edit", foreign), (C, "maketurn1")])
 
 # ---- host, activity, players --------------------------------------------------------
+
+# 1.0.32: a ship renamed in VPA64 with more than 20 letters
+def long_name(p):
+    f = "%s/ship%d.dat" % (p, R)
+    b = bytearray(open(f, "rb").read())
+    b[2 + 45:2 + 65] = b"The long name of my "
+    open(f, "wb").write(b)
+    i = struct.unpack_from("<H", b, 2)[0]
+    open("%s/VPA64NAM%d.INI" % (p, R), "wb").write(b"turn = %d\r\n%d = The long name of my little one\r\n" % (d["rst"]["settings"]["turn"], i))
+
+
+scenario("long ship name", prep + [("edit", long_name), (C, "maketurn1")])
+
+dexp = json.loads(json.dumps(d))
+dexp["rst"]["ships"][0]["experience"] = 120
+scenario("ship experience", [("put", "c2nu.ini", ini()), ("put", "c2rst.txt", dumps(dexp)), (C, "unpack2")])
+
+# 1.0.35: a sphere that is no square: VPA64 has one size, so no wrapping
+dsph = json.loads(json.dumps(d))
+dsph["rst"]["settings"].update(sphere=True, mapwidth=2000, mapheight=1500)
+scenario("sphere not square", [("put", "c2nu.ini", ini()), ("put", "c2rst.txt", dumps(dsph)), (C, "unpack2")])
+dsph["rst"]["settings"].update(mapheight=2000)
+scenario("sphere square", [("put", "c2nu.ini", ini()), ("put", "c2rst.txt", dumps(dsph)), (C, "unpack2")])
+
 scenario("host", [
     ("put", "c2nu.ini", ini(extra="playerid=3\ncookie_sid=1\ncookie_a=b\n")), ("web", "game_turnready", b'{"success":true}'), ("web", "game_runhost", b'{"success":true}'), (C, "ready"), (C, "runhost"),
     ("web", "game_runhost", b'{"success":false,"error":"x"}'), (C, "runhost"), ("web", "game_turnready", b'{}'), (C, "runhost"), (C, "ready"),
@@ -277,7 +301,13 @@ steps = [("put", "c2nu.ini", ini()), ("put", "c2rst.txt", dumps(pd))]
 for i, (co, tu, mi, la) in enumerate([(80, 5000, 10, ago(0)), (0, 100, 30, ago(2)), (999, 1000, 30, ago(8)), (230, 300, 0, ago(100)), (239, 0, 0, "0001-01-01T00:00:00"), (227, 2999, 149, None), (13, 999, 20, "2099-01-01"), (243, 3000, 0, ago(3))], 1):
     steps += [("web", "account_loadprofile.%d" % i, prof(i, co, tu, mi, la)), ("web", "account_history.%d" % i, hist(i, pd["rst"]["players"][i - 1]["raceid"], i * 4))]
 steps += [("web", "account_loadprofile.9", b'{"success":false}'), ("web", "account_loadprofile.10", b"<broken")]
+# 1.0.35: who came and went, the games of every pair, and the turns two players had together
+evs = lambda *l: dumps(dict(success=True, events=[dict(id=i, turn=t, eventtype=k, playerid=p, accountid=a, description=d) for i, (t, k, p, a, d) in enumerate(l)][::-1]))
+events = [("web", "game_loadevents", evs((1, 2, 0, 0, "Game started"), (1, 3, 1, 1, "Spieler ö0 has joined the game in slot 1 as The Feds."), (1, 3, 2, 77, "Looked in has joined the game in slot 2 as The Lizards."), (1, 8, 2, 77, "Looked in has resigned from slot 2."),
+                                          (1, 3, 2, 78, "Old Hand has joined the game in slot 2 as The Lizards."), (6, 10, 2, 78, "Old Hand has been dropped from slot 2."), (7, 3, 2, 2, "Spieler ö1 has joined the game in slot 2."), (9, 7, 4, 0, "dead"))),
+          ("web", "account_history.9", hist(3, 2, 16))]
 scenario("players", steps + [(C, "players")])
+scenario("player pairs", steps + events + [(C, "players"), (C, "together", "10", "3"), (C, "together", "3", "10"), (C, "together", "10", "x1"), (C, "together", "1", "99"), (C, "together", "1")])
 
 # ---- 0.4.45: a race that plays more than once: chat, message file, enemy, profiles -----------
 for n, k in [c for c in CASES if c[0].startswith("slots")]:

@@ -115,6 +115,7 @@ Don't worry – you can't break anything, and everything important is here.
   mouse helps on the map.
 - For **Android** (phone or tablet, 64 bit) there is a **test version**, a proof of concept: VPA is made for a keyboard
   and a big screen. See [Android](#android-test-version).
+- **In the browser** there is a **test version** too, for a turn on the road. See [Browser](#browser-test-version).
 - There is no version for **iPhone, iPad, Mac and Steam** yet; it is possible if there is demand.
 - Your **planets.nu user name and password**, and the **number** of the
   game.
@@ -210,6 +211,12 @@ the Play Store. A hardware keyboard helps a lot.
 - With the access to all files your games lie in the folder `GodPlanets` next to `Download`.
 - **Export** and **Import** take a game from the PC to the phone and back. Play a game on one device at a time.
 
+#### Browser (test version)
+
+Unpack `GodPlanets-…-Web-POC.zip` and start `start.bat` (Windows) or `./start.sh` (Linux, needs Python 3). The browser opens
+`http://localhost:8070/`. The folder can lie on a web server with https as well. How it goes is in its `README.txt`.
+Enter your planets.nu password only on a page that you trust.
+
 **New version:** close GodPlanets completely, then unpack `GodPlanets-…-Windows-Update.zip` over the folder; on Linux
 take the `tar.gz` again. The update holds only what changed since the release before; if you skipped one, take the big
 ZIP. Games and settings are kept. If you changed `vpa64/FCODES.TXT` yourself, save it first, it is replaced.
@@ -255,8 +262,26 @@ steps one by one: **1 · Fetch turn**. The suite makes a backup first and tells 
 ### 6. Planets
 
 VPA itself sets taxes, buildings and friendly codes at the start of every new turn. `Alt-R` shows what was set
-and why, and holds the rules. `K` sets values of your own for a planet or leaves it to you, `T` gives it tax rules of
-its own, `A` switches the whole game to manual. Everything can be changed by hand afterwards.
+and why, and holds the rules. `K` opens the same window there and at the planet: buildings, taxes and way to tax of
+this planet, or all of it by hand. `A` switches the whole game to manual. Everything can be changed by hand afterwards.
+
+In `Alt+R` `Enter` goes to the chosen planet on the map, `Alt+R` brings you back to the same place. `S` saves and applies all
+green ticks, `Esc` leaves the page. `P`, `N`, `C`, `B` and `o` change
+between the planets and the rules for natives, colonists, buildings and codes.
+
+The column **Way** says for each planet how it is taxed, and so does the planet screen behind `Natives`:
+
+| Shown | Meaning |
+|---|---|
+| `growth+` | No tax until the happiness would reach 100, then a high one once. In between the natives grow at full rate. |
+| `growth` | Like `growth+`, but waits until 100 is reached. |
+| `max MC` | The most money over the next turns, with a tax in every turn if possible. |
+| `MC now` | As much as possible at once. |
+
+White or gray means automatic: the way of the rules, normally `growth+`. If clans are missing there to collect the tax, it stays
+so, and the box says how many to send, such as `send 3208 clans more`. VPA takes `max MC` only where growing does not pay: in
+desert and arctic if too few clans can live there, under a government below 80 %, with less than 1000K natives, or when they no
+longer grow. The box gives the reason, page `N` holds the limits. With `K` you set the way for one planet. It is yellow then and stays until you set it back to `automatic` there. `Tab` changes between natives and colonists.
 
 ### 7. Play
 
@@ -347,6 +372,64 @@ files with the Windows default program or with `HelpViewer=` in `[Global]`. The
 suite sets `Defaults=1` as soon as you change the list; it then applies exactly
 as it stands. Without this line the suite shows its six defaults and your own
 entries (including those of `VPA64HELP.INI` or `VPAHELP.INI`).
+
+The suite shows `.md` and `.txt` files itself, with contents, search and jumps. The tick **internal** at the entry turns
+that off; the line in the file then ends with `|extern`. In the menu an entry without a mark opens in the suite,
+**(external)** in another program and **(web)** in the browser.
+
+### AI check in the suite
+
+The button **AI check** at the game turns the saved turn into a text for an AI: the turn data as VPA64 works them out, the
+rules of your game, instructions and the tips that fit. The suite sends nothing by itself.
+
+1. **Copy the text**, paste it into the chat of the AI and send it. With **Open the AI in the browser at once** the site
+   opens, too.
+2. Copy the whole answer or download it as `.md`. Leave the window open: after the click the suite watches the clipboard, the
+   download folder and the folder of your last answer.
+3. VPA64 tries the proposals on a copy. What does not work is shown: **Copy a correction** gives the mistakes back to the AI,
+   **Take it anyway** takes the answer as it is.
+4. The answer goes into the game as `KI_<player>_<turn>.md`. The suite then moves the file it read in the
+   download folder to the trash. If ticked, VPA64 starts next, as with **Play and upload**. Otherwise the report opens.
+
+The text holds no messages and no names of players. **Look at the turn data** shows what goes along. It also lies in the folder
+`KI` of the suite, never in that of a game. Whether an AI is allowed in your game is up to the host. For instructions of your
+own put a `KI-WISSEN.md` into the main folder; it replaces the one supplied.
+
+### Analysis of a turn by an AI in VPA64
+
+VPA64 reads an analysis of the current turn when a file `*.md` with the block `[VPA64KI]` is in the folder of the game. The
+text above the block is free; you can read it in the suite. VPA64 makes three things of it:
+
+- **Markers** on the map: a cross for information, the sign that looks like Bluetooth for tasks, with a short text at the
+  lower right.
+- **A note** at the ship or planet (`Ctrl+N`), below the line `AI`. Your own lines above it stay.
+- **Proposals** in `Alt+S`: look, tick them with the space bar, take them over with `T`. VPA64 changes nothing by itself.
+
+A new analysis replaces the old markers and notes of the AI; your own ones are never touched. In the next turn they are
+gone; `-` shows them in the old turn. When you change a marker of the AI, it is yours.
+
+```
+[VPA64KI]
+Format=1
+Turn=16
+Player=5
+
+[1]
+Object=Ship 12
+Type=Task
+Marker=too little fuel
+Note=Does not reach its target. Load fuel first.
+Neutronium=100 ; old=20
+Warp=8 ; old=9
+Reason=does not arrive otherwise
+```
+
+- `Object`: `Ship` or `Planet` with its number. `Type`: `Task` or `Information`. `Marker`: up to 19 characters.
+- Ship: `Dest=x,y`, `Warp`, `Mission` (number or name, for Tow and Intercept `7,25`), `Enemy`, `FCode`, `Neutronium`,
+  `Tritanium`, `Duranium`, `Molybdenum`, `Supplies`, `Clans`, `MC`, `Torpedoes`, `Fighters`. Cargo is the amount on board
+  afterwards.
+- Planet: `FCode`, `Mines`, `Factories`, `Defense` (number afterwards), `NativeTax`, `ColonistTax`, `Starbase=1`.
+- `old` is the value the AI started from. If it is another one now, VPA64 refuses the proposal.
 
 ---
 
@@ -442,6 +525,153 @@ The ZIP backups in `<game>\ARCH` are complete, i.e. including `c2nu.ini` or
 
 Newest first. From V1.0.0 on GodPlanets has its own versions; below them follows the history of VPA64, 4.1.85 to 4.0.0.
 
+### GodPlanets V1.0.41
+
+- **In the browser (test version, proof of concept):** a package of its own, `GodPlanets-1.0.41-Web-POC.zip`. Log in at
+  planets.nu, choose a game, play it with VPA64, send the turn; with import and export for the road, for THost and PHost too.
+  Starts with `start.bat` on Windows and `start.sh` on Linux, or lies on a web server. More in `README.txt` in the package.
+- **Decloaked (every host):** when a tachyon field has found your cloaked ship in this turn, the ship shows
+  `Decloaked by Loki` in yellow below `Enemy`.
+- **Mine sweeper without fuel (every host):** it does not look for mines, so old fields near it stay on the map. VPA64 used
+  to delete them because there was no report. Model: Pablo (promano), VPA-Linux.
+- **Mines against mines (PHost):** what explodes against another field is taken off the field. Destroyed fields used to
+  stay in full size. Model: Pablo (promano), VPA-Linux.
+
+### GodPlanets V1.0.40
+
+- **Alt+R, keys:** `Enter` goes to the planet on the map, `S` saves and applies. What you change at the planet is kept when you
+  come back with `Alt+R`.
+- **Alt+R, pages by letter:** `P`, `N`, `C`, `B` and `o` instead of 1 to 5, the letter is bright. The digits still work.
+- **F1 in Alt+R:** every page has a help page of its own with all keys, all rules and the logic behind them. At the bottom `P`,
+  `N`, `C`, `B` and `o` lead to the other pages, `K` to the window of one planet.
+- **Back to automatic:** on a planet with `h` the line of keys says `Space automatic`. Then `S`.
+
+### GodPlanets V1.0.39
+
+- **Alt+R, way to tax per planet:** the new column `Way` shows `growth+`, `growth`, `max MC` or `MC now`; at the planet it
+  stands behind `Natives`. Gray or white is automatic, yellow was set by you and stays.
+- **One window for all, `K`:** in `Alt+R` and at the planet `K` opens the same window with buildings, taxes and way to tax. `G`
+  is gone, `T` (more tax rules) is in that window now.
+- **growth+** taxes in the turn in which the happiness would reach 100. It used to wait until it would go over it. If clans
+  are missing to collect the tax, the box says how many to send.
+- **Automatic `max MC`** only where growing does not pay: desert and arctic, government below 80 %, less than 1000K natives, or
+  no growth left. Page 2 holds the limits.
+- **Display:** after `Alt+R` or `Alt+S` and `Esc` the planet or ship at the right is shown in full again.
+- **AI check:** the answer that was read goes from the download folder to the trash once it is in the game.
+
+### GodPlanets V1.0.38
+
+- **AI check (suite, new button):** gives your turn as text to an AI of your choice and takes its analysis, see "AI check in
+  the suite". No token is needed, you use the chat of the AI.
+- **Taxes and rates (planets.nu):** VPA64 minds which advantages of your race are switched off in the game. Without "200%
+  Taxing" the host pays the Federation the single rate only; VPA64 used to show twice as much. The same goes for mining,
+  ground combat, free fighters, mine laying and Quantum Torpedos.
+- **Start:** a message that fits no rule no longer stops VPA64 with "Bad line number". It happened with a Sensor Sweep at a
+  wormhole.
+
+### GodPlanets V1.0.37
+
+- **Check page, `Alt+S`, top:** "execute last simulation T…" lists only planned orders that can be carried out now. The order
+  comes first, then in brackets what turned out differently.
+- **Check page, bottom (new):** the last turn is simulated with the orders you gave and compared with what the host sent. The
+  columns hold only the differences: plus green, minus red, one or two units dark. A planet counts together with your ships
+  there, so moving cargo and building do not show. Mine fields, ion storms and foreign ships that left their course follow.
+  This also helps to find mistakes of the simulation.
+- **Growth of natives:** above 66,000 clans they grow only half as fast. Simulation and preview showed twice as much on
+  planets.nu and THost; the new comparison brought it to light.
+
+### GodPlanets V1.0.36
+
+- **Check page, `Alt+S`:** three parts now: differences to the plan of the simulation, proposals of an AI, changes since the
+  last turn. Each lists ships, then planets, by number. Lines with `[x]` say what was planned. The page uses the whole width.
+- **Check page, new ships:** a ship built in the simulation is matched with the real one. It used to be shown as `lost`.
+- **Analysis by an AI:** VPA64 reads it from a file and shows it as markers, notes and proposals, see "Analysis of a turn by
+  an AI in VPA64".
+- **Simulation, Mine Sweep:** your ships sweep in the simulation too, in the Campaign also starbases with that order. Foreign
+  fields decay only once per turn, and `Alt+E` finds them in simulated turns.
+- **Map:** layers such as ion storms (`Shift+I`) vanish completely when switched off.
+- **Hint at the ship** (e.g. `CLOAK + enemy: fights`): it stands below `Enemy` and is no longer cut off. Without an enemy it
+  goes at once.
+- **Notes on a wide screen:** the text is inside its frame again.
+- **Help files:** your own `.md` and `.txt` files open in the suite, other targets are marked. Links in the guides that lead
+  to the browser carry "(Web)".
+- **Tips and tricks:** revised. A tip without a mark holds for every host. New: debris disks and planetoids. Corrected: mines
+  are laid and swept before the movement.
+
+### GodPlanets V1.0.35
+
+- **Tips and tricks** (suite, **Help files**): in a new order: general, planets, bases, ships, combat, mines, codes,
+  scouting, diplomacy and all twelve races. More than 80 tips are new. A menu at the top jumps to each topic.
+- **Friendly Codes** (suite, **Help files**): all codes with explanations, separately for all hosts, planets.nu, PHost,
+  THost and the races, with the same menu.
+- **Mines (planets.nu):** your own ship shows `Mines`: how many light years of this turn go through foreign fields, and how
+  likely a hit is, red if it would be deadly. Measuring with the space bar shows the chance for each warp. Cloaked ships
+  are counted with 1 % per light year, as measured in real games.
+- **Laying and sweeping mines (planets.nu):** the preview enlarges only the field whose middle is closest, otherwise there
+  is a new one. Sweeping reaches up to just under 6 light years from the edge. With a Command Ship (Campaign) mines are
+  laid and swept at the new place.
+- **Giving a ship away (planets.nu):** the name of the player stands behind `gsX`, also in the list with `?`. A hint reminds
+  you that the receiver needs a clan on board.
+- **Common mistakes, `Shift+F11`:** new are plundering or a ground attack on your own and allied planets, towing an empty
+  foreign ship to a planet with `NUK`, robbing in a protofield, cloaking with a primary enemy, and cloning at the ship
+  limit of the game. Each can be switched off, most of them stand at the ship as well.
+- **Who knows whom** (player profile, `W`): choose a field, `Enter` shows the games of that pair, `T` fetches the turns in
+  which both were there at the same time. Those who have left the game are listed too. Fetch the player profiles once more
+  for this. Modelled on the Player Affinity Tool by derblondehans and Whisperer.
+- **Alt+R:** factories and mines can be built in proportion, for example 2 to 1. The last percent of tax is left out if
+  there are too few clans to collect it. Ideas from Economy Management by Leonce.
+- **Ship list “Battle Order” (planets.nu):** now follows the rule of the host exactly, with priority intercept and Horwasp.
+- **Dark Sense (Empire):** the planet shows the difference to the last report.
+- **Glory Device (Fury):** the preview of the planet now counts the explosion, also for defense posts and Amorphous natives.
+  It was missing completely.
+- **Combat simulator (planets.nu):** one more bay per home world for ships with Emork's Spirit Bonus.
+- **Enhanced Recycle (Campaign):** returns build points as players have measured them.
+- **Maps that wrap around (planets.nu):** home worlds are found correctly across the edge. If the map is not a square, the
+  suite tells you while loading that VPA64 switches the wrapping off.
+
+### GodPlanets V1.0.34
+
+- **Escape points, `Alt+E` (THost, planets.nu):** all in one view, always at warp 9. **Green:** in this turn into the warp
+  well of a planet where the interceptor stops short. **Red:** two jumps, now to the point, next turn to the planet; the
+  second jump is 81.5 light years at most on planets.nu, its target is shown below. **Yellow:** the others. `NO FUEL`
+  warns when there is not enough fuel. `Shift+Alt+E` is gone.
+- **Zooming and moving the map** work in `Alt+E` (and with the sweep points) as on the map: wheel at the pointer, right
+  button and edge of the map, `Ctrl`+arrows.
+- **End of the turn with far waypoints (planets.nu):** was sometimes predicted 1 light year off.
+- **Allies and enemies:** the colours of the races are `AUTO` now and follow the alliance. planets.nu: both sides from
+  “Safe Passage” on. PHost: both sides “Ship” or “Combat”. THost: from `ffX` until `eeX`. By hand: in the suite, settings
+  of VPA, “allies and enemies (colours)”.
+
+### GodPlanets V1.0.33
+
+- **Warp circle, `Shift+W` (planets.nu):** shows the real reach of one turn now, 81.5 instead of 81.9 light years at
+  warp 9.
+- **`Shift+Y`:** for each selected mineral a full circle shows what is in the core, same colour and scale. The surface is
+  dashed as before. “Minerals in Core” switches the core circles off.
+- **Planets just taken:** while such a planet has the code it came with, the F of “FCode” is yellow. `R` rolls a new one,
+  `F` takes your own.
+- **Alt+R:** always rolls the first code of planets just taken, also when it is a number. Planets by hand and special
+  codes stay.
+- **Alt+R, start values for new games:** happiness at the growth limit 70 instead of 40, first building up to 16 defense
+  posts instead of 15.
+
+### GodPlanets V1.0.32
+
+- **Taking a planet in the simulation (every host):** when a ship unloads clans on a free or foreign planet, it is yours
+  in the simulated next turn if that works. The ground combat is calculated with race, defense posts and losses.
+- **Will it be taken?** The result stands behind “Unload to N”: `new colony`, `TAKEN, 30 left`, `FAILS, need 41`, with
+  unknown posts `need 21-86`. “Common Mistakes” warns with `S-NoTake`.
+- **Alt+R, taxes:** `growth+` taxes already in the turn in which the happiness would go over 100, `growth` at 100 only.
+  When natives or colonists are too unhappy to grow, `max money` is used. Start value for growing natives in new games:
+  70 instead of 40.
+- **Ship names (planets.nu):** `N` takes up to 30 letters, the whole name goes into the turn file.
+- **Damage in ion storms (planets.nu):** behind “ION DRAG” and “INTO ION STORM” stands `dmg 29%`, `no dmg` or `LOST`,
+  from voltage, mass, engine, fuel and experience. “Common Mistakes” shows `S-IonDmg` with damage and crew lost.
+  Formula: Stefan Reuther; idea: Maberi.
+- **Finding homeworlds, `Shift+B` (planets.nu):** finds many more of them. Maps with one homeworld in the centre and maps
+  without an edge are handled, too; if they are placed at random, it says so. Idea: Meteor's Homeworlds.
+- **Display:** the yellow rest at the lower right after the start picture is gone.
+
 ### GodPlanets V1.0.31
 
 - **Rebels:** carriers with tritanium, molybdenum and supplies on board build fighters without an order. Forecast, mass
@@ -450,8 +680,8 @@ Newest first. From V1.0.0 on GodPlanets has its own versions; below them follows
   combat simulator. The base shows “neutrino -1PP”, the ship “up to 30% farther”. The range itself is not calculated
   yet, planets.nu gives no formula.
 - **Way through mines (THost, PHost):** when the host reports how many light years a ship flew through mines, that part of
-  its last way is thick and red, also when an ion storm hides the field. `Alt+M` counts from the other end. Idea and
-  model: Pablo (promano), VPA-Linux.
+  its last way is thick and red, also when an ion storm hides the field. `Alt+M` counts from the other end. Idea:
+  At0mix, model: Pablo (promano), VPA-Linux.
 - **PHost, missions 24 and 32:** the forecast loads from the friendly planet and builds torpedoes (24) or fighters (32).
 - **PHost, experience:** chunnels count, training also with the same friendly code of ship and planet.
 - **Mine fields under an ion storm (THost, PHost)** are no longer forgotten.
@@ -1669,7 +1899,9 @@ the guide of [VPA64](https://github.com/quapla/VPA64).
 - VPA: (c) 1993-98 Alex V. Ivlev, 2002-23 VPA Team.
 - Randmax: Steffen Pietsch and Thomas Voigt; V3.4 for planets.nu: Quapla.
 - Randgen: Thomas Voigt, V1.4.11 Hantig Dacian.
-- The planet manager follows the idea of Randmax and Randgen, without their code.
+- The planet manager follows the idea of Randmax and Randgen, without their code; single rules after Economy Management
+  by Leonce (MIT).
+- “Who knows whom”: idea from the Player Affinity Tool by derblondehans and Whisperer.
 - Pictures of ships, planets and the starbase: Planets VCR Sim by Kecupo, with his permission; colours of the planets adapted.
 - Small font: Little Character, (c) 2025 S M Astrid Bin, SIL OFL 1.1.
 - c2nu.pl, c2connect.pl: Stefan Reuther.

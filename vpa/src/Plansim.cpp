@@ -687,7 +687,7 @@ void DoNextTurn(uPlansim::MyPlanet& Next, uPlansim::MyPlanet& Now) {
     Next.F = uPlansim::max(Next.F - 10.0, 0.0);
   }
   rt::write(rt::Output, {rt::fi(rt::trunc_(Next.CHAPPY)), rt::fs(rt::lit(" P:"))});
-  // Pillage by Quapla 2013
+  // Pillage by Quapla 2013.  PILLAGE-CHECK: planet simulator, after growth and taxes - see the note in Building.cpp (13a)
   if (Now.NOPILL == 0.0) {
     uPlansim::PILL(Next, Now);
   }

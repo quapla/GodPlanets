@@ -136,6 +136,11 @@ func _main() -> void:
 				make_vpa64_chat_file(parsed_reply)     # 0.4.25
 		"players":
 			do_players()                        # 0.4.32: VPA64PLAYERS.INI
+		"together":
+			if argv.size() < 2:
+				die_("Usage: together PLAYER PLAYER\n")
+			else:
+				do_together(argv[0], argv[1])   # GodPlanets 1.0.35: VPA64TURNS.INI
 		"runhost":
 			do_run_host()
 		"ready":
@@ -177,6 +182,7 @@ Commands:
   runhost           run host for solo game
   ready             mark the turn done (without running the host)
   nuini             write VPA64NU.INI again from the saved result
+  together A B      turns that two players of this game had together (VPA64TURNS.INI)
   activity          count the players' messages (for the VPA64 Suite)
   players           fetch the public profiles of the players (VPA64PLAYERS.INI)
   serve RST...      serve results locally
