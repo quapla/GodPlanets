@@ -60,6 +60,11 @@ func _run() -> void:
 	var md := "# T\n## Allgemein\na\n- b **(nur planets.nu)**\nc **(nur Campaign)**:\n\n- d\n\n### E\ne\n## Lizards\nl\n## Horwasp\nh\n## Nur PHost\np\n## Nur planets.nu\nn\n"
 	ok(ai.fitting(md, "THost", [1, 2]) == "# T\n## Allgemein\na\n### E\ne\n## Lizards\nl", "tips for THost: " + ai.fitting(md, "THost", [1, 2]).replace("\n", "/"))
 	ok(ai.fitting(md, "planets.nu (Campaign)", [12]).contains("c **") and ai.fitting(md, "planets.nu", [12]).ends_with("## Horwasp\nh\n## Nur planets.nu\nn\n"), "tips for planets.nu")
+	var rt: String = ai.race_tips(FileAccess.get_file_as_string("res://suite/guide/RASSEN.md"))
+	var rf: String = ai.fitting(rt, "THost", [1, 2])
+	ok(rt.contains("## Horwasp") and not rt.contains("[1]") and not rt.contains("Quelle") and not rt.contains("Nach oben"), "tips about the races for the AI")
+	ok(ai.host_tips(FileAccess.get_file_as_string("res://suite/guide/HOSTORDER_DE.md")).contains("| Super Refit |"), "the host order for the AI")
+	ok(rf.contains("## Lizards") and rf.contains("| **Lizards** |") and not rf.contains("| **Birds** |") and not rf.contains("## Birds"), "only the races of the game")
 	ok(ai.host_of(res[0]) in ["THost", "PHost", "planets.nu"] and ai.races(res[0]).size() > 0, "host and races: " + ai.host_of(res[0]) + " " + str(ai.races(res[0])))
 	# VPA64 tries the answer
 	var bad := good.replace("Objekt=Planet 1\nMarker=x", "Objekt=Schiff %d\nWarp=77" % own_ship(res[0]))

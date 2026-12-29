@@ -56,7 +56,8 @@ Sie gelten, solange RULES OF THIS GAME nichts anderes sagt.
 - Kolonisten und Natives wachsen nur ab 70 Zufriedenheit. Unter 40 gibt es Unruhen. Über 66.000 Clans halbiert sich das Wachstum.
 - Ein Clan treibt höchstens 1 MC Steuern bei Natives ein (bei einem Satz von 200 Prozent, üblich bei The Feds, das Doppelte). Viele Natives mit wenigen Clans verschenken Geld. Insectoids zahlen doppelt, Amorphous nichts.
 - Eine höhere Steuer senkt die Zufriedenheit in jedem Zug wieder. Sage dazu, wie viele Züge der Satz hält, bis die 70 unterschritten sind. „Je Zug“ gilt nur für einen Satz, der die Zufriedenheit hält.
-- Kolonisten unter 40 und noch besteuert: Steuer auf 0, bis sie wieder über 40 sind.
+- **Unter 40 niemals Steuer, weder für Kolonisten noch für Natives.** Dort herrschen Unruhen. Steuer auf 0, bis die Zufriedenheit wieder mindestens 40 ist, und keinen Satz vorschlagen, der unter 40 führt. Ein hoher Satz gilt weiter, bis er geändert wird: Dreimal 44 % führen von 100 auf 10.
+- Ein Hive der Horwasp senkt die Zufriedenheit auf allen Planeten im Umkreis von 100 Lj, umso mehr, je näher er ist (1 bis 10 Punkte je Zug).
 - Super Refit wirkt nur an einer eigenen Starbase und nur mit einem vollständigen Satz im Lager.
 - Ghipsoldal geben Starbases Engines Tech 10, Humanoid Hulls, Amphibian Beams, Siliconoid Torpedoes. Bovinoid liefern Supplies. Reptilian verdoppeln die Förderung.
 - Mines legen und Mine Sweep geschehen vor der Bewegung, also am alten Ort. Der Kampf kommt nach der Bewegung.

@@ -58,17 +58,26 @@ func _initialize() -> void:
 	_check(String(s.bbcode).find("[url=https://planets.nu]") >= 0, "https link clickable")
 	_check(String(s.bbcode).find("[b]fett[/b]") >= 0 and String(s.bbcode).find("[i]kurs[/i]") >= 0, "bold / italic")
 	_check(String(s.bbcode).find("Größe") >= 0, "umlauts")
+	var bc: String = String(MarkdownBBCode.convert("**Mit `rbX` und `pbX`:** Text **fett** `a`", 17).bbcode)
+	_check(not bc.contains("**") and bc.contains("[b]Mit [/b]") and bc.contains("[b] und [/b]") and bc.contains("[b]:[/b]") and bc.contains("[b]fett[/b]"), "bold around code " + bc)
+	for f: String in ["LIESMICH.md", "README.md", "TIPPS.md", "TIPS.md", "RASSEN.md", "RACES.md", "HOSTORDER_DE.md", "HOSTORDER_EN.md", "START_DE.md", "START_EN.md", "HISTORY_DE.md", "HISTORY_EN.md"]:
+		var n: int = String(MarkdownBBCode.convert(FileAccess.get_file_as_string("res://suite/guide/" + f), 17).bbcode).replace("***", "").count("**")
+		_check(n == 0, "%s: no marks left as text (%d)" % [f, n])
 	var hl: Dictionary = MarkdownBBCode.convert("Ein Planet, zwei planeten.", 17, "planet")
 	_check(String(hl.bbcode).count("[bgcolor") == 2, "search highlight")
 
 	# 1.0.35: the menus of the tips and the codes: every link finds its heading; every code of FCODES.TXT is explained
-	for f: String in ["TIPPS.md", "TIPS.md", "CODES_DE.md", "CODES_EN.md"]:
+	for f: String in ["TIPPS.md", "TIPS.md", "RASSEN.md", "RACES.md", "HOSTORDER_DE.md", "HOSTORDER_EN.md", "START_DE.md", "START_EN.md", "CODES_DE.md", "CODES_EN.md"]:
 		var md := FileAccess.get_file_as_string("res://suite/guide/" + f)
 		var hs: Array = MarkdownBBCode.convert(md, 17).headings.map(func(h: Dictionary) -> String: return MarkdownBBCode.slug(h.text))
 		var bad := []
 		for m: RegExMatch in RegEx.create_from_string("\\]\\(#([^)]+)\\)").search_all(md):
 			if not hs.has(m.get_string(1)):
 				bad.append(m.get_string(1))
+		for m: RegExMatch in RegEx.create_from_string("\\]\\(([A-Z_]+\\.md)(?:#([^)]+))?\\)").search_all(md):		# 1.0.50: links to other pages
+			var other := FileAccess.get_file_as_string("res://suite/guide/" + m.get_string(1))
+			if other == "" or m.get_string(2) != "" and not MarkdownBBCode.convert(other, 17).headings.any(func(h: Dictionary) -> bool: return MarkdownBBCode.slug(h.text) == m.get_string(2)):
+				bad.append(m.get_string(0))
 		_check(hs.size() > 5 and bad.is_empty(), "%s: links find their headings %s" % [f, bad])
 		if not f.begins_with("CODES"):
 			continue
@@ -103,10 +112,12 @@ func _initialize() -> void:
 	g.open("res://suite/guide/TIPPS.md", "res://suite/guide/TIPS.md")
 	await process_frame
 	await process_frame
-	g._on_meta_clicked("#empire")
-	await process_frame
+	g._on_meta_clicked("RASSEN.md#empire")
+	for _k: int in 4:
+		await process_frame
 	var at: float = g._text.get_v_scroll_bar().value
-	g._on_meta_clicked("#allgemein")
+	_check(g._path.ends_with("RASSEN.md") and g._other_path.ends_with("RACES.md") and g._guide_is_german(), "a link opens the page of the races")
+	g._on_meta_clicked("#federation")
 	await process_frame
 	_check(at > 500 and g._text.get_v_scroll_bar().value < at / 3.0, "links in the page jump (%d, %d)" % [at, g._text.get_v_scroll_bar().value])
 	g.open(PKG + "LIESMICH.md", PKG + "README.md")

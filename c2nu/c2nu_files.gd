@@ -147,6 +147,7 @@ func do_download_result() -> void:
 		http_fail("no result in the answer of the server - %s not changed" % opt_rst)
 		return
 
+	note_times("loadturn", parsed_reply)
 	out("Saving output...\n")
 	var f := _open_or_die(opt_rst, true)
 	if f == null:

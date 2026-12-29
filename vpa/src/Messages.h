@@ -4,6 +4,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at
 // https://mozilla.org/MPL/2.0/.
 #pragma once
+#include <vector>
 #include "rt.h"
 #include "TPCompat.h"
 #include "AuxF.h"
@@ -73,11 +74,23 @@ extern C_ c;
 // 1.0.30, planets.nu: what the recorded fights of this turn tell about foreign ships.  A winner that the host does not show
 // (ships at planets are hidden) gets a record of its own, marked in tow_ship; a ship in sight gets its weapons and state
 void CombatShips();
-// 1.0.31, THost and PHost: "We passed through N light years of mines last turn" of this turn, for the red part of the path
+// 1.0.31 THost and PHost, 1.0.50 planets.nu: "We passed through N light years of mines last turn" of this turn, for the red part of the path
 void MinePassages();
+void MinePassagesOnce();
+// 1.0.50: where own ships flew through mines that no field on the map explains, and the smallest field that fits (3 turns back)
+struct MineTrace { double x1, y1, x2, y2; i16 sid, turn; Bool whole; };
+struct MineGuess { i16 x, y, r, turn; };
+const std::vector<MineTrace>& MineTraces();
+const std::vector<MineGuess>& MineGuesses();
 // 1.0.41, every host: "Decloaked by Loki" when a tachyon field has found the ship in this turn, else empty
 void DecloakedShips();
 rt::PStr<40> DecloakedBy(i16 ship);
+// 1.0.48: a foreign ship the own ships have robbed in this turn
+struct Robbed {
+  Bool is, noFuel, noCargo;                                // all of it is gone: a robber had room left
+  i32 fuel;                                                // taken, -1 = the message does not say it
+};
+Robbed RobbedShip(i16 ship);
 constexpr int ASSUMED = -2;
 Bool AssumedShip(const uVPAData::SRec& h);
 void init_(); void fini_(); void reset_();

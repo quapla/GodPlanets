@@ -3,7 +3,10 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 // If a copy of the MPL was not distributed with this file, You can obtain one at
 // https://mozilla.org/MPL/2.0/.
+#include <algorithm>
 #include <map>
+#include <cmath>
+#include <vector>
 #include <string>
 #include <cctype>
 #include <cstdio>
@@ -1851,17 +1854,214 @@ static Bool MessagePlace(i16 id, i16& x, i16& y) {
   return ok;
 }
 
-void MinePassages() {
-  uVPAData::ClearPassages(uVPAData::c.TEnd);
-  if (uVPAData::v.Addon.NU || !uVPAData::c.DFiles) {
+// 1.0.50: where ship sid flew in turn t; false = it did not move or nobody knows
+static Bool LastWay(uVPAData::TRec* t, const uVPAData::PassageRec& p, i16& x1, i16& y1, i16& x2, i16& y2) {
+  if (t == nullptr || t->prev == nullptr || t->prev->turn != t->turn - 1) {
+    return false;
+  }
+  for (uVPAData::TRec* k : {t->prev, t}) {
+    if (k->data == nullptr) {
+      uVPAData::LoadTurnData(k);
+    }
+    if (k->data == nullptr) {
+      return false;
+    }
+  }
+  const uVPAData::SRec *a = t->prev->data->ship[p.sid], *b = t->data->ship[p.sid];
+  if (a == nullptr || a->when != t->prev->turn) {
+    return false;
+  }
+  x1 = a->x;
+  y1 = a->y;
+  if (b != nullptr && b->when == t->turn) {
+    x2 = b->x;
+    y2 = b->y;
+  } else if (p.msg > 0) {                                  // lost on the way: the place is in the message
+    x2 = x1 + (p.msg - 1) / 181 - 90;
+    y2 = y1 + (p.msg - 1) % 181 - 90;
+  } else {
+    return false;
+  }
+  return std::hypot((double)x2 - x1, (double)y2 - y1) >= 1;
+}
+
+static std::vector<MineTrace> TracesOf(uVPAData::TRec* t) {
+  std::vector<MineTrace> v;
+  if (t == nullptr || (t->data == nullptr && !uVPAData::LoadTurnData(t)) || t->data == nullptr) {
+    return v;
+  }
+  for (i16 i = 1; i <= t->data->passnum; i++) {
+    const uVPAData::PassageRec& p = (*t->data->passage)[i];
+    i16 x1, y1, x2, y2;
+    if (!LastWay(t, p, x1, y1, x2, y2)) {
+      continue;
+    }
+    const double d = std::hypot((double)x2 - x1, (double)y2 - y1), k = p.ly > d - 1 ? 1 : p.ly / d;
+    MineTrace m{(double)x1, (double)y1, (double)x2, (double)y2, p.sid, t->turn, k == 1};
+    if (p.fromend != 0) {
+      m.x1 = x2 - k * (x2 - x1);
+      m.y1 = y2 - k * (y2 - y1);
+    } else {
+      m.x2 = x1 + k * (x2 - x1);
+      m.y2 = y1 + k * (y2 - y1);
+    }
+    v.push_back(m);
+  }
+  return v;
+}
+
+static double Gap(const MineTrace& a, const MineTrace& b) {
+  double g = 1e9;
+  for (int i = 0; i <= 10; i++) {
+    for (int j = 0; j <= 10; j++) {
+      g = std::min(g, std::hypot(a.x1 + (a.x2 - a.x1) * i / 10 - b.x1 - (b.x2 - b.x1) * j / 10, a.y1 + (a.y2 - a.y1) * i / 10 - b.y1 - (b.y2 - b.y1) * j / 10));
+    }
+  }
+  return g;
+}
+
+// the smallest field that explains the traces of one turn: they lie in it, and it ends where a ship left it (or came in)
+static MineGuess Smallest(const std::vector<MineTrace>& v, uVPAData::TRec* t) {
+  MineGuess g{0, 0, 0, t->turn};
+  std::vector<std::pair<double, double>> in, edge;
+  for (const auto& m : v) {
+    in.push_back({m.x1, m.y1});
+    in.push_back({m.x2, m.y2});
+    if (!m.whole) {
+      const auto* p = uVPAData::FindPassage(t, m.sid);
+      edge.push_back(p != nullptr && p->fromend != 0 ? in[in.size() - 2] : in.back());
+    }
+  }
+  const int x0 = (int)in[0].first, y0 = (int)in[0].second;
+  for (int pass = 0; pass < 2 && g.r == 0; pass++) {       // first with the edge, then without
+    double best = 1e9;
+    for (int x = x0 - 150; x <= x0 + 150; x++) {
+      for (int y = y0 - 150; y <= y0 + 150; y++) {
+        double r = 0;
+        for (const auto& q : in) {
+          r = std::max(r, std::hypot(q.first - x, q.second - y));
+        }
+        Bool ok = r < best && r <= 150;
+        for (size_t i = 0; ok && pass == 0 && i < edge.size(); i++) {
+          ok = r - std::hypot(edge[i].first - x, edge[i].second - y) <= 1.5;
+        }
+        if (ok) {
+          best = r;
+          g.x = (i16)x;
+          g.y = (i16)y;
+          g.r = (i16)std::ceil(r);
+        }
+      }
+    }
+  }
+  return g;
+}
+
+static Bool freshPassages = false;
+static std::vector<MineTrace> traces;
+static std::vector<MineGuess> guesses;
+static std::vector<i32> madeFor;
+
+// a foreign field on the map explains the trace
+static Bool Explained(const MineTrace& m) {
+  auto& d = *uVPAData::v.TTurn->data;
+  for (i16 i = 1; i <= uVPAData::NUM_MINES; i++) {
+    const uVPAData::MRec* f = d.mines[i];
+    if (f != nullptr && f->owner != uVPAData::v.player && f->when >= m.turn - 1) {
+      const double r = uExtFeat::MineRadius(f->units) + 3;
+      if (std::hypot(m.x1 - f->x, m.y1 - f->y) <= r && std::hypot(m.x2 - f->x, m.y2 - f->y) <= r) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+static void MakeTraces() {
+  uVPAData::TRec* t = uVPAData::v.TTurn;
+  if (t == nullptr || t->data == nullptr || uVPAData::v.SimActive) {
+    traces.clear();
+    guesses.clear();
+    madeFor.clear();
     return;
   }
-  ForMessages([&](const std::string& t) {
+  std::vector<uVPAData::TRec*> turns;
+  std::vector<i32> key{uVPAData::v.turn};
+  for (uVPAData::TRec* k = t; k != nullptr && turns.size() < 3 && k->turn > t->turn - 3; k = k->prev) {
+    if (k->data == nullptr) {
+      uVPAData::LoadTurnData(k);
+    }
+    if (k->data == nullptr) {
+      break;
+    }
+    turns.push_back(k);
+    for (i16 i = 1; i <= k->data->passnum; i++) {
+      const auto& p = (*k->data->passage)[i];
+      key.insert(key.end(), {k->turn, p.sid, p.ly, p.fromend});
+    }
+  }
+  if (key == madeFor) {
+    return;
+  }
+  madeFor = key;
+  traces.clear();
+  guesses.clear();
+  for (uVPAData::TRec* k : turns) {
+    std::vector<MineTrace> v = TracesOf(k);
+    v.erase(std::remove_if(v.begin(), v.end(), [](const MineTrace& m) { return Explained(m); }), v.end());
+    if (k == t) {
+      traces = v;
+    }
+    while (!v.empty()) {                                   // what lies near together is one field
+      std::vector<MineTrace> one{v.back()};
+      v.pop_back();
+      for (size_t i = 0; i < v.size();) {
+        if (std::any_of(one.begin(), one.end(), [&](const MineTrace& m) { return Gap(m, v[i]) <= 20; })) {
+          one.push_back(v[i]);
+          v.erase(v.begin() + (long)i);
+          i = 0;
+        } else {
+          i++;
+        }
+      }
+      const MineGuess g = Smallest(one, k);
+      if (g.r > 0 && std::none_of(guesses.begin(), guesses.end(), [&](const MineGuess& o) { return o.turn > g.turn && std::hypot((double)o.x - g.x, (double)o.y - g.y) < o.r + g.r + 20; })) {
+        guesses.push_back(g);
+      }
+    }
+  }
+}
+
+const std::vector<MineTrace>& MineTraces() {
+  MakeTraces();
+  return traces;
+}
+
+const std::vector<MineGuess>& MineGuesses() {
+  MakeTraces();
+  return guesses;
+}
+
+void MinePassages() {
+  uVPAData::TRec* t = uVPAData::c.TEnd;
+  uVPAData::ClearPassages(t);
+  if (!uVPAData::c.DFiles || t == nullptr || t->data == nullptr) {
+    return;
+  }
+  ForMessages([&](const std::string& t1) {
     int id = 0, ly = 0;
-    if (std::sscanf(t.c_str(), "(-s%d)", &id) == 1 && t.find("last turn") != std::string::npos) {
-      for (size_t p = t.find("passed through"); p != std::string::npos; p = t.find("passed through", p + 1)) {
-        if (std::sscanf(t.c_str() + p + 14, "%d", &ly) == 1 && ly > 0 && ly < 10000) {
-          uVPAData::AddPassage(uVPAData::c.TEnd, {(i16)id, (i16)ly, 0, 0});
+    if (std::sscanf(t1.c_str(), "(-s%d)", &id) == 1 && id >= 1 && id <= uVPAData::NUM_SHIPS && t1.find("last turn") != std::string::npos) {
+      for (size_t p = t1.find("passed through"); p != std::string::npos; p = t1.find("passed through", p + 1)) {
+        if (std::sscanf(t1.c_str() + p + 14, "%d", &ly) == 1 && ly > 0 && ly < 10000) {
+          uVPAData::PassageRec r{(i16)id, (i16)ly, 0, 0};
+          int x = 0, y = 0;
+          const size_t q = t1.find("Location:", p), o = q == std::string::npos ? q : t1.find('(', q);
+          if (t->data->ship[id] == nullptr && o != std::string::npos && std::sscanf(t1.c_str() + o, "(%d,%d)", &x, &y) == 2 && t->prev != nullptr && (t->prev->data != nullptr || uVPAData::LoadTurnData(t->prev)) && t->prev->data != nullptr) {
+            if (const uVPAData::SRec* a = t->prev->data->ship[id]; a != nullptr && a->when == t->turn - 1 && std::abs(x - a->x) <= 90 && std::abs(y - a->y) <= 90) {
+              r.msg = (i16)((x - a->x + 90) * 181 + (y - a->y + 90) + 1);
+            }
+          }
+          uVPAData::AddPassage(t, r);
           uVPAData::c.DataChg = uAuxF::Yes;
           break;
         }
@@ -1869,12 +2069,138 @@ void MinePassages() {
     }
     return false;
   });
+  freshPassages = true;
+}
+
+// which end of the way lies in the mines: the one in a field on the map, or near a ship that flew all its way in mines
+static void OrientPassages(uVPAData::TRec* t) {
+  for (i16 i = 1; i <= t->data->passnum; i++) {
+    auto& p = (*t->data->passage)[i];
+    const auto v = TracesOf(t);
+    const auto me = std::find_if(v.begin(), v.end(), [&](const MineTrace& m) { return m.sid == p.sid; });
+    if (me == v.end() || me->whole) {
+      continue;
+    }
+    p.fromend = 1;
+    const auto w = TracesOf(t);
+    const auto other = std::find_if(w.begin(), w.end(), [&](const MineTrace& m) { return m.sid == p.sid; });
+    if (t == uVPAData::v.TTurn && Explained(*me) != Explained(*other)) {
+      p.fromend = Explained(*other) ? 1 : 0;
+      continue;
+    }
+    double a = 1e9, b = 1e9;
+    for (const auto& m : v) {
+      if (m.whole) {
+        a = std::min(a, Gap(*me, m));
+        b = std::min(b, Gap(*other, m));
+      }
+    }
+    p.fromend = b + 10 < a ? 1 : 0;
+  }
+}
+
+// a turn read by an older version: the messages are still there
+void MinePassagesOnce() {
+  uVPAData::TRec* t = uVPAData::c.TEnd;
+  if (t != nullptr && t->data != nullptr && t->data->passnum == 0) {
+    MinePassages();
+  }
+  if (freshPassages && t != nullptr && t->data != nullptr) {
+    freshPassages = false;
+    OrientPassages(t);
+  }
 }
 
 static std::map<i16, std::string> decloaked;
 
+struct RobRec { i16 robber, victim; i32 fuel, cargo, both; };
+static std::vector<RobRec> robs;
+
+// the number before "KT of <word>", -1 = not there
+static i32 RobAmount(const std::string& t, const char* word) {
+  const size_t p = t.find(std::string("KT of their ") + word);
+  if (p == std::string::npos) {
+    return -1;
+  }
+  size_t e = p;
+  while (e > 0 && t[e - 1] == ' ') {
+    e--;
+  }
+  size_t a = e;
+  while (a > 0 && std::isdigit((u8)t[a - 1])) {
+    a--;
+  }
+  return a < e && e - a < 6 ? std::atoi(t.substr(a, e - a).c_str()) : -1;
+}
+
+static void RobbedShips() {
+  robs.clear();
+  ForMessages([&](const std::string& m) {
+    std::string t;
+    for (const char c : m) {
+      const char k = (u8)c <= 32 ? ' ' : c;
+      if (k != ' ' || (!t.empty() && t.back() != ' ')) {
+        t += k;
+      }
+    }
+    const size_t p = t.find("We have robbed the ship");
+    const size_t a = t.find("ID#"), b = p == std::string::npos ? p : t.find("ID#", p);
+    int robber = 0, victim = 0;
+    if (b == std::string::npos || a >= p || std::sscanf(t.c_str() + a, "ID#%d", &robber) != 1 || std::sscanf(t.c_str() + b, "ID#%d", &victim) != 1 || robber < 1 || robber > uVPAData::NUM_SHIPS || victim < 1 || victim > uVPAData::NUM_SHIPS) {
+      return false;
+    }
+    const i32 both = std::max(RobAmount(t, "fuel and cargo"), RobAmount(t, "cargo and fuel"));
+    robs.push_back({(i16)robber, (i16)victim, both >= 0 ? -1 : RobAmount(t, "fuel"), both >= 0 ? -1 : RobAmount(t, "cargo"), both});
+    return false;
+  });
+  std::stable_sort(robs.begin(), robs.end(), [](const RobRec& a, const RobRec& b) { return a.robber != b.robber ? a.robber < b.robber : a.victim < b.victim; });
+}
+
+// Who is robbed has nothing left if the robber had room: planets.nu, THost, PHost: fuel until the tank is full, then the cargo until the
+// hold is full; victims by their number.  Torpedoes and fighters always stay aboard
+Robbed RobbedShip(i16 ship) {
+  Robbed r{false, false, false, -1};
+  if (uVPAData::v.TTurn == nullptr || uVPAData::v.TTurn->data == nullptr || uVPAData::v.turn != uVPAData::c.today) {
+    return r;
+  }
+  uVPAData::TRec* old = uVPAData::v.TTurn->prev;
+  if (old != nullptr && old->data == nullptr) {
+    uVPAData::LoadTurnData(old);
+  }
+  for (size_t i = 0; i < robs.size(); i++) {
+    if (robs[i].victim != ship) {
+      continue;
+    }
+    r.is = true;
+    if (robs[i].fuel >= 0) {
+      r.fuel = std::max<i32>(r.fuel, 0) + robs[i].fuel;
+    }
+    const i16 k = robs[i].robber;
+    const uVPAData::SRec* s = old != nullptr && old->data != nullptr && old->turn == uVPAData::c.today - 1 ? old->data->ship[k] : nullptr;
+    if (s == nullptr || s->when != old->turn || s->owner != uVPAData::v.player || s->hull < 1 || s->hull > uVPAData::NUM_HULLS || s->fuel < 0) {
+      continue;
+    }
+    // as it was sent to the host, and all it took up to this victim
+    i32 fuel = s->fuel, cargo = std::max<i32>(s->T, 0) + std::max<i32>(s->D, 0) + std::max<i32>(s->M, 0) + std::max<i32>(s->Sup, 0) + std::max<i32>(s->colonists, 0) + std::max<i32>(s->TFnum, 0);
+    Bool known = true;
+    for (size_t j = 0; j <= i; j++) {
+      if (robs[j].robber == k) {
+        known = known && robs[j].fuel >= 0;
+        fuel += std::max<i32>(robs[j].fuel, 0);
+        cargo += std::max<i32>(robs[j].cargo, 0);
+      }
+    }
+    if (known) {
+      r.noFuel = r.noFuel || fuel < uVPAData::v.Hulls[s->hull].fuel;
+      r.noCargo = r.noCargo || cargo < uVPAData::v.Hulls[s->hull].cargo;
+    }
+  }
+  return r;
+}
+
 void DecloakedShips() {
   decloaked.clear();
+  robs.clear();
   if (!uVPAData::c.DFiles || uVPAData::v.TTurn == nullptr || uVPAData::v.TTurn->data == nullptr) {
     return;
   }
@@ -1903,6 +2229,7 @@ void DecloakedShips() {
     decloaked[(i16)id] = by;
     return false;
   });
+  RobbedShips();
   if (uVPAData::v.Addon.NU) {
     return;
   }

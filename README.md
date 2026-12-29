@@ -264,7 +264,8 @@ this guide appears. You can switch the language at any time. **Check** shows whe
 - **Host:** planets.nu, PlanetsCentral or result file.
 - **Game number:** the number of your game. In the web client you find it in the address bar of the browser while the
   game is open (the long number, e.g. `541612`), and in your game list.
-- **Player number:** your slot in the game, 1 to 11. The web client shows it next to your name.
+- **Player number:** only for PlanetsCentral and result files: your slot in the game, 1 to 11. planets.nu delivers it with
+  the first turn you fetch.
 
 Right after that comes the access (step 4).
 
@@ -382,7 +383,7 @@ creates it with the changed entries.
 
 **Help files …** shows your
 collection of help files and web pages; a number or a click opens one.
-**Tips and tricks** is always at the top. **Add a help file** and
+**Tips and tricks**, **Races: tips and comparison**, **Friendly Codes** and **Host order** are always at the top. **Add a help file** and
 **Edit help files** ask for two fields: 1. name, 2. target – a file or a
 web address. **×** deletes an entry. In `VPA64SUITE.INI` it looks like this:
 
@@ -550,39 +551,91 @@ The ZIP backups in `<game>\ARCH` are complete, i.e. including `c2nu.ini` or
 
 ## What is new
 
-### GodPlanets V1.0.41
+### GodPlanets V1.0.50
 
-- **In the browser (test version, proof of concept):** a package of its own, `GodPlanets-1.0.41-Web-POC.zip`. Log in at
-  planets.nu, choose a game, play it with VPA64, send the turn; with import and export for the road, for THost and PHost too.
-  Starts with `start.bat` on Windows and `start.sh` on Linux, or lies on a web server. More in `README.txt` in the package.
-- **Decloaked (every host):** when a tachyon field has found your cloaked ship in this turn, the ship shows
-  `Decloaked by Loki` in yellow below `Enemy`.
-- **Mine sweeper without fuel (every host):** it does not look for mines, so old fields near it stay on the map. VPA64 used
-  to delete them because there was no report. Model: Pablo (promano), VPA-Linux.
-- **Mines against mines (PHost):** what explodes against another field is taken off the field. Destroyed fields used to
-  stay in full size. Model: Pablo (promano), VPA-Linux.
+- **Races: tips and comparison** (suite, **Help files**): 26 more guides worked in, above all on Federation, Birds, Privateers and Cyborg.
+  New are for instance the Falcon as a minesweeper, capturing and cloning a Firecloud, the order of the loot with Rob Ship, and the tug
+  that blocks the chunnel. The matrix has more judgements of its own, and where the authors disagree, it says so. New for eight races
+  is the section **Tricks, not checked**: ideas with their source that we could not confirm. Now 86 sources.
+- **`Alt+R`, planetoids in debris disks (planets.nu):** a rule of their own, for the aim is a mining station. All money and supplies go into
+  factories until no more fit. Then as many supplies stay as the clans need so that none of them die, and the rest goes into mines, then into
+  15 defense posts. What you set with `K` still holds.
+- **Scoreboard (planets.nu):** planetoids do not count as planets, neither for the win condition nor for Fight or Fail. planets.nu has
+  already taken them off. In games with debris disks `F10` shows them in a column of their own with the change, e.g. `2(+1)`, and the table
+  `N` in brackets, e.g. `59(9)`. For other players it is those you know of: `2+`. The empty column `P.B.P.` is gone there.
+- **`Alt+B` (planets.nu):** instead of the AScore the bottom line shows the priority points that the chosen hull brings and costs:
+  `PP: kill 10, build 20`. The column beside the hulls is gone there.
+- **Mines you have only felt (all hosts):** if a ship reports a way through mines that no field on the map explains, that way is drawn thick
+  and red, for ships that were lost there as well. A red broken circle goes with it, e.g. `mines? 9+ ly`: the smallest field that fits all
+  reports. The real field can be larger and reach in another direction. The circle stays for two more turns, then with the turn of the
+  report (`T5`). `Shift+M` hides it together with the minefields.
+- **Way through mines, now for planets.nu too:** the red part of the last way of the chosen ship. VPA64 puts it at the end that fits a known
+  field. `Alt+M` counts from the other end.
+- **Wormhole (planets.nu):** the host jumps after the arrival. A towed ship with `Enter Wormhole` still showed `NO WORMHOLE ENTRY`; now the
+  target of its tower counts. New is `WORMHOLE: NO MISSION`: the ship flies to an entry, is towed there or stands there, but does not have
+  the mission. Common Mistakes then lists `S-Worm`, but not for the tower itself.
+- **1st start** and **History** (suite, **Help files**): the first page says how to begin and what is new, the last one shows all versions
+  back to the beginning.
+- **Sources:** Tips and tricks and Friendly codes now name them at the end of the page. At the races nearly all tips marked `[E]` now say
+  where they come from.
 
-### GodPlanets V1.0.40
+### GodPlanets V1.0.49
 
-- **Alt+R, keys:** `Enter` goes to the planet on the map, `S` saves and applies. What you change at the planet is kept when you
-  come back with `Alt+R`.
-- **Alt+R, pages by letter:** `P`, `N`, `C`, `B` and `o` instead of 1 to 5, the letter is bright. The digits still work.
-- **F1 in Alt+R:** every page has a help page of its own with all keys, all rules and the logic behind them. At the bottom `P`,
-  `N`, `C`, `B` and `o` lead to the other pages, `K` to the window of one planet.
-- **Back to automatic:** on a planet with `h` the line of keys says `Space automatic`. Then `S`.
+- **Net of the trade stations, new `Shift+J` (planets.nu):** no automatic plan any more. You move the circles yourself and see if your
+  net works out.
+  - Whole circle of 100 ly: here the station is now, also on tow or at a planet. Dots: the goal of its tug.
+  - If two circles touch (at most 199.9 ly), they become one area: the stations reach each other.
+  - Green: the area has a Galactic Trade Station. Orange: it has none, or the station does not work (on tow, at a planet, warp not 0,
+    damaged). A station that does not work links nothing. Goals link with other goals and with stations that stay and
+    work, not with a place that a station leaves.
+  - **`j`** goes to the first station; at a station or its tug it moves the circle: arrows 1 ly, with Shift 10 ly, `Enter` gives the
+    tug the goal and warp 3, `Esc` leaves all as it was.
+  - The right side shows the way, turns and fuel at warp 3, the bases in the circle (`new`: no other circle has them) and what is
+    missing for the link.
+  - **`R`** while moving suggests the best place for this one station, at most 8 turns away. VPA64 calculates no goal again otherwise.
+  - **Money:** the overview shows for each station the MC on the planets of its bases (`$`). `GTS gets` is the sum for the Galactic
+    Trade Station: `this turn` with the bases that are linked now and have `Send Megacredits`, `possible` with all bases of the net
+    when the goals are reached and all of them send. Each full 10000 MC become 1 gigacredit (GC), the rest stays aboard.
+    Limit for a turn: 1 GC for each 100 million colonists your planets can carry (the number of planets.nu). The FCode of the GTS is the percentage: `100`
+    exchanges all.
+  - **Arrows:** grey lines show which base hangs on which station of the net. Yellow arrows show where the money goes in this turn and
+    how much (`183k` = 183000 MC). If several receive, it is shared evenly.
+  - **Line to the base:** green with `$183235 sent #6`: base 6 sends. Red with `no send`: it has not `Send Megacredits`; `no way`: nobody
+    receives; `TS off`: its station does not work. Grey: there is no money, or the base receives.
+  - **Faults in red:** what stops the money, with the amount. `GTS no receive`: the GTS has not `Receive Money` or does not work.
+    `TS off`: station on tow (also if the tug stands), at a planet, not at warp 0 or damaged. `BASE no way`: the base sends, but
+    reaches nobody who receives. `BASE no send`: the base is linked, but does not send. `TS no send`: MC aboard, but not `Send Money`.
+    `TS receives`: a TS with `Receive Money` takes a share. To pass money on, a TS needs no mission.
+  - `Alt+J` is gone.
+- **`Alt+B`, priority points:** beside each hull `kill/build` in small letters: points for the player who destroys it, and the cost of a
+  build at the ship limit. Not with PHost and not where each player has an own ship limit. The tips tell what Merlin queue control is.
+- **planets.nu, Home Sector:** instead of the next host run the suite shows the free turns and the countdown, such as
+  `0/8 turns, +1 in 48 min`. When a turn comes, the log says so. If the host does not run because no turn is free, the status stays
+  “played” and does not become a green “done”.
+- **planets.nu, faster upload:** all changed orders go in one block, as up to V1.0.27. If the server does not answer for 45 seconds or
+  refuses it, they go in small packages without asking.
 
-### GodPlanets V1.0.39
+- **Races, a page of their own** (suite, **Help files**): tips for all twelve races, for each race do and don’t against the others, and
+  a matrix who stands well against whom. Our own findings and what experienced players wrote; the sources are at the end.
+- **Host order, a page of its own** (suite, **Help files**): what the host works out when, for planets.nu, THost and PHost, with short
+  explanations, what follows for your turn and where the hosts differ.
+- **Tips and tricks:** new are terraformers (how far to heat or cool) and the build queue with
+  priority points (PQ and PPQ).
+- **Guides in the suite:** bold text with a code in it showed the asterisks, and wide tables were cut off on the right.
+- **Mine hits more exact:** `Mine hit` and `Web hit` at a foreign ship and the warning in the line `Mines` reckon the damage with THost and
+  planets.nu as the host does. So far it was off by 1 %, and more than 100 % showed only as 100.
+- **Tax of a planet:** after the input the line `Taxes` sometimes was gone until the window was drawn again. Fixed for natives and
+  colonists.
 
-- **Alt+R, way to tax per planet:** the new column `Way` shows `growth+`, `growth`, `max MC` or `MC now`; at the planet it
-  stands behind `Natives`. Gray or white is automatic, yellow was set by you and stays.
-- **One window for all, `K`:** in `Alt+R` and at the planet `K` opens the same window with buildings, taxes and way to tax. `G`
-  is gone, `T` (more tax rules) is in that window now.
-- **growth+** taxes in the turn in which the happiness would reach 100. It used to wait until it would go over it. If clans
-  are missing to collect the tax, the box says how many to send.
-- **Automatic `max MC`** only where growing does not pay: desert and arctic, government below 80 %, less than 1000K natives, or
-  no growth left. Page 2 holds the limits.
-- **Display:** after `Alt+R` or `Alt+S` and `Esc` the planet or ship at the right is shown in full again.
-- **AI check:** the answer that was read goes from the download folder to the trash once it is in the game.
+### GodPlanets V1.0.48
+
+- **Robbed ships:** if an own ship has robbed a foreign one in this turn, the foreign ship shows it.
+  - `ROBBED 148 kt: NO FUEL LEFT` (green): your robber still had room in its tank, so the victim is empty. `Tow it: you capture it`
+    is shown if your race can take ships with tow capture.
+  - `ROBBED 285 kt, fuel left?` (yellow): the tank of the robber was full, the victim may still have fuel.
+  - `Aboard: 36 Mark 7, 36 kt`: if the weapons are known and fuel and hold are empty, the rest can only be torpedoes or fighters,
+    because these cannot be robbed.
+- **`Ne+Crgo` exact:** with known weapons there is one number instead of a range. Beams and tubes are taken off.
 
 All earlier versions: [suite/guide/README.md](suite/guide/README.md)
 

@@ -302,6 +302,7 @@ func _read_games() -> void:
 			"next_host_at": ini.get_value(s, "NextHost", ""),
 		}
 		g["title"] = ini.get_value(s, "Title", g["dir"])
+		sync_player(g)				# 1.0.44: a wrong number of V1.0.43 is put right at the start
 		games.append(g)
 
 
@@ -397,6 +398,32 @@ func status_text(st: String) -> String:
 	return m.get(st, st)
 
 
+## 1.0.43: which player you are comes with the first fetched turn.
+## 1.0.44: VPA64 wants the number of the files (pdata5.dat), at planets.nu that is mostly the race and not the player id
+## (Player in VPA64NU.INI).  A number whose files are there stays as it is
+func sync_player(g: Dictionary) -> void:
+	if g["host"] != "NU" or dry_run:
+		return
+	var there: Array[int] = []
+	var re := RegEx.create_from_string("^pdata([0-9]+)\\.dat$")
+	for f in DirAccess.get_files_at(game_path(g)):
+		var m := re.search(f.to_lower())
+		if m != null:
+			there.append(m.get_string(1).to_int())
+	if there.is_empty() or there.has(int(g["player"])):
+		return
+	var race := nu_value(g, "Race").to_int()
+	var p: int = race if there.has(race) else there[0] if there.size() == 1 else 0
+	if p > 0:
+		g["player"] = p
+		ini.put(section(g), "Player", str(p))
+
+
+## 1.0.42: nothing was played for the turn that "mark turn done" would report (only planets.nu knows "done")
+func not_played(g: Dictionary) -> bool:
+	return g["host"] == "NU" and (g["status"] in ["neu", "uebernommen", "geholt", "neuer-zug"] or new_turn_there(g))
+
+
 func was_ready(g: Dictionary) -> bool:
 	return g["status"] in ["fertig", "hostlauf", "geaendert-fertig"]
 
@@ -408,7 +435,8 @@ func was_ready(g: Dictionary) -> bool:
 func sync_ready(g: Dictionary, info: String) -> bool:
 	var turn := 0
 	var ready := false
-	var mine := "info.ready.%d=" % int(g["player"])
+	var id := nu_value(g, "Player").to_int()			# 1.0.44: the server counts by the player id
+	var mine := "info.ready.%d=" % (id if id > 0 else int(g["player"]))
 	for line in info.split("\n"):
 		line = line.strip_edges()
 		if line.begins_with("info.turn="):
@@ -419,6 +447,8 @@ func sync_ready(g: Dictionary, info: String) -> bool:
 	if turn > local_turn(g) and local_turn(g) > 0 and was_ready(g):
 		set_status(g, "geaendert" if g["status"] == "geaendert-fertig" else "neuer-zug")
 	if not ready or turn <= 0 or turn != local_turn(g):
+		return false
+	if home_sector(g):					# 1.0.49: "ready" there does not mean that the host will run
 		return false
 	if not was_ready(g):
 		set_status(g, "geaendert-fertig" if g["status"] == "geaendert" else "fertig")
@@ -520,6 +550,14 @@ var _host_min := -1
 ## HostDays (Sun..Sat, a letter = host) and HostTime
 func next_host(g: Dictionary) -> String:
 	_host_min = -1
+	if home_sector(g):
+		var b := turn_bank(g)
+		if b["max"] <= 0:
+			return ""
+		var s: String = L.t("%d/%d Züge", "%d/%d turns") % [b["free"], b["max"]]
+		if b["wait"] >= 0:
+			s += L.t(", +1 in %d min", ", +1 in %d min") % b["wait"] if b["wait"] < 60 else L.t(", +1 in %d h %02d min", ", +1 in %d h %02d min") % [b["wait"] / 60, b["wait"] % 60]
+		return s
 	var nh: String = g["next_host_at"]
 	var now: float = Time.get_unix_time_from_system() + Time.get_time_zone_from_system()["bias"] * 60
 	if nh != "":
@@ -555,8 +593,30 @@ func _fmt_mins(m: int) -> String:
 	return "%d h %02d min" % [m / 60, m % 60]
 
 
+## 1.0.49: planets.nu, Home Sector: the player starts the host as long as there are turns in the bank
+func home_sector(g: Dictionary) -> bool:
+	return g["host"] == "NU" and nu_value(g, "HomeSector", "0") == "1"
+
+
+## free turns, places of the bank, minutes until the next turn comes (-1 = not known or the bank is full)
+func turn_bank(g: Dictionary) -> Dictionary:
+	var now := int(Time.get_unix_time_from_system())
+	var most := nu_value(g, "TurnBankMax", "0").to_int()
+	var waits := 0
+	var next := 0
+	for t in nu_value(g, "TurnBank", "").split(",", false):
+		if t.to_int() > now:
+			waits += 1
+			next = t.to_int() if next == 0 else mini(next, t.to_int())
+	if nu_value(g, "TurnBank", "") == "":			# no times that we understand
+		return {"max": 0, "free": -1, "wait": -1}
+	return {"max": most, "free": maxi(0, most - waits), "wait": ceili((next - now) / 60.0) if next > 0 else -1}
+
+
 ## after a fetch from planets.nu: the next host run from VPA64NU.INI
 func note_next_host(g: Dictionary) -> String:
+	if home_sector(g):
+		return next_host(g)
 	var u := nu_value(g, "NextHostUnix", "")
 	var v := ""
 	if u.is_valid_int() and int(u) > 0:

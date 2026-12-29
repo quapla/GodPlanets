@@ -2,9 +2,9 @@
 
 Click a topic to jump to it; **Contents** at the top opens the same list.
 
-**Topics:** [General](#general) · [Planets and economy](#planets-and-economy) · [Debris disks](#debris-disks) · [Starbases](#starbases) · [Ships and movement](#ships-and-movement) · [Combat and tactics](#combat-and-tactics) · [Mines and web mines](#mines-and-web-mines) · [Friendly codes](#friendly-codes) · [Hiding and scouting](#hiding-and-scouting) · [Diplomacy](#diplomacy)
+**Topics:** [General](#general) · [Planets and economy](#planets-and-economy) · [Debris disks](#debris-disks) · [Starbases](#starbases) · [Ships and movement](#ships-and-movement) · [Combat and tactics](#combat-and-tactics) · [Mines and web mines](#mines-and-web-mines) · [Friendly codes](#friendly-codes) · [Hiding and scouting](#hiding-and-scouting) · [Diplomacy](#diplomacy) · [Sources](#sources)
 
-**Races:** [Federation](#federation) · [Lizards](#lizards) · [Birds](#birds) · [Fury](#fury) · [Privateers](#privateers) · [Cyborg](#cyborg) · [Crystals](#crystals) · [Empire](#empire) · [Robots](#robots) · [Rebels](#rebels) · [Colonies](#colonies) · [Horwasp](#horwasp)
+**Races:** tips for each race and the comparison who against whom have their own page: [Races](RACES.md).
 
 The tips hold for **THost, PHost and planets.nu**. Only where this is not so a mark says it, for example **(planets.nu only)**. **(Campaign only)** means: planets.nu, a game with Campaign rules, and the race has the advantage.
 
@@ -12,14 +12,7 @@ The tips hold for **THost, PHost and planets.nu**. Only where this is not so a m
 
 ### Know the order of the turn
 
-Nearly every trick rests on what the host works out first. Roughly in this order:
-
-- Moving cargo, giving ships away with `gsX`, Rob Ship.
-- Laying mines, then Mine Sweep. Both happen **before** the ships move, so at the old place.
-- Super Refit and ship building.
-- Movement: tows first, then the others, Intercept last. After that the chunnel.
-- Combat, then Pillage Planet and Rebel Ground Attack.
-- The planets come last: mining, taxes, growth.
+Nearly every trick rests on what the host works out first. The order for planets.nu, THost and PHost, and what follows from it, has its own page: [Host order](HOSTORDER_EN.md).
 
 ### Low and high ship numbers
 
@@ -48,6 +41,16 @@ It pays over many turns. It is less good in short games, when you need ships at 
 ### Tax and move on
 
 A full large freighter lands on a planet with natives, taxes them once down to about 40 and flies on with the money and the colonists.
+
+### Terraformers: how far?
+
+- **Rescue first:** cold planets to 15 degrees, hot ones to 84. Only in between do colonists grow, outside they die out.
+- **Then 38 or 62 degrees will do:** there they already grow at 93 % of the speed at 50 degrees.
+- **All the way to 50** only where many colonists should live: at 50 degrees there is room for 10 million, at 30 degrees for 8.1 million, at 80 degrees for 5.9 million.
+- **Exceptions:** the Rebels do without up to 19 degrees. The Crystals want it hot, best 85 to 100 degrees.
+- **Where first?** To planets near home, then to the front, where a starbase needs many clans.
+
+After the forum (commanderkoski, Psydev, Dioxymoronic, Pitard); the numbers are worked out again.
 
 ### Where to use Hisssss! and Enlighten
 
@@ -102,7 +105,7 @@ Worked out by the rules of the planets.nu client. When you beam down to a planet
 
 ### Who may enter?
 
-Ships with 200 kt hull mass or more, and also Neutronic Fuel Carrier, Large Deep Space Freighter, Super Transport Freighter and Chameleon Class Freighter are destroyed when they enter. Only the Evil Empire takes everything in, see [Empire](#empire). Tows break at the edge, and with `HYP` you get in but not out.
+Ships with 200 kt hull mass or more, and also Neutronic Fuel Carrier, Large Deep Space Freighter, Super Transport Freighter and Chameleon Class Freighter are destroyed when they enter. Only the Evil Empire takes everything in, see [Empire](RACES.md#empire). Tows break at the edge, and with `HYP` you get in but not out.
 
 ## Starbases
 
@@ -119,6 +122,48 @@ A damaged starbase loses tech levels. Repairs remove the damage but do not bring
 *planets.nu only*
 
 If the game has a limit per player (planet limited ships), only your own limit counts for building. For **cloning** the limit of the whole game counts as well: once it is reached, no ship is cloned. Shift+F11 and the build page tell you.
+
+### The build queue: PQ and PPQ
+
+*planets.nu only, games with a common ship limit. Production Queue (PQ) and Planetary Production Queue (PPQ); PPQ has been usual in standard games since 2021.*
+
+**How the host works it out:**
+
+- **Before the limit** each starbase builds its ship without points. A starbase without a build order brings 2 priority points instead.
+- **At the limit** a build costs 1 point plus 1 for each started 50 kt of hull mass, 21 at most. `pb1` to `pb9` set the order.
+- **PPQ: free places come without points** when the number of ships falls below the limit. At least 10 builds are shared out by the share of planets. So more planets mean more ships.
+- **`rb1` to `rb9` (PPQ only)** tell which starbase gets such a free build. Without a code it goes to the heaviest hull.
+- **More points:** 1 per recycled ship, 1 per Glory Device, 2 for a destroyed starbase if the planet is yours at the end of the turn.
+
+**How to use it** (forum: commanderkoski, Dioxymoronic, Koshling, McNimble, after an idea of Kjn):
+
+- **Many starbases early, then save points.** This pays as long as a new starbase brings more points until the limit than a ship costs afterwards.
+- **Before the limit the big and the useful ships:** carriers, Merlins, freighters cost no points now.
+- **At the limit spend at once and attack** instead of hoarding points: then the others have to use theirs up as well, and your neighbour meets new ships. Not everybody finds the attack always right, it depends on the game.
+- **Always keep a build order with `rbX` ready.** Without an order your free build goes to somebody else.
+- **PPQ: recycle together.** Scrap cheap ships at one blow until the number is below the limit, and build big ships with `rbX` without points. By surprise, so that the others have nothing prepared.
+- **Who gains:** races with heavy carriers, because their hulls cost many points. Small, strong ships get along well with points, too.
+
+### At the ship limit: a Merlin for points
+
+When the common ship limit is reached, only players with priority points build. Who destroys a ship in combat gets 1 point for each 100 kt of hull mass or part of it, a build costs 1 point for each 50 kt or part of it. `Alt+B` shows both: on planets.nu at the bottom for the chosen hull (`PP: kill 10, build 20`), with THost beside each hull. `10/19` at the Merlin Class Alchemy Ship means 10 points for the kill, 19 for the build. On planets.nu with the Production Queue a build costs one point more, this is included.
+
+This led to **Merlin queue control** (described by Emork, Planets Magazine 2013): you shoot down your own Merlin as an enemy ship.
+
+- You need a prisoner: a foreign ship without fuel, on tow, with 1 clan of yours aboard.
+- Your Merlin is at the same place with `gsX` and the race of the prisoner. Your carrier beside it is set to Kill. Beams and torpedoes easily capture the empty Merlin instead of destroying it.
+- During the host run the Merlin changes its owner and is destroyed: 10 points and a free slot. That is enough for three Cobol Class Research Cruisers or two Ill Wind Class Battlecruisers.
+- Privateers and Crystals set `nbr` at the tug, else they capture the prisoner themselves.
+- Never fly a ship with clans to the prisoner if the enemy can use it, and keep a second one ready.
+
+**Experience from the forum** (planets.flarum.cloud, “Ethicality of Merlin queue control” and “What is your approach to PPQ”):
+
+- **Build the Merlins to be sacrificed before the limit:** StarDrive 1, no beams. Then they cost no points and do not fight back. Privateers give them one beam so that they can rob until then.
+- It pays most for races with small, good ships: Privateers, Lizards, Crystals, Birds, Fury. A Crystal player got about five fully equipped Sky Garnets for one Merlin. You can also leave the kill to an ally, then the ally gets the points.
+- The newer queue with `rbX` and the setting that `gsX` must match on both sides are meant to weaken the trick. Whether they stop it altogether stayed open there. Try it with one ship before you rely on it.
+- **Is it fair?** This is disputed. Some call it a dirty trick against the spirit of the game, others a legal use of the rules as in board and card games. Among friends, agree on it before the game.
+
+It does **not** work where each player has an own limit by planets (planets.nu, Planets Limit Ships, also in the Home Sector). There are no points there, and the line in `Alt+B` is missing. With PHost all depends on the settings of the host, so VPA64 shows nothing there.
 
 ### Beware of Force a Surrender
 
@@ -336,104 +381,15 @@ What you grant protects the other player – not you. Always check what the **ot
 
 In the player profile **W** shows who has played with whom before. Choose a pair with the arrow keys; **Enter** shows the games they had together, **T** the turns in which both really were there at the same time. People who often play together are more likely to be allies.
 
-## Federation
+## Sources
 
-- **Low number first:** Super Refit goes in the order of ship numbers. The ship that should get the best set of weapons needs the lowest one.
-- **Super Refit only with a full set:** the ship gets the best **complete** set of engines, beams and torpedo tubes. The old weapons come off in any case, and a ship that was only partly armed may end up with none. Count before you refit. **(planets.nu only)**
-- **Sharing torpedoes:** the first ship also loads the matching torpedoes of the starbase until its hold is full. If several ships should get some, fill the hold of the first with supplies beforehand. **(planets.nu only)**
-- **New ships come first:** a starbase builds first and refits afterwards. A new ship can take the parts away from the Super Refit. **(planets.nu only)**
-- **Missouri Class Battleship instead of Nova Class Super-Dreadnought before the ship limit:** less than half the minerals per ship. The Nova follows after the limit, when build slots are scarcer than minerals.
-- **Against heavy carriers:** Missouri, Missouri, Kittyhawk has proved itself. Simulate the order first and fix it with number codes.
-- **Enhanced Recycle:** VPA64 gives the return as measured in real games; it is a little less than on the help page. **(Campaign only)**
+Thanks to everybody who shared what they know. We summed up and did not copy; mistakes in doing so are ours.
 
-## Lizards
-
-- **Hisssss! works before taxes:** it lifts the mood before taxes are taken. You can tax higher in the same turn. Growth itself does not get faster.
-- **For friends too:** Hisssss! also works at planets of allies – good for a trade.
-- **Not too many ships:** the game settings say how many ships count per planet. **(planets.nu only)**
-- **Chameleon Class Freighter:** it only pretends to be another ship class. Name, number and **mass** stay real. Load it so that the mass fits the false class. **(planets.nu only)**
-
-## Birds
-
-- **Only one ship with the target code:** if Super Spy Deluxe should force a code on a planet, give it to one ship. All others carry a code starting with `x`, or they overwrite each other.
-- **Check the primary enemy:** Cloak with a primary enemy means fighting. The most common mistake of the Birds.
-- **Cloak and Intercept:** use this mission of your own for intercepting, not the ordinary Intercept. Only with it does the ship cloak again after the fight. **(planets.nu only)**
-- **Capturing a Super Star Destroyer:** take X-Ray Laser beams and Gamma Bomb torpedoes; both kill crew and do little damage. The Super Star Destroyer must have no fighters left. Simulate it first.
-
-## Fury
-
-*With THost and PHost the race is called The Fascists. In Campaign games with the advantage, Pillage Planet is called Plunder Planet.*
-
-- **Getting rid of Amorphous natives:** drop 1 clan and use Pillage Planet in the same turn. It comes before the Amorphous eat the colonists, and it is one of the few ways to reduce them at all.
-- **Pillage Planet hits everybody:** your own planets and those of allies as well; no treaty protects. VPA64 warns you.
-- **Sharing the loot:** money and supplies go to your ships in orbit, lowest number first. When the holds are full, supplies become money. Only one ship per planet and turn carries out the mission.
-- **Repairs included:** Pillage Planet comes after combat. With the supplies on board the ship repairs itself.
-- **Glory Device without fuel:** `pop` works without fuel, and so does `trg` with a primary enemy. With mission KILL!!! it needs fuel. **(planets.nu only)**
-- **Supplies against your own bang:** supplies on board the escorts repair the damage before combat.
-- **Saber Class Frigate instead of D19b Nefarious Class Destroyer in a pack:** the Saber does only half the damage to your own ships (10 instead of 20 %).
-- **Shield Generator:** needs fuel; the engines of the fighting ship count. **(Campaign only)**
-
-## Privateers
-
-- **Two ships for a fat prize:** Rob Ship fails in about 1 % of the cases. For a target that matters plan two ships.
-- **Low numbers are worth gold:** Rob Ship goes in the order of ship numbers. With low ones you are ahead of a second Privateer and of those who want to break free.
-- **Capturing without moving:** the Tow mission is enough to take a ship over, you need not fly.
-- **Towed ships with Gravitonic Accelerators:** their warp counts only once when they try to break free. A target with warp 9 and a far waypoint can escape. **(planets.nu only)**
-- **No Rob Ship in a protofield:** if the target is in a protofield of the Horwasp that exists at the start of the turn, your ship is destroyed. VPA64 warns you. **(planets.nu only)**
-- **Pleasure Planet on a home world:** lowers the natives by 3 each turn. **(Campaign only)**
-
-## Cyborg
-
-- **New codes for all Firecloud Class Cruisers each turn:** if an old code is left that still points at a target, a fleet that has just arrived jumps on at once.
-- **Whoever should stay goes to the warp well:** own ships at the place always jump along. A ship beside the planet, in the warp well, stays.
-- **Starbase first, assimilate later:** a single clan of natives is enough for tech 10. Build the starbase before it is gone.
-- **Leave room in the hold:** after combat a cube collects fuel and minerals of the beaten ship, but only as far as there is room.
-- **Ion storm:** ships are damaged and moved first, then they jump. After the drift they may no longer be at the Firecloud. **(planets.nu only)**
-- **Stargate:** best in a nebula. Each Firecloud in the field can move and jump in the same turn. **(Campaign only)**
-
-## Crystals
-
-- **Change your web mines a little each turn:** a few light years more or less, for example with an Opal Class Torpedo Boat. Otherwise the enemy knows the edge and sweeps from outside without danger.
-- **Scoop with a low number:** `msc` goes in the order of ship numbers.
-- **Mark 7 Photon instead of Mark 4 Photon:** needs fewer minerals per mine.
-- **An alliance in one direction is enough:** whether somebody may pass your web mines depends only on what **you** grant him. **(planets.nu only)**
-- **As an enemy:** let a small ship with just enough fuel tow the ship with Mine Sweep. If the field drains it, little is lost.
-- **As an enemy:** Cloak does not help against web mines; the chance stays 5 % per light year. **(planets.nu only)**
-
-## Empire
-
-- **Imperial Assault:** the Super Star Destroyer needs 10 clans and fuel, and must not be damaged. It can arrive empty and be fuelled next turn by your **own** cloaked ship.
-- **No primary enemy for the Super Star Destroyer:** otherwise it fights instead of landing, and with damage there is no Imperial Assault.
-- **Fighter Transfer:** reaches 200 ly. A row of starbases carries fighters right across the empire. **(planets.nu only)**
-- **Debris disks:** your ships may enter but can hit debris – the faster, the likelier. Warp 5 at most, and take supplies for repairs. **(planets.nu only)**
-- **Aggregator Class Interdictor:** enemies fly straight at it to get rid of the field. Two ships that cover each other last longer. **(planets.nu only)**
-- **Intercept Interference** now belongs to the Moscow Class Star Escort, no longer to the Super Star Cruiser. **(planets.nu only)**
-- **Gorbie Class Battlecarrier on the left or the right?** On the left it does better against carriers and worse against torpedo ships. Press Tab in the combat simulator to try both sides.
-- **Compare Dark Sense:** VPA64 shows the difference to the last report of the same planet. 400 kt less fuel: big ships have been fuelled. Minerals jump: a Merlin works there. Minerals and money gone: something was built.
-
-## Robots
-
-- **Cat's Paw Class Destroyer:** known as the workhorse of the Robots.
-- **Small fields early:** Robots get four mines where others get one. A few torpedoes already secure a whole planet.
-- **Dense Minefields** only pay with more than 22500 mines per field. **(Campaign only)**
-
-## Rebels
-
-- **Rebel Ground Attack on your own planets:** it hits your own planets and those of allies too, no treaty protects. Some make use of it: if all colonists are lost, their mood starts anew at the next landing, that of the natives does not.
-- **Falcon Class Escort under the Energy Defense Field:** `EDF` prevents attacks in orbit, and the Falcon can hide under it. The planet needs 20 posts and burns 25 kt fuel each turn. **(Campaign only)**
-
-## Colonies
-
-- **Fighters sweep after the beams:** with Mine Sweep the beams go first, then the fighters take the rest. At planets.nu this works with protofields, too.
-- **Iron Lady Class Command Ship:** the ships at the place of a Command Ship move before Lay Mines and Mine Sweep. So both already work at the new place; the preview in VPA64 does the same. Ships that tow, are towed or have Intercept are not included. **(Campaign only)**
-
-## Horwasp
-
-*planets.nu only. Against the Horwasp and with them.*
-
-- **Code 000 against Stingers:** gives you the right side in combat.
-- **Rob Ship:** safe only if there is no protofield at the start of the turn.
-- **No fuel, no ship:** a Horwasp ship without fuel perishes.
-- **Tow rocks instead of shooting at them:** a thrown rock can be pulled away.
-- **Web mines stop ships but not pods.** An Aggregator Class Interdictor stops pods.
-- **Scratch first:** just 1 clan less lowers the tech from 10 to 9. A small fight beforehand makes the big one easier.
+- PlanetsCon LIVE: [talks 2019 to 2026](https://www.planetscon.live/). From there, for example, taxes in steps, the first 15 turns, move through and collect, the 1 MC detector, the main code for all fields and treaties
+- Discord of planets.nu, mainly the channels “basic strategy” and “general help”: avoiding tow, cargo to cloaked friends, damage costs tech, front planets, a new field beside an old one
+- Help of planets.nu: [Host Order](https://help.planets.nu/host-order), [Minefields](https://help.planets.nu/minefields), [Defense Outposts](https://help.planets.nu/defense-outposts), [Nebulas](https://help.planets.nu/nebulas), [Debris Disks](https://help.planets.nu/debris-disks), [PQ](https://help.planets.nu/queue-pq) and [PPQ](https://help.planets.nu/queue-ppq), [Cloak and Intercept](https://help.planets.nu/cloak-intercept), [Military Score](https://help.planets.nu/military-score)
+- Build queue: commanderkoski, Dioxymoronic, Koshling, Psydev, McNimble: [What is your approach to PPQ?](https://planets.flarum.cloud/d/53)
+- Merlin Queue Control: Emork: [Confessions of a Queue Controller](https://planetsmagazine.com/2013/05/04/confessions-of-a-queue-controller/), Planets Magazine 2013; commanderkoski, Sibiryak, Pitard, Koshling and others: [Ethicality of Merlin queue control](https://planets.flarum.cloud/d/54)
+- Terraformers: commanderkoski, Psydev, Dioxymoronic, Pitard: [How do you use terraformers?](https://planets.flarum.cloud/d/12)
+- Who knows whom: idea from the Player Affinity Tool by derblondehans and Whisperer
+- Anything not covered there: own research or unknown

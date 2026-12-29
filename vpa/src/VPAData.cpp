@@ -2858,7 +2858,9 @@ i16 CHappyChange(i16 id, Bool accurate) {
       }
     }
   }
-  i -= uNuRules::FearAt(id);                             // 1.0.22: Campaign
+  if (const i32 f = uNuRules::FearAt(id); f > 0) {         // 1.0.22: Campaign; 1.0.45: it comes after the limit of 100
+    i = uAuxF::Min(i, uAuxF::Max(100 - rt::nn(p)->Cstat, 0)) - f;
+  }
   CHappyChange_r = i;
   return CHappyChange_r;
 }
@@ -2907,7 +2909,9 @@ i16 NHappyChange(i16 id, Bool accurate) {
       }
     }
   }
-  i -= uNuRules::FearAt(id);                             // 1.0.22: Campaign
+  if (const i32 f = uNuRules::FearAt(id); f > 0) {         // 1.0.22: Campaign; 1.0.45: it comes after the limit of 100
+    i = uAuxF::Min(i, uAuxF::Max(100 - rt::nn(p)->Nstat, 0)) - f;
+  }
   NHappyChange_r = i;
   return NHappyChange_r;
 }
@@ -3392,6 +3396,19 @@ Bool OwnShipDesign(u8 owner, u8 hull) {
   return OwnShipDesign_r;
 }
 
+// 1.0.48: the reported mass has the weapons in it: hull + beams + tubes + fuel + cargo
+i16 LoadExact(const uVPAData::SRec& h) {
+  if (h.hull < 1 || h.hull > NUM_HULLS || h.mass < 0) {
+    return -1;
+  }
+  const i16 nb = uVPAData::v.Hulls[h.hull].weapons == 0 ? 0 : h.weapons, nt = uVPAData::v.Hulls[h.hull].launchers == 0 ? 0 : h.launchers;
+  if (nb < 0 || nt < 0 || (nb > 0 && (h.Wl < 1 || h.Wl > 10)) || (nt > 0 && (h.Tl < 1 || h.Tl > 11))) {
+    return -1;
+  }
+  const i32 rest = h.mass - uVPAData::v.Hulls[h.hull].mass - (nb > 0 ? nb * uVPAData::v.Beams[h.Wl].mass : 0) - (nt > 0 ? nt * uVPAData::v.Torps[h.Tl].mass : 0);
+  return rest < 0 ? -1 : (i16)rest;                        // less than nothing: it was refitted since
+}
+
 rt::PStr<20> FuelCargoMass(uVPAData::SRec* h) {
   i16 i;
   i16 j;
@@ -3400,6 +3417,10 @@ rt::PStr<20> FuelCargoMass(uVPAData::SRec* h) {
   rt::PStr<20> FuelCargoMass_r;
   s.len = 0;
   s1.len = 0;
+  if (const i16 e = uVPAData::LoadExact(*rt::nn(h)); e >= 0) {
+    rt::sassign(FuelCargoMass_r, rt::sv(uStrF::NStr0(e)));
+    return FuelCargoMass_r;
+  }
   {
     auto& w20 = (*rt::nn(h));
     if (w20.hull != -1 && w20.mass != -1) {
@@ -4013,7 +4034,8 @@ struct CalcMove_F {
       if (sh.fuel >= 0) {
         // don't add fuel in Cobol runs out of fuel - to show BURN, not MAKE
         if (sh.mission != 8) {
-          if (uVPAData::IsShipFunc(sh, uVPAData::hfRamScoop)) {
+          // 1.0.42, planets.nu: none for a move that ends in a nebula (help.planets.nu/nebulas)
+          if (uVPAData::IsShipFunc(sh, uVPAData::hfRamScoop) && !(uVPAData::v.Addon.NU && uNuGame::NuNebulaIntensity(sh.x, sh.y) > 0)) {
             sh.fuel = uAuxF::Min(rt::round_((double)((float)sh.fuel + _sdist * (float)uVPAData::c.RamScoop)), uVPAData::v.Hulls[sh.hull].fuel);
           }
         }

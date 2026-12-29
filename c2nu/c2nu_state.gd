@@ -607,3 +607,48 @@ func display_text(s: String) -> String:
 	if not m(s, "^(?:[^\\x80-\\xFF]|[\\xC2-\\xDF][\\x80-\\xBF]|[\\xE0-\\xEF][\\x80-\\xBF]{2}|[\\xF0-\\xF4][\\x80-\\xBF]{3})*$"):
 		s = cp437_to_utf8(s)
 	return to_bytes(s).get_string_from_utf8()
+
+
+# 1.0.49: which times and turns planets.nu sends (Home Sector: "Turn added 19 minutes from now"): VPA64NUT.TXT, names of fields with
+# their numbers and times; no keys, names or messages
+func note_times(label: String, reply: Variant) -> void:
+	if dead or not is_hash(reply):
+		return
+	var keep: int = errno
+	var all := []
+	if file_exists("VPA64NUT.TXT"):
+		var skip := false
+		for l: String in read_file("VPA64NUT.TXT").replace("\r", "").split("\n"):
+			if l.begins_with("["):
+				skip = l == "[" + label + "]"
+			if not skip and l != "":
+				all.append(l)
+	all.append("[" + label + "]")
+	all.append("clock = " + Time.get_datetime_string_from_system(true))
+	_note_fields(all, reply, "", 0, label != "loadturn")
+	var h := open_write("VPA64NUT.TXT", true)
+	if h != null:
+		h.p("\n".join(all) + "\n")
+		h.close()
+	errno = keep
+
+
+func _note_fields(all: Array, d: Dictionary, path: String, depth: int, every: bool) -> void:
+	var names := []
+	for k: Variant in d:
+		var key := S(k)
+		var v: Variant = d[k]
+		if m(key, "(?i)key|pass|mail|token|user|name|desc|account|created"):
+			continue
+		if is_hash(v):
+			if depth < 3 and key != "settings":
+				_note_fields(all, v, path + key + ".", depth + 1, every)
+		elif v is Array:
+			names.append("%s[%d]" % [key, v.size()])
+			if m(key, "(?i)turn|bank|time") and v.size() <= 20:
+				all.append(path + key + " = " + S(JSON.stringify(v)).left(600))
+		elif m(key, "(?i)turn|time|date|next|last|wait|minute|hour|host|add|avail|bank|left") or every:
+			all.append(path + key + " = " + S(v).left(80).replace("\n", " "))
+		else:
+			names.append(key)
+	all.append(path + "(other) = " + ",".join(names))

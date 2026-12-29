@@ -265,7 +265,7 @@ rules44_test()
 
 
 def packages_test():
-    """1.0.28: only what changed goes to the server, in packages of at most 15500 characters, a ship with its planet, a planet with its base."""
+    """1.0.28: only what changed goes to the server, 1.0.49: in one block, after a failure in packages of at most 15500 characters, a ship with its planet, a planet with its base."""
     if opt.k not in "packages":
         return
     d = gen(61)
@@ -314,8 +314,8 @@ def packages_test():
     with_base = lambda pid: ["Planet%d" % pid] + (["Starbase%d" % bases[pid]] if pid in bases else [])
     allnames = sorted(["Planet%d" % p["id"] for p in own] + ["Starbase%d" % bases[p["id"]] for p in own if p["id"] in bases] + ["Ship%d" % i for i in at])
     good = names[0] == [] and names[1] == names[3] == sorted(["Ship2"] + with_base(at[2])) and names[2] == [] and names[4] == sorted(with_base(one)) \
-        and len(reqs[5]) == 1 and names[6] == allnames and len(reqs[6]) > 1 and names[7] == [] and names[8] == allnames \
-        and all(r[0] < 16500 and r[2] == 8 + len(r[1]) for q in reqs for r in q)
+        and len(reqs[5]) == 2 and reqs[5][1][0] < 16500 < reqs[5][0][0] and names[6] == allnames and len(reqs[6]) == 1 and names[7] == [] and names[8] == allnames \
+        and all(r[2] == 8 + len(r[1]) for q in reqs for r in q)
     STAT.setdefault("packages", [0, 0])[not good] += 1
     print("   packages of the whole turn:", [r[0] for r in reqs[6]])
     if not good:

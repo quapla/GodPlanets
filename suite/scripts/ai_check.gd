@@ -150,6 +150,8 @@ static func fitting(md: String, host: String, race: Array) -> String:
 			list = false
 		if skip:
 			continue
+		if l.begins_with("| **") and l.get_slice("**", 1) in TIPS and not TIPS.find(l.get_slice("**", 1)) + 1 in race:		# 1.0.49: a line about another enemy
+			continue
 		var item := l.begins_with("- ") or l.begins_with("|") or l.begins_with("  ")
 		if list and (item or l.strip_edges() == "" or (l.length() > 1 and l[0].is_valid_int())):
 			continue
@@ -158,6 +160,27 @@ static func fitting(md: String, host: String, race: Array) -> String:
 			list = l.strip_edges().ends_with(":")
 			continue
 		out.append(l)
+	return "\n".join(out)
+
+
+## 1.0.49: what follows from the host order, without the lists
+static func host_tips(md: String) -> String:
+	var a := md.find("## Die Folgen in Kürze")
+	var b := md.find("## planets.nu")
+	return "" if a < 0 or b < a else "\n" + md.substr(a, b - a).replace("\r", "").replace("## Die Folgen in Kürze", "## Host Order: die Folgen in Kürze")
+
+
+## 1.0.49: the page of the races without its menu, the matrix, the sources and their numbers
+static func race_tips(md: String) -> String:
+	md = md.replace("\r", "")
+	var a := md.find("## Federation")
+	var b := md.find("## Wer gegen wen")
+	if a < 0 or b < a:
+		return ""
+	var out := PackedStringArray()
+	for l in RegEx.create_from_string(" ?\\[(\\d+|E)\\]| ↔").sub(md.substr(a, b - a), "", true).split("\n"):
+		if not l.begins_with("[Nach oben]"):
+			out.append(l.replace("| Gegner | Do | Don’t | Quelle |", "| Gegner | Do | Don’t |").replace("|---|---|---|---|", "|---|---|---|").trim_suffix("|  |") + ("|" if l.ends_with("|  |") else ""))
 	return "\n".join(out)
 
 

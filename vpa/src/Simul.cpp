@@ -1130,7 +1130,7 @@ void BaseOrders(uVPAData::TurnData* w) {
   uVPAData::PRec* pl;
   uVPAData::SRec* s;
   i32 amt;
-  if (uNuRules::Game()) {                                  // 1.0.22: money between the bases, all at once
+  if (uNuRules::Game() || uNuRules::TradeThere()) {        // 1.0.22: money between the bases, all at once
     uVPAData::TurnData* old = uVPAData::v.TTurn->data;
     uVPAData::v.TTurn->data = w;
     std::vector<i32> move(uVPAData::NUM_PLANETS + 1, 0);
@@ -2869,9 +2869,9 @@ struct ApplyOrders_F {
       if (rt::nn(pb)->Ctax != rt::nn(pa)->Ctax) {
         rt::nn(pd)->Ctax = rt::nn(pb)->Ctax;
         uVPAData::v.GSOP[1] = -1;
-        if (rt::nn(pd)->colonists > 0 && rt::nn(pd)->Cstat + uVPAData::CHappyChange(p, uAuxF::Yes) < 40) {
+        if (rt::nn(pd)->colonists > 0 && (rt::nn(pd)->Cstat < 40 || rt::nn(pd)->Cstat + uVPAData::CHappyChange(p, uAuxF::Yes) < 40)) {      // 1.0.45: also who is at riot now
           oldtax = rt::nn(pd)->Ctax;
-          while (rt::nn(pd)->Ctax > 0 && rt::nn(pd)->Cstat + uVPAData::CHappyChange(p, uAuxF::Yes) < 40) {
+          while (rt::nn(pd)->Ctax > 0 && (rt::nn(pd)->Cstat < 40 || rt::nn(pd)->Cstat + uVPAData::CHappyChange(p, uAuxF::Yes) < 40)) {
             --rt::nn(pd)->Ctax;
           }
           if (rt::nn(pd)->Ctax != oldtax) {
@@ -2882,9 +2882,9 @@ struct ApplyOrders_F {
       if (rt::nn(pb)->Ntax != rt::nn(pa)->Ntax) {
         rt::nn(pd)->Ntax = rt::nn(pb)->Ntax;
         uVPAData::v.GSOP[1] = -1;
-        if (rt::nn(pd)->natives > 0 && rt::nn(pd)->Nstat + uVPAData::NHappyChange(p, uAuxF::Yes) < 40) {
+        if (rt::nn(pd)->natives > 0 && (rt::nn(pd)->Nstat < 40 || rt::nn(pd)->Nstat + uVPAData::NHappyChange(p, uAuxF::Yes) < 40)) {
           oldtax = rt::nn(pd)->Ntax;
-          while (rt::nn(pd)->Ntax > 0 && rt::nn(pd)->Nstat + uVPAData::NHappyChange(p, uAuxF::Yes) < 40) {
+          while (rt::nn(pd)->Ntax > 0 && (rt::nn(pd)->Nstat < 40 || rt::nn(pd)->Nstat + uVPAData::NHappyChange(p, uAuxF::Yes) < 40)) {
             --rt::nn(pd)->Ntax;
           }
           if (rt::nn(pd)->Ntax != oldtax) {

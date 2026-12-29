@@ -38,6 +38,7 @@ Bool StellarFatal(uVPAData::SRec* sh);
 i32 StellarRadiation(uVPAData::SRec* sh);
 Bool StellarNoMines(uVPAData::SRec* sh);
 i16 WormCheck(uVPAData::SRec* sh, i16& k);
+const uVPAData::SRec* WormTower(const uVPAData::SRec* sh);
 void DrawWXCircle(i16 x, i16 y, i16 r);
 void DrawMark(i16 x, i16 y, u8 c_, uVPAData::MarkType t);
 void DrawPath();

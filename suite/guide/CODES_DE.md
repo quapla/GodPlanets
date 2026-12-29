@@ -8,6 +8,8 @@ Zum Springen auf ein Thema klicken; oben öffnet **Inhalt** dasselbe Verzeichnis
 
 **Rassen:** [Codes einzelner Rassen](#codes-einzelner-rassen) · [Rassenzeichen](#rassenzeichen)
 
+**Woher:** [Quellen](#quellen)
+
 Was man mit den Codes anfangen kann, steht unter **Hilfen → Tipps und Tricks**. In VPA64 öffnet `?` bei der Eingabe eines Codes die Auswahl der Codes, die an dieser Stelle möglich sind.
 
 ## Regeln
@@ -157,3 +159,10 @@ Bei `gsX`, `miX`, `ffX` und `eeX` steht X für:
 Bei planets.nu ist X in `gsX` die Nummer des Spielers. In Spielen, in denen Rassen fehlen oder doppelt vorkommen, ist das nicht die Nummer der Rasse.
 
 `???` ist kein Code: PCC schreibt ihn, wenn es den wahren nicht kennt. Nicht verwenden.
+
+## Quellen
+
+- Liste der Codes: Stefan Reuther und Mitwirkende, PCC2 (`fcodes.cc`)
+- planets.nu: [Friendly Codes](https://help.planets.nu/friendly-codes)
+- PHost: [Friendly Codes](https://www.phost.de/phost4doc/fcodes.html), Anleitung zu PHost 4
+- THost: Donovan’s VGA Planets: [Friendly Codes](https://www.donovansvgap.com/help/friendlycodes.htm)

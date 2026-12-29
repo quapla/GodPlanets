@@ -7875,6 +7875,17 @@ void ExtFeatReadDataHook() {
 
 void ExtFeatBuildingWriteCalcHook(i16 Hn, i16 En, i16 blW, i16 Wn, i16 blT, i16 Tn) {
   uExtFeat::ScoringMethodKey sm;
+  if (uVPAData::v.Addon.NU) {                              // 1.0.50: no AScore there: the priority points of the chosen hull
+    if (i16 kill = 0, build = 0; uNuRules::HullPoints(Hn, kill, build)) {
+      uptcgraph::SetColor(uptcgraph::LightGray);
+      uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::NormWidth);
+      uptcgraph::SetWriteMode(uptcgraph::NormalPut);
+      uptcgraph::Line(0, 469, 183, 469);
+      uScreen::Clear(0, 472, 182, 479);
+      uptcgraph::OutTextXY(0, 472, rt::cat(rt::lit("PP: kill "), rt::sv(uStrF::NStr0(kill)), rt::lit(", build "), rt::sv(uStrF::NStr0(build))));
+    }
+    return;
+  }
   sm = uExtFeat::GetScoringMethod();
   if (sm < uExtFeat::smUnknown) {
     uptcgraph::SetColor(uptcgraph::LightGray);

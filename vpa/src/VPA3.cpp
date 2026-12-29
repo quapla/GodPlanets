@@ -4095,6 +4095,7 @@ void NextShip(i16 dn) {
   uVPAData::SRec* p;
   n = uVPAData::c.lock & uVPAData::LockLo;
   n0 = n;
+  const Bool station = uNuRules::IsStation(n0);            // 1.0.46: trade stations have a round of their own
   do {
     n += dn;
     if (n > uVPAData::NUM_SHIPS) {
@@ -4103,7 +4104,7 @@ void NextShip(i16 dn) {
       n = uVPAData::NUM_SHIPS;
     }
     p = rt::nn(rt::nn(uVPAData::v.TTurn)->data)->ship[n];
-  } while (!(n == n0 || (p != nullptr && rt::nn(p)->when == uVPAData::v.turn && uVPA3::SameOwner(rt::nn(uVPAData::v.lship)->owner & uVPAData::LockLo, rt::nn(p)->owner))));
+  } while (!(n == n0 || (p != nullptr && rt::nn(p)->when == uVPAData::v.turn && uVPA3::SameOwner(rt::nn(uVPAData::v.lship)->owner & uVPAData::LockLo, rt::nn(p)->owner) && uNuRules::IsStation(n) == station)));
   if (n == n0) {
     return;
   }
@@ -4175,6 +4176,7 @@ void NextActiveShip(i16 dn) {
   uVPAData::SRec* p;
   n = uVPAData::c.lock & uVPAData::LockLo;
   n0 = n;
+  const Bool station = uNuRules::IsStation(n0);
   do {
     n += dn;
     if (n > uVPAData::NUM_SHIPS) {
@@ -4183,7 +4185,7 @@ void NextActiveShip(i16 dn) {
       n = uVPAData::NUM_SHIPS;
     }
     p = rt::nn(rt::nn(uVPAData::v.TTurn)->data)->ship[n];
-  } while (!(n == n0 || (p != nullptr && rt::nn(p)->when == uVPAData::v.turn && uVPA3::SameOwner(rt::nn(uVPAData::v.lship)->owner, rt::nn(p)->owner) && (uVPAData::v.actlist[n] & uVPAData::LockS) != uVPAData::LockS)));
+  } while (!(n == n0 || (p != nullptr && rt::nn(p)->when == uVPAData::v.turn && uVPA3::SameOwner(rt::nn(uVPAData::v.lship)->owner, rt::nn(p)->owner) && uNuRules::IsStation(n) == station && (uVPAData::v.actlist[n] & uVPAData::LockS) != uVPAData::LockS)));
   if (n == n0) {
     return;
   }

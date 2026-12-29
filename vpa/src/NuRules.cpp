@@ -347,6 +347,17 @@ Bool IonSafe(i16 ship) {
   return p > 0 && D()->base[p] != nullptr && D()->base[p]->owner == Me();
 }
 
+// 1.0.49: damage of one mine in percent.  THost and planets.nu round 10000 / (mass + 1) (11 hits in real turns: Missouri 25, Patriot 110,
+// LDSF 76, Diplomacy 55, Cobol 86, RU25 152 ...); PHost cuts off and has no + 1 (PHost formulas)
+i32 MineHit(i16 hull, Bool web) {
+  const double d = 100.0 * (web ? uVPAData::c.WebHitDamageFor100KT : uVPAData::c.MineHitDamageFor100KT);
+  const i16 mass = uVPAData::v.Hulls[hull].mass;
+  if (uVPAData::c.PHOST && !uVPAData::v.Addon.NU) {
+    return (i32)(d / std::max<i16>(mass, 1));
+  }
+  return (i32)std::floor(d / (mass + 1) + 0.5);
+}
+
 Bool StormOn(i16 ship, i16 when, StormHit& h) {
   h = StormHit();
   if (!uVPAData::v.Addon.NU || D() == nullptr || ship < 1 || ship > uVPAData::NUM_SHIPS || !Mine(D()->ship[ship]) || (when == 1 && IonSafe(ship))) {
@@ -903,8 +914,9 @@ i32 BuildClans(SRec& s) {
 }
 
 // "Fear": 1 to 10 points a turn by the distance, only the nearest ship counts
+// 1.0.45: a Horwasp hive does the same in every game of planets.nu (help: Horwasp Starships); 230 turns of a Home Sector fit exactly
 i32 FearAt(i16 planet) {
-  if (!Game() || !PlanetOK(planet) || D()->planet[planet] == nullptr) {
+  if (!uVPAData::v.Addon.NU || !PlanetOK(planet) || D()->planet[planet] == nullptr) {
     return 0;
   }
   const i16 o = D()->planet[planet]->owner;
@@ -914,7 +926,7 @@ i32 FearAt(i16 planet) {
   i32 worst = 0;
   for (i16 k = 1; k <= uVPAData::NUM_SHIPS; k++) {
     const SRec* s = D()->ship[k];
-    if (!Known(s) || s->when != Now() || s->owner == o || !Can(*s, rt::lit("Fear"))) {
+    if (!Known(s) || s->when != Now() || s->owner == o || !((Game() && Can(*s, rt::lit("Fear"))) || Hull(*s) == 106)) {
       continue;
     }
     if (o == Me() && s->owner >= 1 && s->owner <= 12 && uNuGame::v.NuRel[s->owner].known && uNuGame::v.NuRel[s->owner].lfrom >= 2) {
@@ -955,27 +967,350 @@ i16 SunHeat(i16 planet) {
   return (i16)(sum / 100);
 }
 
-static Bool StationNear(i16 p, i16 q) {
+static Bool Station(const SRec* s) {
+  return Mine(s) && Hull(*s) >= 171 && Hull(*s) <= 173;    // 171 = Galactic Trade Station
+}
+
+Bool IsStation(i16 ship) {
+  return uVPAData::v.Addon.NU && D() != nullptr && ship >= 1 && ship <= uVPAData::NUM_SHIPS && Station(D()->ship[ship]);
+}
+
+Bool TradeThere() {
+  if (!uVPAData::v.Addon.NU || D() == nullptr) {
+    return false;
+  }
   for (i16 k = 1; k <= uVPAData::NUM_SHIPS; k++) {
-    const SRec* s = D()->ship[k];
-    if (!Mine(s) || s->warp != 0 || s->damage != 0) {
-      continue;
-    }
-    const i32 h = Hull(*s);
-    if (h >= 171 && h <= 173 && Dist2(s->x, s->y, D()->xyplan[p][1], D()->xyplan[p][2]) <= 10000 && Dist2(s->x, s->y, D()->xyplan[q][1], D()->xyplan[q][2]) <= 10000 && PlanetHere(s->x, s->y) == 0) {
+    if (Station(D()->ship[k])) {
       return true;
     }
   }
   return false;
 }
 
+// 1.0.43 (text of the hull): "Must be away from a planet and not move to be active"; stations link within 200 ly
+std::vector<TradeSt> TradeNet() {
+  std::vector<TradeSt> l;
+  if (!uVPAData::v.Addon.NU || D() == nullptr) {                    // the Home Sector has stations and is no Campaign game
+    return l;
+  }
+  Bool gts = false;
+  int all = 0;
+  for (i16 k = 1; k <= uVPAData::NUM_SHIPS; k++) {
+    const SRec* s = D()->ship[k];
+    if (!Station(s)) {
+      continue;
+    }
+    TradeSt t{k, s->x, s->y, Hull(*s) == 171, false, tradeOK, 0, false, false};
+    const i16 by = uVPAData::UnderTow(k);
+    const i16 tug = by > 0 && by <= uVPAData::NUM_SHIPS && D()->ship[by] != nullptr ? by : 0;      // 1.0.49: also if the tug stands
+    t.why = tug > 0 ? tradeTowed : PlanetHere(s->x, s->y) != 0 ? tradePlanet : s->warp != 0 ? tradeMoves : s->damage != 0 ? tradeDamaged : tradeOK;
+    gts = gts || t.gts;
+    all++;
+    l.push_back(t);
+    if (tug > 0 && tug <= uVPAData::NUM_SHIPS && Mine(D()->ship[tug]) && (D()->ship[tug]->wx != 0 || D()->ship[tug]->wy != 0)) {
+      const SRec& g = *D()->ship[tug];
+      t.x = (i16)(g.x + g.wx);
+      t.y = (i16)(g.y + g.wy);
+      t.goal = true;
+      t.why = PlanetHere(t.x, t.y) != 0 ? tradePlanet : tradeOK;
+      l.push_back(t);
+    }
+  }
+  i16 n = 0;
+  for (size_t i = 0; i < l.size(); i++) {
+    if (l[i].goal || l[i].why != tradeOK || l[i].net != 0) {
+      continue;
+    }
+    n++;
+    Bool g = !gts;
+    std::vector<size_t> q{i};
+    l[i].net = n;
+    for (size_t h = 0; h < q.size(); h++) {
+      g = g || l[q[h]].gts;
+      for (size_t j = 0; j < l.size(); j++) {
+        if (!l[j].goal && l[j].why == tradeOK && l[j].net == 0 && Dist2(l[q[h]].x, l[q[h]].y, l[j].x, l[j].y) <= TradeLink2) {
+          l[j].net = n;
+          q.push_back(j);
+        }
+      }
+    }
+    for (size_t h : q) {
+      l[h].linked = g;
+      l[h].alone = q.size() == 1 && all > 1;
+    }
+  }
+  return l;
+}
+
+i16 TradeNear(i16 planet, const std::vector<TradeSt>& net) {
+  i16 best = -1;
+  i32 bd = 0;
+  for (size_t i = 0; i < net.size() && PlanetOK(planet); i++) {
+    if (net[i].net == 0) {
+      continue;
+    }
+    const i32 d = (i32)Dist2(net[i].x, net[i].y, D()->xyplan[planet][1], D()->xyplan[planet][2]);
+    if (d <= 10000 && (best < 0 || (net[i].linked && !net[best].linked) || (net[i].linked == net[best].linked && d < bd))) {
+      best = (i16)i;
+      bd = d;
+    }
+  }
+  return best;
+}
+
+static i16 TradeBases(i16 x, i16 y) {
+  i16 n = 0;
+  for (i16 p = 1; p <= uVPAData::NUM_PLANETS; p++) {
+    n += PlanetOK(p) && D()->base[p] != nullptr && D()->base[p]->owner == Me() && Dist2(x, y, D()->xyplan[p][1], D()->xyplan[p][2]) <= 10000 ? 1 : 0;
+  }
+  return n;
+}
+
+i16 TradeStation(i16 ship, i16& tug) {
+  tug = 0;
+  if (!uVPAData::v.Addon.NU || D() == nullptr || ship < 1 || ship > uVPAData::NUM_SHIPS || !Mine(D()->ship[ship])) {
+    return 0;
+  }
+  const SRec& s = *D()->ship[ship];
+  if (Station(&s)) {
+    const i16 t = uVPAData::UnderTow(ship);
+    tug = t > 0 && t <= uVPAData::NUM_SHIPS && Mine(D()->ship[t]) ? t : 0;
+    return ship;
+  }
+  if (s.mission == 7 && s.tow_ship >= 1 && s.tow_ship <= uVPAData::NUM_SHIPS && Station(D()->ship[s.tow_ship])) {
+    tug = ship;
+    return s.tow_ship;
+  }
+  return 0;
+}
+
+std::vector<TradeSt> TradeGoals() {
+  std::vector<TradeSt> l;
+  for (const TradeSt& q : TradeNet()) {
+    if (q.goal) {
+      l.erase(std::remove_if(l.begin(), l.end(), [&](const TradeSt& o) { return o.ship == q.ship; }), l.end());
+    }
+    l.push_back(q);
+  }
+  Bool gts = false;
+  for (TradeSt& q : l) {
+    q.net = 0;
+    q.linked = false;
+    q.alone = false;
+    gts = gts || q.gts;
+  }
+  const auto works = [](const TradeSt& q) { return q.goal ? q.why != tradePlanet : q.why == tradeOK; };
+  i16 n = 0;
+  for (size_t i = 0; i < l.size(); i++) {
+    if (l[i].net != 0 || !works(l[i])) {
+      continue;
+    }
+    n++;
+    std::vector<size_t> q{i};
+    l[i].net = n;
+    Bool g = !gts;
+    for (size_t h = 0; h < q.size(); h++) {
+      g = g || l[q[h]].gts;
+      for (size_t j = 0; j < l.size(); j++) {
+        if (l[j].net == 0 && works(l[j]) && Dist2(l[q[h]].x, l[q[h]].y, l[j].x, l[j].y) <= TradeLink2) {
+          l[j].net = n;
+          q.push_back(j);
+        }
+      }
+    }
+    for (size_t h : q) {
+      l[h].linked = g;
+      l[h].alone = q.size() == 1 && l.size() > 1;
+    }
+  }
+  return l;
+}
+
+Bool TradeBest(i16 station, i16& bx, i16& by) {
+  if (D() == nullptr || !IsStation(station)) {
+    return false;
+  }
+  const SRec& me = *D()->ship[station];
+  std::vector<TradeSt> o;
+  Bool gts = false, self = Hull(me) == 171;
+  for (const TradeSt& q : TradeGoals()) {
+    if (q.ship != station && q.net != 0) {
+      o.push_back(q);
+      gts = gts || q.gts;
+    }
+  }
+  // the nets of the others without this one
+  std::vector<int> net(o.size(), -1), size;
+  std::vector<char> good;
+  for (size_t i = 0; i < o.size(); i++) {
+    if (net[i] >= 0) {
+      continue;
+    }
+    std::vector<size_t> q{i};
+    net[i] = (int)size.size();
+    Bool g = self || !gts;
+    for (size_t h = 0; h < q.size(); h++) {
+      g = g || o[q[h]].gts;
+      for (size_t j = 0; j < o.size(); j++) {
+        if (net[j] < 0 && Dist2(o[q[h]].x, o[q[h]].y, o[j].x, o[j].y) <= TradeLink2) {
+          net[j] = net[i];
+          q.push_back(j);
+        }
+      }
+    }
+    size.push_back((int)q.size());
+    good.push_back(g);
+  }
+  struct Base { i32 x, y; Bool has; };
+  std::vector<Base> bases;
+  std::vector<std::pair<i32, i32>> planets;
+  for (i16 p = 1; p <= uVPAData::NUM_PLANETS; p++) {
+    if (!PlanetOK(p)) {
+      continue;
+    }
+    const i32 x = D()->xyplan[p][1], y = D()->xyplan[p][2];
+    if (Dist2(x, y, me.x, me.y) > 40000) {
+      continue;
+    }
+    planets.push_back({x, y});
+    if (D()->base[p] != nullptr && D()->base[p]->owner == Me()) {
+      bases.push_back({x, y, std::any_of(o.begin(), o.end(), [&](const TradeSt& q) { return Dist2(q.x, q.y, x, y) <= 10000; })});
+    }
+  }
+  const auto legal = [&](i32 x, i32 y) {
+    if (x < 1 || y < 1 || uNuGame::NuRadiationAt(x, y) > 0) {
+      return false;
+    }
+    for (const auto& p : planets) {                        // beside every planet, outside of its warp well
+      if (Dist2(x, y, p.first, p.second) <= 9) {
+        return false;
+      }
+    }
+    for (i16 k = 1; k <= uNuGame::v.NuStN; k++) {
+      const auto& w = uNuGame::v.NuSt[k];
+      const i64 r = w.kind == uNuGame::stBlackHole ? w.r2 : w.kind == uNuGame::stStar || (w.kind == uNuGame::stDebris && w.r1 > 1) ? w.r1 : -1;
+      if (r >= 0 && Dist2(x, y, w.x, w.y) <= r * r) {
+        return false;
+      }
+    }
+    return true;
+  };
+  constexpr i32 Far = TradeTurns * 9;
+  double top = -1e300;
+  for (i32 dy = -Far; dy <= Far; dy++) {
+    for (i32 dx = -Far; dx <= Far; dx++) {
+      if (dx * dx + dy * dy > Far * Far) {
+        continue;
+      }
+      const i32 x = me.x + dx, y = me.y + dy;
+      std::vector<char> hit(size.size(), 0);
+      Bool link = false;
+      double gap = 1e6;
+      for (size_t i = 0; i < o.size(); i++) {
+        const i32 d = Dist2(x, y, o[i].x, o[i].y);
+        if (d <= TradeLink2) {
+          hit[net[i]] = 1;
+          link = link || good[net[i]];
+        } else if (good[net[i]]) {
+          gap = std::min(gap, std::sqrt((double)d));
+        }
+      }
+      int n = 0;
+      for (size_t k = 0; k < hit.size(); k++) {
+        n += hit[k] ? size[k] : 0;
+      }
+      // first the way to the galactic one with as many others as possible, then bases nobody has yet, then all bases, then a short way
+      double w = (link ? 1e7 : -1000 * gap) + n * 1e5 - std::sqrt((double)(dx * dx + dy * dy));
+      for (const Base& b : bases) {
+        w += Dist2(x, y, b.x, b.y) <= 10000 ? (b.has ? 20 : 1000) : 0;
+      }
+      if (w > top && legal(x, y)) {
+        top = w;
+        bx = (i16)x;
+        by = (i16)y;
+      }
+    }
+  }
+  return top > -1e300;
+}
+
+// 1.0.43: what the station does, or what it will do where the tug brings it (at most 18 letters)
+static rt::PStr<40> TradeHint(i16 i, u8& color) {
+  rt::PStr<40> t;
+  t.len = 0;
+  i16 tug = 0;
+  const i16 st = TradeStation(i, tug);
+  if (st == 0) {
+    return t;
+  }
+  color = uptcgraph::Yellow;
+  const Bool goal = st != i;
+  if (goal && D()->ship[i]->warp > 3) {
+    rt::sassign(t, rt::lit("TOW: max. warp 3"));
+    color = uptcgraph::LightRed;
+    return t;
+  }
+  if (uNuGame::c.NuShowJ && uVPA2::v.ObjN <= 4) {           // 1.0.49: Shift-J says it below the list of the objects
+    return t;
+  }
+  for (const TradeSt& q : TradeNet()) {
+    if (q.ship != st || q.goal != goal) {
+      continue;
+    }
+    const i16 n = TradeBases(q.x, q.y);
+    const auto num = [&] { return rt::PStr<20>(rt::cat(rt::sv(uStrF::NStr0(n)), n == 1 ? rt::lit(" base") : rt::lit(" bases"))); };
+    if (goal) {
+      Bool any = false, gts = false;                       // 1.0.47: with the goals of the others
+      for (const TradeSt& o : TradeGoals()) {
+        if (o.ship == st) {
+          gts = o.linked;
+        } else if (o.net != 0 && Dist2(o.x, o.y, q.x, q.y) <= TradeLink2) {
+          any = true;
+        }
+      }
+      if (q.why == tradePlanet) {
+        rt::sassign(t, rt::lit("Goal: on a planet"));
+      } else if (!gts) {
+        rt::sassign(t, rt::cat(rt::lit("Goal: "), rt::sv(uStrF::NStr0(n)), any ? rt::lit(", no GTS") : rt::lit(", no link")));
+      } else {
+        rt::sassign(t, rt::cat(rt::lit("Goal: "), rt::sv(num()), rt::lit(", OK")));
+        color = uptcgraph::LightGreen;
+      }
+    } else if (q.why != tradeOK) {
+      rt::sassign(t, q.why == tradePlanet ? rt::lit("OFF: at a planet") : q.why == tradeTowed ? rt::lit("OFF: on tow") : q.why == tradeMoves ? rt::lit("OFF: set warp 0") : rt::lit("OFF: damaged"));
+    } else if (!q.linked) {
+      rt::sassign(t, rt::cat(rt::sv(num()), rt::lit(", no GTS")));
+    } else {
+      rt::sassign(t, rt::cat(rt::lit("OK: "), rt::sv(num())));
+      color = uptcgraph::LightGreen;
+    }
+    return t;
+  }
+  return t;
+}
+
+// 1.0.43: also over several stations, not only one that is near both
 static Bool Linked(i16 p, i16 q) {
-  return Adv(38) || StationNear(p, q);
+  if (Adv(38)) {
+    return true;
+  }
+  const std::vector<TradeSt> net = TradeNet();
+  for (const TradeSt& a : net) {
+    if (a.net == 0 || Dist2(a.x, a.y, D()->xyplan[p][1], D()->xyplan[p][2]) > 10000) {
+      continue;
+    }
+    for (const TradeSt& b : net) {
+      if (b.net == a.net && Dist2(b.x, b.y, D()->xyplan[q][1], D()->xyplan[q][2]) <= 10000) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 // money sent (order 7) is shared evenly by the bases that receive (order 8); the other planets with today's money
 i32 MoneyMove(i16 planet, i32 funds) {
-  if (!Game() || !PlanetOK(planet) || D()->base[planet] == nullptr || D()->base[planet]->owner != Me()) {
+  if (!(Game() || TradeThere()) || !PlanetOK(planet) || D()->base[planet] == nullptr || D()->base[planet]->owner != Me()) {
     return 0;
   }
   const i16 o = D()->base[planet]->order;
@@ -1252,6 +1587,12 @@ static void Add(std::vector<Warn>& l, rt::SV t, i16 n, u8 color, i16 id) {
 }
 
 void PlanetWarn(i16 i, std::vector<Warn>& l) {
+  if (PlanetOK(i) && D()->planet[i] != nullptr) {          // 1.0.45, every host: taxed at riot
+    const PRec& r = *D()->planet[i];
+    if (r.owner == Me() && ((r.Ctax > 0 && r.colonists > 0 && r.Cstat < 40) || (r.Ntax > 0 && r.natives > 0 && r.Nrace > 0 && r.Nstat >= -300 && r.Nstat < 40))) {
+      Add(l, rt::lit("P-RiotTax:"), i, uptcgraph::Red, i);
+    }
+  }
   if (!uVPAData::v.Addon.NU || !PlanetOK(i) || D()->planet[i] == nullptr) {
     return;
   }
@@ -1291,6 +1632,25 @@ void PlanetWarn(i16 i, std::vector<Warn>& l) {
 // S104 (1.0.35): the help page (adv-enhanced-recycle) takes 75 % of the price of a priority build, with its + 1.  Two players
 // have measured less in games of January 2026, a Nova gives 10 and not 11: so we count as they do.  If a turn shows
 // something else: the old formula was ((1 + ceil(mass / 50)) * 3 + 3) / 4.  Cheaper hulls (Thor, D3) are not known to be different
+Bool HullPoints(i16 hull, i16& kill, i16& build) {
+  if (hull < 1 || hull > uVPAData::NUM_HULLS || uVPAData::v.Hulls[hull].mass <= 0 || uVPAData::c.PHOST) {
+    return false;                                          // PHost counts by its own configuration
+  }
+  const i32 mass = uVPAData::v.Hulls[hull].mass;
+  i32 per = 100, base = 0;
+  if (uVPAData::v.Addon.NU) {
+    if (uNuGame::NuSetInt(rt::AStr(rt::lit("shiplimittype"))) != 0) {
+      return false;                                        // Planets Limit Ships: every player has a limit of his own, no points
+    }
+    per = std::max<i32>(1, uNuGame::NuSetInt(rt::AStr(rt::lit("destructionmassperpp"))));
+    per = per == 1 ? 100 : per;
+    base = uNuGame::NuSetOn(rt::AStr(rt::lit("productionqueue"))) ? uNuGame::NuSetInt(rt::AStr(rt::lit("productionbasecost"))) : 0;
+  }
+  kill = (i16)((mass + per - 1) / per);
+  build = (i16)(base + (std::min<i32>(mass, 1000) + 49) / 50);
+  return true;
+}
+
 i16 RecyclePP(const SRec& s) {
   if (!Adv(74) || s.hull < 1 || s.hull > uVPAData::NUM_HULLS) {
     return 0;
@@ -1363,9 +1723,36 @@ rt::PStr<40> ShipHint(i16 i, u8& color) {
     color = uptcgraph::Yellow;
     return t;
   }
+  // 1.0.42, every host: a game without warp wells: a ship that aims beside a planet is not pulled in.  Warp 1 is meant so
+  if (uVPAData::v.Addon.NU && Station(&s)) {              // 1.0.43: it has no engines: only what the net says
+    return TradeHint(i, color);
+  }
+  if (!uVPAData::c.Gravity && s.warp > 1 && (s.wx != 0 || s.wy != 0) && s.mission != 8 && s.mission != 21 && uVPAData::UnderTow(i) == 0) {
+    x = s.x + s.wx;
+    y = s.y + s.wy;
+    if (PlanetHere(x, y) == 0) {
+      i32 best = 0;
+      i16 near = 0;
+      for (i16 k = 1; k <= uVPAData::NUM_PLANETS; k++) {
+        const i32 d = D()->xyplan[k][1] > 0 ? (i32)Dist2(x, y, D()->xyplan[k][1], D()->xyplan[k][2]) : 0;
+        if (d > 0 && (near == 0 || d < best) && uVPAData::InGravityWell(k, x, y)) {
+          near = k;
+          best = d;
+        }
+      }
+      if (near > 0) {
+        rt::sassign(t, rt::cat(rt::lit("NO WELL: P"), rt::sv(uStrF::NStr0(near)), rt::lit(", "), rt::sv(uStrF::NStr0((i16)std::lround(std::sqrt((double)best)))), rt::lit("ly")));
+        color = uptcgraph::LightRed;
+        return t;
+      }
+    }
+  }
   if (uVPAData::v.Addon.NU && !(HintOff & 4) && s.enemy != 0 && s.fuel > 0 && s.mission != 21 && uVPAData::ShipIsCloaking(s.owner, s.mission) && (s.weapons > 0 || s.bays > 0 || s.launchers > 0)) {
     rt::sassign(t, rt::lit("CLOAK + enemy: fights"));
     color = uptcgraph::Yellow;
+  }
+  if (t.len == 0 && uVPAData::v.Addon.NU) {
+    t = TradeHint(i, color);
   }
   return t;
 }
@@ -1386,7 +1773,7 @@ void ShipWarn(i16 i, std::vector<Warn>& l) {
   if (const rt::PStr<40> t = ShipHint(i, wc); t.len > 0) {  // 1.0.35
     static const struct { rt::SV head, line; } T[] = {
         {rt::lit("OWN"), rt::lit("S-OwnHit :")}, {rt::lit("ALLY"), rt::lit("S-AllyHit:")}, {rt::lit("NUK"), rt::lit("S-NukTow :")},
-        {rt::lit("PROTO"), rt::lit("S-RobProt:")}, {rt::lit("gs"), rt::lit("S-Give 1C:")}, {rt::lit("CLOAK"), rt::lit("S-CloakPE:")}};
+        {rt::lit("PROTO"), rt::lit("S-RobProt:")}, {rt::lit("gs"), rt::lit("S-Give 1C:")}, {rt::lit("CLOAK"), rt::lit("S-CloakPE:")}, {rt::lit("NO WELL"), rt::lit("S-NoWell :")}};
     for (const auto& q : T) {
       if (rt::pos(q.head, rt::sv(t)) == 1) {
         Add(l, q.line, i, wc, 1000 + i);

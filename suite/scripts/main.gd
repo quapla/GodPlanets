@@ -20,6 +20,7 @@ const C_RED := Color("#ff9b8a")
 const C_OK := Color("#7fdca7")
 const VERSION := "0.60"               ## GodPlanets: last window suite of VPA64 taken over
 var app_version := str(ProjectSettings.get_setting("application/config/version", "?"))   ## shown in title, heading and About
+var app_shown := app_version + (" · Stand %d" % ProjectSettings.get_setting("application/config/stand") if int(ProjectSettings.get_setting("application/config/stand", 0)) > 0 else "")		# 1.0.49: updates of one version; 0 = finished
 const SLEEP_GAP_S := 60.0            ## 0.56: a pause of _process longer than this = the PC slept
 
 var sel: int = 0                     ## index into Suite.games
@@ -44,6 +45,7 @@ var check_label: Label
 var head_sub: Label
 var head_title: Label
 var head_host: Label
+var head_host_name: Label
 var cards: Dictionary = {}
 var step_buttons: Array = []
 var extra_box: HFlowContainer
@@ -59,7 +61,7 @@ var vpa_screen: GPVpaScreen = null   ## GodPlanet: the built-in VPA64 while it r
 
 func _ready() -> void:
 	theme = _make_theme(Suite.gui_font)
-	get_window().title = "GodPlanets V" + app_version		# 0.56
+	get_window().title = "GodPlanets V" + app_shown		# 0.56
 	if Suite.mobile():
 		_mobile_scale()
 		get_window().size_changed.connect(_mobile_scale)
@@ -70,6 +72,11 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false	# GodPlanet: see _notification
 	L.changed.connect(_build)
 	_build()
+	var bank := Timer.new()			# 1.0.49: the countdown of the Home Sector
+	bank.wait_time = 15
+	bank.autostart = true
+	bank.timeout.connect(_bank_tick)
+	add_child(bank)
 	if GPBuiltin.old_core() != "":
 		log_add(GPBuiltin.old_core_text(), C_RED)
 		_show_old_core.call_deferred()
@@ -271,7 +278,7 @@ func _build() -> void:
 	side.add_child(sv)
 	var title_row := HBoxContainer.new()
 	title_row.add_child(_label("GodPlanets", int(Suite.gui_font * 1.4)))
-	var ver := _label("  V" + app_version, 0, C_DIM)
+	var ver := _label("  V" + app_shown, 0, C_DIM)
 	ver.size_flags_vertical = Control.SIZE_SHRINK_END
 	title_row.add_child(ver)
 	sv.add_child(title_row)
@@ -371,9 +378,9 @@ func _build() -> void:
 	hl.add_child(head_title)
 	var hr := VBoxContainer.new()
 	headline.add_child(hr)
-	var hl2 := _label(L.t("Nächster Hostlauf", "Next host run"), 0, C_DIM)
-	hl2.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hr.add_child(hl2)
+	head_host_name = _label(L.t("Nächster Hostlauf", "Next host run"), 0, C_DIM)
+	head_host_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hr.add_child(head_host_name)
 	head_host = _label("", int(Suite.gui_font * 1.5), C_GOLD)
 	head_host.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	hr.add_child(head_host)
@@ -664,6 +671,8 @@ func _show_game() -> void:
 	var has := not g.is_empty()
 	for b in step_buttons:
 		b.disabled = not has or busy
+	if step_buttons.size() == 4:			# 1.0.42: grey while the turn is not played; a click still works and asks
+		step_buttons[3].modulate = Color(1, 1, 1, 0.4) if has and Suite.not_played(g) else Color.WHITE
 	for b in extra_box.get_children():
 		b.disabled = not has or busy
 	if not has:
@@ -676,11 +685,14 @@ func _show_game() -> void:
 			"Create your first game with “+ New game” on the left. The guide explains every step.")
 		return
 	var hostname: String = {"NU": "planets.nu", "PCC": "PlanetsCentral", "FILE": L.t("Dateien", "files")}.get(g["host"], g["host"])
-	head_sub.text = "%s · %s %s · %s %d" % [hostname, L.t("Spiel", "game"), g["hostid"], L.t("Spieler", "player"), g["player"]]
+	head_sub.text = "%s · %s %s" % [hostname, L.t("Spiel", "game"), g["hostid"]]
+	if int(g["player"]) > 0:			# 1.0.43: not known before the first turn
+		head_sub.text += " · %s %d" % [L.t("Spieler", "player"), g["player"]]
 	head_title.text = g["title"]
 	_profiles_hint(g)                            # 0.49
 	var nh := Suite.next_host(g)
 	head_host.text = nh if nh != "" else "–"
+	head_host_name.text = L.t("Freie Züge", "Free turns") if Suite.home_sector(g) else L.t("Nächster Hostlauf", "Next host run")		# 1.0.49
 	cards["turn"].text = Suite.game_turn(g)
 	cards["status"].text = Suite.status_text(g["status"])
 	cards["status"].add_theme_color_override("font_color", LIGHTS[Suite.light(g)])
@@ -693,6 +705,8 @@ func _show_game() -> void:
 		hint = L.t("In VPA64 wurde seit dem letzten Hochladen etwas geändert – „3 · Hochladen“.", "Something changed in VPA64 since the last upload – “3 · Upload”.")
 	elif g["host"] == "NU" and g["status"] in ["gespielt", "ueberarbeitet", "gesendet"]:
 		hint = L.t("Hochgeladen, aber noch nicht fertig gemeldet – „4 · Zug fertig melden“.", "Uploaded, but not marked done yet – “4 · Mark turn done”.")
+		if Suite.home_sector(g) and Suite.turn_bank(g)["free"] == 0:			# 1.0.49
+			hint = L.t("Hochgeladen. Kein Zug frei, der nächste kommt in %d Minuten – dann „4 · Zug fertig melden“.", "Uploaded. No turn is free, the next one comes in %d minutes – then “4 · Mark turn done”.") % Suite.turn_bank(g)["wait"]
 	var no_access: bool = not Suite.has_access(g)		# 0.53: an access key must be in the file
 	if hint == "" and no_access:
 		hint = L.t("Noch kein Zugang – „An-/Ummelden“.", "No access yet – “Log in / switch account”.")
@@ -702,6 +716,20 @@ func _show_game() -> void:
 		extra_btn["vcrsim"].visible = Suite.vcr_sim() != ""
 	if extra_btn.has("login"):
 		extra_btn["login"].visible = g["host"] != "FILE"
+
+
+var _bank_free := {}
+
+func _bank_tick() -> void:
+	for g in Suite.games:
+		if not Suite.home_sector(g):
+			continue
+		var free: int = Suite.turn_bank(g)["free"]
+		if _bank_free.get(g["n"], free) == 0 and free > 0:
+			log_add(L.t("%s: Ein neuer Zug ist frei.", "%s: a new turn is free.") % g["title"], C_OK)
+		_bank_free[g["n"]] = free
+		if not busy and sel >= 0 and sel < Suite.games.size() and Suite.games[sel] == g:
+			_show_game()
 
 
 func _update_check_label() -> void:
@@ -1004,13 +1032,14 @@ func do_fetch(g: Dictionary) -> bool:
 	if rc != 0:
 		log_add(L.t("Holen fehlgeschlagen (Code %d).", "Fetch failed (code %d).") % rc, C_RED)
 		return false
+	Suite.sync_player(g)			# 1.0.43
 	Suite.set_status(g, "geholt")
 	if Suite.dry_run:
 		return true
 	if g["host"] == "NU":
 		var nh := Suite.note_next_host(g)
 		if nh != "":
-			log_add(L.t("Nächster Hostlauf laut planets.nu: ", "Next host run according to planets.nu: ") + nh)
+			log_add((L.t("Freie Züge in der Home Sector: ", "Free turns in the Home Sector: ") if Suite.home_sector(g) else L.t("Nächster Hostlauf laut planets.nu: ", "Next host run according to planets.nu: ")) + nh)
 		if before != "-" and Suite.game_turn(g) == before:
 			log_add(L.t("Der Server hat wieder Zug %s geliefert – der Host ist noch nicht gelaufen.", "The server delivered turn %s again – the host has not run yet.") % before, C_GOLD)
 		else:
@@ -1101,6 +1130,10 @@ func rel_path(from_dir: String, to: String) -> String:
 
 
 func do_play(g: Dictionary) -> bool:
+	Suite.sync_player(g)			# 1.0.43
+	if int(g["player"]) <= 0:
+		log_add(L.t("Noch kein Zug da – zuerst „1 · Zug holen“.", "No turn yet – “1 · Fetch turn” first."), C_GOLD)
+		return false
 	if Suite.nu_ini_old(g):
 		log_add(L.t("VPA64NU.INI ist älter als diese Version – wird neu geschrieben.", "VPA64NU.INI is older than this version – it is written again."))
 		if await run(Suite.game_path(g), Suite.exe_path(Suite.perl), [Suite.abs_path(Suite.c2nu), "nuini"], "nuini …") != 0:
@@ -1288,6 +1321,11 @@ func do_ready(g: Dictionary) -> void:
 	if g["host"] != "NU":
 		log_add(L.t("Fertig melden geht von hier nur bei planets.nu.", "Marking done works from here only on planets.nu."), C_GOLD)
 		return
+	if Suite.not_played(g) and not Suite.dry_run:			# 1.0.42
+		log_add(L.t("ACHTUNG: Dieser Zug wurde noch nicht gespielt.", "CAUTION: this turn has not been played yet."), C_GOLD)
+		if not await _ask_yes(L.t("Zug fertig melden", "Mark turn done"), L.t("Dieser Zug wurde noch nicht gespielt.\nWenn du ihn fertig meldest, kann der Host ohne deine Befehle laufen.\n\nTrotzdem fertig melden?", "This turn has not been played yet.\nIf you mark it done, the host may run without your orders.\n\nMark it done anyway?"), L.t("Trotzdem fertig melden", "Mark done anyway"), L.t("Abbrechen", "Cancel")):
+			log_add(L.t("Nicht fertig gemeldet.", "Not marked done."), C_DIM)
+			return
 	if g["status"] in ["geaendert", "geaendert-fertig"]:
 		log_add(L.t("ACHTUNG: In VPA64 wurde seit dem letzten Hochladen etwas geändert – erst hochladen.", "CAUTION: something changed in VPA64 since the last upload – upload first."), C_GOLD)
 	var gd := Suite.game_path(g)
@@ -1299,6 +1337,10 @@ func do_ready(g: Dictionary) -> void:
 	rc = await run(gd, Suite.exe_path(Suite.perl), [Suite.abs_path(Suite.c2nu), "runhost"], L.t("Starte den Host …", "Starting the host …"))
 	if rc == 0:
 		log_add(L.t("Fertig gemeldet, Host gestartet.", "Marked done, host started."), C_OK)
+	elif last_output.contains("No turns available"):			# 1.0.49: Home Sector
+		Suite.set_status(g, "gespielt")
+		var wait: int = Suite.turn_bank(g)["wait"]
+		log_add(L.t("Der Host lief nicht: Im Moment ist kein Zug frei. ", "The host did not run: no turn is available now. ") + (L.t("Der nächste kommt in %d Minuten. ", "The next one comes in %d minutes. ") % wait if wait >= 0 else "") + L.t("Danach noch einmal „4 · Zug fertig melden“.", "Then “4 · Mark turn done” again."), C_GOLD)
 	else:
 		log_add(L.t("Fertig gemeldet. Den Host startet der Server nicht (das darf meist nur der Spielleiter).", "Marked done. The server did not start the host (usually only the game master may)."), C_OK)
 
@@ -1635,6 +1677,7 @@ func _new_game_dialog() -> void:
 	pl.max_value = 11
 	pl.value = 1
 	add.call("player", L.t("Deine Spielernummer (Slot)", "Your player number (slot)"), pl)
+	var pl_label: Control = gr.get_child(gr.get_child_count() - 2)		# 1.0.43: planets.nu says it itself
 	var dir := LineEdit.new()
 	dir.placeholder_text = L.t("Ordnername, z. B. HS541612", "folder name, e.g. HS541612")
 	add.call("dir", L.t("Ordner", "Folder"), dir)
@@ -1670,6 +1713,8 @@ func _new_game_dialog() -> void:
 	var upd := func(_i = 0):
 		var nu: bool = host.selected == 0
 		var srv: bool = host.selected != 2
+		pl.visible = not nu
+		pl_label.visible = not nu
 		src.disabled = not nu or src_games.is_empty()
 		var by_pw: bool = srv and (not nu or src.selected == 0)
 		user.editable = by_pw
@@ -1687,7 +1732,7 @@ func _new_game_dialog() -> void:
 			return
 		var hosts := ["NU", "PCC", "FILE"]
 		Suite.add_game({"dir": dir.text.strip_edges(), "title": title.text.strip_edges() if title.text.strip_edges() != "" else dir.text.strip_edges(),
-			"host": hosts[host.selected], "hostid": hid.text.strip_edges(), "player": int(pl.value),
+			"host": hosts[host.selected], "hostid": hid.text.strip_edges(), "player": 0 if host.selected == 0 else int(pl.value),		# 1.0.43: 0 = the first fetched turn says it
 			"inbox": inbox.text.strip_edges(), "rst_file": rst.text.strip_edges(), "outbox": outbox.text.strip_edges()})
 		var u := user.text.strip_edges()
 		var p := pw.text
@@ -2250,8 +2295,12 @@ func _helps_menu() -> void:
 	var m := PopupMenu.new()
 	m.theme = theme
 	if FileAccess.file_exists(Suite.shared_file("TIPPS.md", "res://suite/guide/TIPPS.md")):		# GodPlanet: only when the page is there
+		m.add_item("1st start", 1007)		# 1.0.50: the text of the release, made by tools/readme.py
 		m.add_item(L.t("Tipps und Tricks", "Tips and tricks"), 1003)
+		m.add_item(L.t("Rassen: Tipps und Vergleich", "Races: tips and comparison"), 1005)		# 1.0.49
 		m.add_item("Friendly Codes", 1004)		# 1.0.35
+		m.add_item(L.t("Host Order: was wann passiert", "Host order: what happens when"), 1006)		# 1.0.49
+		m.add_item("History", 1008)		# 1.0.50: "What is new" of the guide, made by tools/readme.py
 		m.add_separator()
 	for i in list.size():
 		m.add_item(list[i]["title"] + {"": "", "ext": L.t("  (extern)", "  (external)"), "web": L.t("  (Web)", "  (web)")}[Suite.help_kind(list[i])], i)		# 1.0.36
@@ -2276,6 +2325,14 @@ func _helps_menu() -> void:
 			_open_md("TIPPS.md", "TIPS.md")
 		elif id == 1004:
 			_open_md("CODES_DE.md", "CODES_EN.md")
+		elif id == 1005:
+			_open_md("RASSEN.md", "RACES.md")
+		elif id == 1006:
+			_open_md("HOSTORDER_DE.md", "HOSTORDER_EN.md")
+		elif id == 1007:
+			_open_md("START_DE.md", "START_EN.md")
+		elif id == 1008:
+			_open_md("HISTORY_DE.md", "HISTORY_EN.md")
 		elif id >= 0 and id < list.size():
 			_open_help(list[id]))
 	m.close_requested.connect(m.queue_free)
@@ -2744,6 +2801,7 @@ func _do_catchup(g: Dictionary, a: int, b: int, cur: int) -> void:
 		if rc != 0:
 			log_add(L.t("Holen von Zug %d fehlgeschlagen (Code %d) – abgebrochen.", "Fetching turn %d failed (code %d) – aborted.") % [t, rc], C_RED)
 			break
+		Suite.sync_player(g)		# 1.0.43
 		rc = await run(vdir, vpa, [str(g["player"]), rel_path(vdir, gd)] + _split_opts(Suite.vpa_options) + ["/B"], L.t("VPA64 liest Zug %d ein …", "VPA64 reads turn %d …") % t)
 		if rc != 0:
 			log_add(L.t("VPA64 hat Zug %d nicht eingelesen (Code %d) – abgebrochen.", "VPA64 did not read turn %d (code %d) – aborted.") % [t, rc], C_RED)
@@ -2895,7 +2953,7 @@ func _ai_dialog(g: Dictionary) -> void:
 	var order := ""
 	var file := Suite.base_dir + "KI/" + "%s_%d_%d.md" % [str(g["dir"]).replace("\\", "/").get_file(), player, turn]
 	if FileAccess.file_exists(AiCheck.know_path()):
-		order = AiCheck.order_text(FileAccess.get_file_as_string(AiCheck.know_path()), FileAccess.get_file_as_string(Suite.shared_file("TIPPS.md", "res://suite/guide/TIPPS.md")), FileAccess.get_file_as_string(Suite.shared_file("CODES_DE.md", "res://suite/guide/CODES_DE.md")), res[0])
+		order = AiCheck.order_text(FileAccess.get_file_as_string(AiCheck.know_path()), FileAccess.get_file_as_string(Suite.shared_file("TIPPS.md", "res://suite/guide/TIPPS.md")) + "\n" + AiCheck.race_tips(FileAccess.get_file_as_string(Suite.shared_file("RASSEN.md", "res://suite/guide/RASSEN.md"))) + AiCheck.host_tips(FileAccess.get_file_as_string(Suite.shared_file("HOSTORDER_DE.md", "res://suite/guide/HOSTORDER_DE.md"))), FileAccess.get_file_as_string(Suite.shared_file("CODES_DE.md", "res://suite/guide/CODES_DE.md")), res[0])
 		DirAccess.make_dir_recursive_absolute(file.get_base_dir())
 		var f := FileAccess.open(file, FileAccess.WRITE)
 		if f != null:
@@ -3303,7 +3361,7 @@ func _about_dialog() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	d.add_child(v)
-	v.add_child(_label("GodPlanets V" + app_version, int(Suite.gui_font * 1.3)))
+	v.add_child(_label("GodPlanets V" + app_shown, int(Suite.gui_font * 1.3)))
 	var credits := _label("Rewrite (C) 2026 by Steffen Frey (Quapla)\nVPA (c) Alex V. Ivlev, VPA Team\n"
 		+ L.t("Hervorgegangen aus VPA64 4.1.85 und c2nu 0.4.45", "Grown out of VPA64 4.1.85 and c2nu 0.4.45"), 0, C_DIM)
 	v.add_child(credits)

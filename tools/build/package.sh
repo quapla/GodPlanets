@@ -6,6 +6,7 @@
 #                                          and under src the changed sources (SRC=v1.0.x: since that one)
 #   GodPlanets-VERSION-Linux.tar.gz        Linux x86_64, everything
 set -e; O=${1:-/opt/godplanets/build/dist}; G=$(cd "$(dirname "$0")/../.." && pwd); V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' $G/project.godot); T=$(mktemp -d); mkdir -p $O; cd $G
+python3 tools/readme.py --check || exit 1		# 1.0.50: "1st start" and "History" must be of this version
 python3 tools/help.py --check || exit 1
 K=$(sed -n 's/^config\/core_version="\(.*\)"/\1/p' project.godot)      # version of the library: raise it when its sources change
 [ "$K" = "$V" ] || git diff --quiet v$K -- vpa/src core compatibility tools/build/vpa.sh tools/build/ext.sh || { echo "library changed since v$K: set config/core_version to $V"; exit 1; }

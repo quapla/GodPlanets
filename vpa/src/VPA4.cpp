@@ -446,6 +446,7 @@ void SetTaxes(Bool nat, i16& tax) {
     uScreen::WriteHChange(nat);
     uScreen::WriteMaxPop(-1, 0, 0, 0);
     uScreen::Clear(x, y + l, uScreen::MX0 + uScreen::P1 - 1, y + 7 + l);
+    uptcgraph::SetColor(uScreen::c.cPInfo);
     uVPA4::WriteTaxes(tax, y + l);
     uVPA4::WriteNext(number);
     do {
@@ -519,6 +520,7 @@ void SetTaxes(Bool nat, i16& tax) {
   }
   uScreen::Clear(x, y + l, uScreen::MX0 + uScreen::P1 - 1, y + 7 + l);
   uScreen::WriteHChange(nat);
+  uptcgraph::SetColor(uScreen::c.cPInfo);                  // 1.0.49: was the colour of the blinking arrow, half of the time black
   uVPA4::WriteTaxes(tax, y + l);
   uptcgraph::SetColor(uptcgraph::White);
   if (nat) {
@@ -1532,8 +1534,10 @@ void MyMax() {
             }
             if (uVPAData::v.Addon.NU && !uVPA4::pv.CMistakes.wormhole && w11.owner == uVPAData::v.player) {
               // 4.1.14: Enter Wormhole without an entry, or an unstable one
-              if (uVPA2::WormCheck(s, wk) >= 2) {
-                uScreen::AddMenuItem(rt::PStr<50>(rt::cat(rt::lit("S-Worm:"), rt::sv(uStrF::NStr(i)))), uAuxF::IIF(uVPA2::WormCheck(s, wk) == 2, uptcgraph::Red, uptcgraph::Yellow), uAuxF::No);
+              // 1.0.50: also one that flies or is towed there without the mission, but not the tower of another ship
+              const i16 worm = uVPA2::WormCheck(s, wk);
+              if (worm == 4 ? (w11.warp > 0 || uVPA2::WormTower(s) != nullptr) && uVPAData::StdTowPtr(w11) == nullptr : worm >= 2) {
+                uScreen::AddMenuItem(rt::PStr<50>(rt::cat(rt::lit("S-Worm:"), rt::sv(uStrF::NStr(i)))), uAuxF::IIF(worm == 2, uptcgraph::Red, uptcgraph::Yellow), uAuxF::No);
                 ids[mline] = 1000 + i;
                 ++mline;
               }

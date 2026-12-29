@@ -671,6 +671,7 @@ rt::PStr<20> Location(i16 x, i16 y);
 Bool HullFit(u8 n, i16 m1, i16 m2);
 Bool OwnShipDesign(u8 owner, u8 hull);
 rt::PStr<20> FuelCargoMass(uVPAData::SRec* h);
+i16 LoadExact(const uVPAData::SRec& h);                    // 1.0.48: fuel and cargo of a foreign ship whose weapons are known, -1 = not known
 uVPAData::SRec* StdTowPtr(uVPAData::SRec h);
 uVPAData::SRec* StdTowPtrID(i16 id);
 Bool FriendlyPlanet(const uVPAData::SRec& s, const uVPAData::PRec* p);

@@ -2554,6 +2554,7 @@ Bool StartVPA() {
     // PORT: DOS version switched CapsLock off here
     uVPAInit::OpenGraph();
     uConfig::AutoAllies();         // 1.0.34
+    uMessages::MinePassagesOnce();
     uMessages::DecloakedShips();   // 1.0.41
     uMessages::CombatShips();      // needs VPA64NU.INI, which OpenGraph reads
     uVPAData::c.StartShow = uAuxF::Yes;

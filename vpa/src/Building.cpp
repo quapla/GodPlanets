@@ -752,6 +752,13 @@ struct BaseBuild_F {
       Draw1Torp(i);
     }
   }
+  // small, at the right end of the list of the hulls
+  void PointText(i16 y, const rt::PStr<255>& t) {
+    uptcgraph::SetTextStyle(uptcgraph::SmallFont, uptcgraph::HorizDir, 4);
+    uptcgraph::SetColor(uptcgraph::Cyan);
+    uptcgraph::OutTextXY(181 - uptcgraph::TextWidth(t), y, t);
+    uptcgraph::SetTextStyle(uptcgraph::DefaultFont, uptcgraph::HorizDir, 1);
+  }
   void WriteHull(i16 n, Bool highlight, u8 hlc, Bool draw) {
     rt::PStr<4> s;
     i16 k;
@@ -767,6 +774,9 @@ struct BaseBuild_F {
     }
     uScreen::c.TextAttr = uAuxF::IIF(highlight, hlc, uAuxF::IIF(ha[n], uptcgraph::White, uTCombat::__Gray));
     uScreen::WriteXY(HX, 8 + n - HOff, rt::cat(rt::sv(uVPAData::v.Hulls[uVPAData::v.RaceHull[myrace][n]].name), rt::lit(" "), rt::sv(s)));
+    if (i16 kill = 0, build = 0; k == 0 && !uVPAData::v.Addon.NU && uNuRules::HullPoints(uVPAData::v.RaceHull[myrace][n], kill, build)) {      // 1.0.49; planets.nu: below, for the chosen hull
+      PointText((8 + n - HOff) * 16 + 1, rt::PStr<255>(rt::cat(rt::sv(uStrF::NStr0(kill)), rt::lit("/"), rt::sv(uStrF::NStr0(build)))));
+    }
     if (draw) {
       DrawShip();
     }
@@ -1771,6 +1781,9 @@ struct BaseBuild_F {
     // -8! for DrawTorps
     uptcgraph::Line(183, 343, uScreen::SRX, 343);
     DrawHdr();
+    if (i16 a = 0, b = 0; !uVPAData::v.Addon.NU && uNuRules::HullPoints(uVPAData::v.RaceHull[myrace][1], a, b)) {      // 1.0.49
+      PointText(129, rt::PStr<255>(rt::lit("PP: kill/build")));
+    }
     // 4.1.33
     if (uBuilding::pv.AltBView) {
       // 4.1.74: was player>20
@@ -4529,7 +4542,7 @@ struct RunHost_F {
       }
     }
     // 1.0.22: Campaign: Send / Receive Megacredits, Energy Defense Field, Call to Hive
-    if (uVPAData::v.lplan != nullptr && uNuRules::Game()) {
+    if (uVPAData::v.lplan != nullptr && (uNuRules::Game() || uNuRules::TradeThere())) {
       if (!uBuilding::v.SimRun) {                          // the simulation does it for all bases together
         uVPAData::v.lplan->funds += uNuRules::MoneyMove(number, uVPAData::v.lplan->funds);
       }

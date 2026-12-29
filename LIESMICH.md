@@ -272,7 +272,8 @@ gefunden werden.
 - **Host:** planets.nu, PlanetsCentral oder Ergebnisdatei.
 - **Spielnummer:** die Nummer deines Spiels. Du findest sie im Webclient in der Adresszeile des Browsers, wenn das
   Spiel offen ist (die lange Zahl, z. B. `541612`), und in deiner Spieleliste.
-- **Spielernummer:** dein Platz (Slot) im Spiel, 1 bis 11. Er steht im Webclient bei den Spielern neben deinem Namen.
+- **Spielernummer:** nur bei PlanetsCentral und Ergebnisdateien: dein Platz (Slot) im Spiel, 1 bis 11. planets.nu liefert
+  sie mit dem ersten geholten Zug.
 
 Gleich danach geht es um den Zugang (Schritt 4).
 
@@ -396,7 +397,7 @@ und der Editor legt sie mit den geänderten Einträgen an.
 
 **Hilfen …** zeigt deine
 Sammlung von Hilfedateien und Webseiten; eine Nummer bzw. ein Klick öffnet sie.
-Oben steht fest **Tipps und Tricks**. **Hilfe hinzufügen** und
+Oben stehen fest **Tipps und Tricks**, **Rassen: Tipps und Vergleich**, **Friendly Codes** und **Host Order**. **Hilfe hinzufügen** und
 **Hilfen bearbeiten** fragen zwei Felder ab: 1. Name, 2. Ziel – eine
 Datei oder eine Internetadresse. Gelöscht wird mit **×**.
 In `VPA64SUITE.INI` sieht das so aus:
@@ -567,39 +568,94 @@ Die ZIP-Sicherungen in `<Spiel>\ARCH` sind vollständig, also mit `c2nu.ini` bzw
 
 ## Was neu ist
 
-### GodPlanets V1.0.41
+### GodPlanets V1.0.50
 
-- **Im Browser (Testfassung, Proof of Concept):** eigenes Paket `GodPlanets-1.0.41-Web-POC.zip`. Bei planets.nu anmelden,
-  Spiel wählen, mit VPA64 spielen, Zug senden; mit Import und Export für unterwegs, auch für THost und PHost. Startet unter
-  Windows mit `start.bat`, unter Linux mit `start.sh`, oder liegt auf einem Webserver. Näheres in `LIESMICH.txt` im Paket.
-- **Enttarnt (alle Hosts):** Hat ein Tachyonfeld dein getarntes Schiff in diesem Zug gefunden, steht am Schiff unter
-  `Enemy` in Gelb `Decloaked by Loki`.
-- **Minenräumer ohne Treibstoff (alle Hosts):** Er sucht keine Minen. Alte Felder in seiner Nähe bleiben deshalb auf der
-  Karte. Bisher löschte VPA64 sie, weil kein Bericht kam. Vorlage: Pablo (promano), VPA-Linux.
-- **Minen gegen Minen (PHost):** Was an einem anderen Feld explodiert, wird vom Feld abgezogen. Bisher blieben zerstörte
-  Felder in voller Größe stehen. Vorlage: Pablo (promano), VPA-Linux.
+- **Rassen: Tipps und Vergleich** (Suite, **Hilfen**): 26 weitere Anleitungen ausgewertet, vor allem zu Federation, Birds, Privateers und
+  Cyborg. Neu sind zum Beispiel der Falcon als Minenräumer, eine Firecloud kapern und klonen, die Reihenfolge der Beute bei Rob Ship und
+  der Schlepper, der den Chunnel sperrt. Die Matrix hat mehr eigene Einschätzungen, und wo sich die Autoren widersprechen, steht es dabei.
+  Neu ist bei acht Rassen der Abschnitt **Tricks, ungeprüft**: Ideen mit Quelle, die wir nicht bestätigen konnten. Jetzt 86 Quellen.
+- **`Alt+R`, Planetoiden in Debris Disks (planets.nu):** eigene Regel, denn das Ziel ist eine Mining Station. Alles Geld und alle Supplies
+  gehen in Fabriken, bis keine mehr geht. Dann bleiben so viele Supplies liegen, dass keine Clans sterben, und der Rest geht in Minen, danach
+  in 15 Verteidigungsposten. Was du mit `K` festlegst, gilt weiter.
+- **Scoreboard (planets.nu):** Planetoiden zählen nicht als Planeten, auch nicht für die Siegbedingung und bei Fight or Fail. planets.nu hat
+  sie schon abgezogen. In Spielen mit Debris Disks zeigt `F10` sie in einer eigenen Spalte mit der Änderung, z. B. `2(+1)`, und die Tabelle
+  `N` in Klammern, z. B. `59(9)`. Bei anderen Spielern sind es die, die du kennst: `2+`. Die leere Spalte `P.B.P.` ist dort weg.
+- **`Alt+B` (planets.nu):** Unten steht statt des AScore, was der gewählte Rumpf an Prioritätspunkten bringt und kostet:
+  `PP: kill 10, build 20`. Die Spalte neben den Rümpfen ist dort weg.
+- **Minen, die man nur gespürt hat (alle Hosts):** Meldet ein Schiff eine Strecke durch Minen und kein Feld auf der Karte erklärt sie, ist
+  die Strecke dick und rot eingezeichnet, auch bei Schiffen, die dabei zerstört wurden. Dazu kommt ein rot gestrichelter Kreis, z. B.
+  `mines? 9+ ly`: das kleinste Feld, das zu allen Meldungen passt. Das echte Feld kann größer sein und in eine andere Richtung reichen.
+  Der Kreis bleibt noch zwei Züge stehen, dann mit dem Zug der Meldung (`T5`). `Shift+M` blendet ihn mit den Minenfeldern aus.
+- **Strecke durch Minen, jetzt auch planets.nu:** Der rote Teil des letzten Wegs am gewählten Schiff. VPA64 legt ihn an das Ende, das zu
+  einem bekannten Feld passt. `Alt+M` zählt vom anderen Ende.
+- **Wormhole (planets.nu):** Der Host springt nach der Ankunft. Ein Schiff im Schlepp mit `Enter Wormhole` zeigte trotzdem
+  `NO WORMHOLE ENTRY`; jetzt zählt das Ziel des Schleppers. Neu ist `WORMHOLE: NO MISSION`: Das Schiff fliegt zu einem Eingang, wird dorthin
+  geschleppt oder steht dort, hat aber die Mission nicht. In Common Mistakes steht dann `S-Worm`, beim Schlepper selbst nicht.
+- **1st start** und **History** (Suite, **Hilfen**): die erste Seite sagt, wie es losgeht und was neu ist, die letzte zeigt alle Versionen bis
+  zum Anfang.
+- **Quellen:** Tipps und Tricks und Friendly Codes nennen sie jetzt am Ende der Seite. Bei den Rassen haben fast alle Tipps, die mit
+  `[E]` markiert waren, jetzt ihre Quelle.
 
-### GodPlanets V1.0.40
+### GodPlanets V1.0.49
 
-- **Alt+R, Tasten:** `Enter` geht zum Planeten auf der Karte, `S` speichert und übernimmt. Was du am Planeten änderst, bleibt
-  bei der Rückkehr mit `Alt+R` erhalten.
-- **Alt+R, Seiten mit Buchstaben:** `P`, `N`, `C`, `B` und `o` statt 1 bis 5, der Buchstabe ist hell. Die Ziffern gehen weiter.
-- **F1 in Alt+R:** Jede Seite hat ihre eigene Hilfe mit allen Tasten, allen Regeln und der Logik dahinter. Unten geht es mit
-  `P`, `N`, `C`, `B` und `o` zu den anderen Seiten, mit `K` zum Fenster eines Planeten.
-- **Zurück auf automatisch:** Auf einem Planeten mit `h` steht in der Tastenzeile `Space automatic`. Danach `S`.
+- **Netz der Trade Stations neu, `Shift+J` (planets.nu):** Kein automatischer Plan mehr. Du schiebst die Kreise selbst und siehst, ob
+  dein Netz aufgeht.
+  - Durchgezogener Kreis mit 100 Lj: Hier ist die Station jetzt, auch am Schlepper oder am Planeten. Gepunktet: das Ziel ihres
+    Schleppers.
+  - Berühren sich zwei Kreise (höchstens 199,9 Lj Abstand), verschmelzen sie zu einer Fläche: Die Stationen erreichen sich.
+  - Grün: Die Fläche hat eine Galactic Trade Station. Orange: Sie hat keine, oder die Station arbeitet nicht (am Schlepper, am Planeten,
+    Warp nicht 0, beschädigt). Eine Station, die nicht arbeitet, verbindet nichts. Ziele verbinden sich mit anderen Zielen und mit Stationen,
+    die stehen bleiben und arbeiten, nicht mit einem Platz, den eine Station verlässt.
+  - **`j`** wählt die erste Station, bei Station oder Schlepper verschiebt es den Kreis: Pfeile 1 Lj, mit Shift 10 Lj, `Enter` gibt dem
+    Schlepper das Ziel und Warp 3, `Esc` lässt alles, wie es war.
+  - Dabei stehen rechts Weg, Züge und Fuel bei Warp 3, die Basen im Kreis (`new`: hat noch kein anderer Kreis) und was zum Anschluss
+    fehlt.
+  - **`R`** beim Verschieben schlägt den besten Platz für diese eine Station vor, höchstens 8 Züge entfernt. Sonst rechnet VPA64 kein
+    Ziel mehr neu.
+  - **Geld:** Die Übersicht zeigt je Station die MC auf den Planeten ihrer Basen (`$`). `GTS gets` ist die Summe für die Galactic
+    Trade Station: `this turn` mit den Basen, die jetzt verbunden sind und `Send Megacredits` haben, `possible` mit allen Basen des
+    Netzes, wenn die Ziele erreicht sind und alle senden. Je volle 10000 MC werden 1 Gigacredit (GC), der Rest bleibt an Bord.
+    Grenze pro Zug: 1 GC je 100 Millionen Kolonisten, die deine Planeten tragen können (Zahl von planets.nu). Der FCode der GTS ist der Prozentsatz: `100`
+    tauscht alles.
+  - **Pfeile:** Graue Linien zeigen, welche Basis über welche Station im Netz hängt. Gelbe Pfeile zeigen, wohin das Geld in diesem Zug
+    geht und wie viel (`183k` = 183000 MC). Empfangen mehrere, wird gleich geteilt.
+  - **Linie zur Basis:** Grün mit `$183235 sent #6`: Basis 6 sendet. Rot mit `no send`: Ihr fehlt `Send Megacredits`; `no way`: Niemand
+    empfängt; `TS off`: Ihre Station arbeitet nicht. Grau: Es ist kein Geld da, oder die Basis empfängt.
+  - **Fehler in Rot:** was das Geld aufhält, mit Betrag. `GTS no receive`: Die GTS steht nicht auf `Receive Money` oder arbeitet nicht.
+    `TS off`: Station am Schlepper (auch wenn er steht), am Planeten, nicht auf Warp 0 oder beschädigt. `BASE no way`: Die Basis
+    sendet, erreicht aber keinen Empfänger. `BASE no send`: Die Basis ist verbunden, sendet aber nicht. `TS no send`: MC an Bord,
+    aber nicht `Send Money`. `TS receives`: Eine TS mit `Receive Money` zweigt einen Anteil ab. Zum Weiterleiten braucht eine TS keine
+    Mission.
+  - `Alt+J` gibt es nicht mehr.
+- **`Alt+B`, Prioritätspunkte:** Neben jedem Rumpf steht klein `kill/build`: Punkte für den, der ihn zerstört, und Kosten für einen Bau
+  am Schiffslimit. Nicht bei PHost und nicht, wo jeder Spieler sein eigenes Schiffslimit hat. In den Tipps steht, was die Merlin Queue
+  Control ist.
+- **planets.nu, Home Sector:** Die Suite zeigt statt des nächsten Hostlaufs die freien Züge und den Countdown, z. B.
+  `0/8 Züge, +1 in 48 min`. Kommt ein Zug dazu, steht es im Protokoll. Läuft der Host nicht, weil kein Zug frei ist, bleibt der Status
+  auf „gespielt“ und wird nicht grün „fertig“.
+- **planets.nu, Hochladen schneller:** Alle geänderten Befehle gehen in einem Block, wie bis V1.0.27. Antwortet der Server 45 Sekunden
+  nicht oder lehnt er ab, gehen sie von selbst in kleinen Paketen.
+- **Rassen, eigene Seite** (Suite, **Hilfen**): Tipps zu allen zwölf Rassen, je Rasse Do und Don’t gegen die anderen, dazu eine
+  Matrix, wer gegen wen gut steht. Eigene Erkenntnisse und Beiträge erfahrener Spieler, die Quellen stehen am Ende.
+- **Host Order, eigene Seite** (Suite, **Hilfen**): was der Host wann rechnet, für planets.nu, THost und PHost, mit kurzen Erklärungen,
+  den Folgen für deinen Zug und den Unterschieden zwischen den Hosts.
+- **Tipps und Tricks:** neu sind Terraformer (wie weit heizen oder kühlen) und die Bauliste mit Prioritätspunkten
+  (PQ und PPQ).
+- **Anleitungen in der Suite:** Fetter Text mit einem Code darin zeigte die Sternchen, und breite Tabellen waren rechts abgeschnitten.
+- **Minentreffer genauer:** `Mine hit` und `Web hit` am fremden Schiff und die Warnung in der Zeile `Mines` rechnen den Schaden bei
+  THost und planets.nu wie der Host. Bisher wich er um 1 % ab, und über 100 % stand dort nur 100.
+- **Steuer am Planeten:** Nach der Eingabe verschwand die Zeile `Taxes` manchmal, bis das Fenster neu gezeichnet wurde. Behoben für
+  Natives und Colonists.
 
-### GodPlanets V1.0.39
+### GodPlanets V1.0.48
 
-- **Alt+R, Steuermethode je Planet:** Die neue Spalte `Way` zeigt `growth+`, `growth`, `max MC` oder `MC now`, am Planeten
-  steht es hinter `Natives`. Grau oder weiß ist automatisch, gelb ist von dir festgelegt und bleibt so.
-- **Ein Fenster für alles, `K`:** In `Alt+R` und am Planeten öffnet `K` dasselbe Fenster mit Gebäuden, Steuern und
-  Steuermethode. `G` entfällt, `T` (weitere Steuerregeln) ist jetzt in diesem Fenster.
-- **growth+** besteuert schon in dem Zug, in dem die Zufriedenheit 100 erreichen würde. Bisher wartete es, bis sie darüber
-  ginge. Fehlen Clans zum Eintreiben, sagt der Kasten, wie viele du schicken solltest.
-- **Automatisch `max MC`** nur, wo Wachsen sich nicht lohnt: Wüste und Arktis, Regierung unter 80 %, unter 1000K Natives oder
-  kein Wachstum mehr. Die Grenzen stehen auf Seite 2.
-- **Darstellung:** Nach `Alt+R` oder `Alt+S` und `Esc` ist der Planet oder das Schiff rechts wieder ganz zu sehen.
-- **KI-Prüfung:** Die eingelesene Antwort kommt aus dem Download-Ordner in den Papierkorb, sobald sie im Spiel liegt.
+- **Beraubte Schiffe:** Hat ein eigenes Schiff in diesem Zug ein fremdes beraubt, steht es an dem fremden Schiff.
+  - `ROBBED 148 kt: NO FUEL LEFT` (grün): Dein Räuber hatte noch Platz im Tank, also ist das Opfer leer. `Tow it: you capture it`
+    erscheint, wenn dein Volk mit Tow Capture kapern kann.
+  - `ROBBED 285 kt, fuel left?` (gelb): Der Tank des Räubers war voll, das Opfer kann noch Fuel haben.
+  - `Aboard: 36 Mark 7, 36 kt`: Ist die Bewaffnung bekannt und Fuel und Laderaum sind leer, kann der Rest nur Torpedos oder Fighter
+    sein, denn die lassen sich nicht rauben.
+- **`Ne+Crgo` genau:** Bei bekannter Bewaffnung steht dort eine Zahl statt eines Bereichs. Beams und Rohre sind abgezogen.
 
 Alle früheren Versionen: [suite/guide/LIESMICH.md](suite/guide/LIESMICH.md)
 

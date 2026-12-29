@@ -126,7 +126,7 @@ func _run() -> void:
 		ok(not await main.do_play(suite.games[0]) and text().contains("GodPlanetCore"), "missing program: clear message")
 	B.core_factory = func(): return core
 	# version: title, heading, About read the same project setting
-	ok(main.app_version == ProjectSettings.get_setting("application/config/version") and main.get_window().title == "GodPlanets V" + main.app_version, "version " + main.app_version)
+	ok(main.app_version == ProjectSettings.get_setting("application/config/version") and main.get_window().title == "GodPlanets V" + main.app_shown, "version " + main.app_version)
 	# checks, licences
 	ok(main.check_setup_text().contains("VPA64: built in") and main.check_setup_text().contains("MISSING PICTURES.GP"), "check of the settings")
 	ok(main.license_files().has("MPL-2.0.txt") and not main.license_files().has("GPL-randgen.txt"), "licence texts")

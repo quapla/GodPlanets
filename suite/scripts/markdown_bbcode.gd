@@ -243,6 +243,15 @@ static func _table(rows: Array, base: int) -> String:
 	for r: PackedStringArray in rows:
 		cols = maxi(cols, r.size())
 	var pad_x: int = maxi(6, roundi(base * 0.7))
+	# 1.0.49: the padding comes on top of the width of the page; with long texts in many columns the last one went over the edge
+	var chars: int = 0
+	for ci: int in cols:
+		var most: int = 0
+		for r: PackedStringArray in rows:
+			most = maxi(most, r[ci].length() if ci < r.size() else 0)
+		chars += most
+	if cols > 3 and chars > 90:
+		pad_x = mini(pad_x, 32 / cols)
 	var pad_y: int = maxi(3, roundi(base * 0.3))
 	var pad: String = "%d,%d,%d,%d" % [pad_x, pad_y, pad_x, pad_y]
 	var s: String = "[table=%d]" % cols
@@ -322,6 +331,21 @@ static func _list(lines: PackedStringArray, start: int) -> Dictionary:
 
 ## Inline Markdown -> BBCode: `code`, [text](link), **bold**, *italic*.
 static func _inline(text: String) -> String:
+	# 1.0.49: bold text with `code` in it: the marks stood there as text.  Each part gets its own marks
+	if text.contains("**") and text.contains("`"):
+		var parts: PackedStringArray = text.split("`")
+		if parts.size() % 2 == 1:
+			var open: bool = false
+			for i: int in range(0, parts.size(), 2):
+				var was: bool = open
+				if parts[i].count("**") % 2 == 1:
+					open = not open
+				if was:
+					parts[i] = "**" + parts[i]
+				if open:
+					parts[i] += "**"
+				parts[i] = parts[i].replace("****", "")
+			text = "`".join(parts)
 	var out: String = ""
 	var k: int = 0
 	while k < text.length():
@@ -347,9 +371,9 @@ static func _links(text: String) -> String:
 		out += _emph(text.substr(pos, m.get_start() - pos))
 		var label: String = _emph(m.get_string(1))
 		var url: String = m.get_string(2)
-		if url.begins_with("https://") or url.begins_with("http://") or url.begins_with("#"):		# 1.0.35: #heading = jump within the page
+		if url.begins_with("https://") or url.begins_with("http://") or url.begins_with("#") or url.get_slice("#", 0) in ["TIPPS.md", "TIPS.md", "RASSEN.md", "RACES.md", "HOSTORDER_DE.md", "HOSTORDER_EN.md", "START_DE.md", "START_EN.md", "HISTORY_DE.md", "HISTORY_EN.md", "CODES_DE.md", "CODES_EN.md", "LIESMICH.md", "README.md"]:		# 1.0.35: #heading = jump within the page
 			out += "[url=%s][color=%s][u]%s[/u][/color][/url]" % [_esc_url(url), COL_LINK, label]
-			if not url.begins_with("#"):		# 1.0.36: this one leaves the suite
+			if url.contains("://"):		# 1.0.36: this one leaves the suite
 				out += " [color=%s](Web)[/color]" % COL_LINK
 		else:
 			out += "[color=%s]%s[/color]" % [COL_LINK, label]

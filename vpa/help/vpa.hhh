@@ -170,9 +170,9 @@ T       15      16      +9        L,F,N
 
 T       7       104     +         planet connections (L),forecast (F),natives (N)
 
-T       15      16      +9        V,B
+T       15      16      +9        V,B,J
 
-T       7       104     +         view teleport (V), homeworld sectors (B, NU)
+T       7       104     +         teleport (V), HW sectors (B), trade net (J), NU
 
 T       15      16      +9        K,R
 
@@ -647,7 +647,7 @@ L       13      254     253     250     257
 
 L       13      250     257     246     253
 
-T       7       265     250     - nebula (click: extent)
+T       7       265     250     - nebula, dashed: edge
 
 C       6       250     273     7
 
@@ -1384,6 +1384,7 @@ T       7       88      +9        cargo): Left/Right race, Down: its hulls by
 
 T       7       88      +9        hull tech, Up on the first: race again
 T	7	88	+9    "Tech needed" = for the chosen parts
+T	7	88	+9    PP: points for a kill / for a build
 
 T       15      0       +9      Blue
 
@@ -2922,6 +2923,9 @@ T       15      0       +9      F11, Alt-Enter
 
 T       7       128      +       - window / full screen (on every screen)
 
+T       15      0       +9      j
+T       7       88      +       - trade stations (NU): go, move circle
+
 T       15      0       +9      Ctrl-F11
 
 T       7       88      +       - fleet report
@@ -2974,9 +2978,7 @@ T       7       88      +       - Teleport-Overview
 
 T       15      0       +9      Ctrl-K/J/H
 
-T       7       88      +       - slice at cursor (NU, Shift-B): K name, J home-
-
-T	7	88	+9	  world inside its circle, H circle radius (ly)
+T       7       88      +       - slice (NU, Shift-B): K name, J home, H radius
 
 T       15      0       +9      Ctrl-S
 
@@ -3338,7 +3340,7 @@ T       7       0       +18     Map key X: minefield explosions; PHost also from
 T       7       0       +9      UTIL.DAT: red cross = ship exploded, yellow flag =
 T       7       0       +9      mine hit, grey rhombus = a minefield exploded.
 
-T       7       0       +9      Ship, THost/PHost: red = way in mines; Alt-M: other end
+T       7       0       +9      Ship: red = way in mines; Alt-M: other end
 
 
 
@@ -3874,6 +3876,9 @@ T       15       0       +12     Sell
 T       7       104       +     sell supplies after building, above a number
 T       15       0       +12     Starbase
 T       7       104       +     defense posts and fighters of the starbase
+T       15       0       +12     Planetoid
+T       7       104       +     always: factories, mines, 15 defense posts,
+T       7       104       +12     with all but the food of the clans
 T       11       0       +17     KEYS
 T       15       0       +12     Up, Down
 T       7       104       +     choose a rule
@@ -4077,11 +4082,13 @@ T       7       88      +       the clans to unload do not take the planet;
 T       7       88      +11     need: clans that do. S-Ground?: posts unknown
 T       12      0       +13     S-IonDmg
 T       7       88      +       NU: the storm damages it (and the crew)
+T       12      0       +13     P-RiotTax
+T       7       88      +       every host: taxed under 40 (riots): set 0%
 T       11      0       +18     ONLY IN CAMPAIGN GAMES, WITH THE ADVANTAGE ACTIVE
 T       12      0       +13     P-No EDF
 T       7       88      +       code EDF: needs 20 defense, 25 fuel and no base
 T       14      0       +13     P-Fear
-T       7       88      +       enemy ship with Fear in 100 ly: 1 to 10 points
+T       7       88      +       Fear or a hive (always) in 100 ly: 1 to 10
 T       12      0       +13     S-WebOut
 T       7       88      +       Web Cloak: the move ends outside your webs
 T       12      0       +13     S-Blink
@@ -4128,6 +4135,8 @@ T       7       88      +       NU: gsX needs a clan on a ship of the receiver:
 T       7       88      +10     beam one over. The name stands behind the code
 T       15      0       +12     S-CloakPE
 T       7       88      +       NU: cloaked with a primary enemy: it fights
+T       15      0       +12     S-NoWell
+T       7       88      +       game without warp wells: ends beside the planet
 T       15      0       +12     S-NoCln_F
 T       7       88      +       NU: limit of the whole game: no clones
 T       11      0       +14     SHIP, MEASURING, LISTS (NU)

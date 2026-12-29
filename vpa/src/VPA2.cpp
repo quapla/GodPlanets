@@ -11,6 +11,7 @@
 // *
 // *******************************************************************
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 #include <string>
@@ -934,7 +935,7 @@ int MineRisk(uVPAData::SRec* h, i16 x2, i16 y2, i16 warp, Bool cloaked, double& 
     ly += l;
     safe *= std::pow(1.0 - p / 100.0, l);
     if (h->hull >= 1 && h->hull <= uVPAData::NUM_HULLS) {
-      const int dam = (int)std::ceil((web ? 1000.0 : 10000.0) / (uVPAData::v.Hulls[h->hull].mass + 1));
+      const int dam = uNuRules::MineHit(h->hull, web);
       kills = kills || h->damage + dam >= (uVPAData::NuR(h->owner) == 2 ? 151 : 100);
     }
   }
@@ -2433,9 +2434,13 @@ struct DrawPath_F {
       uptcgraph::SetLineStyle(uptcgraph::UserBitLn, 26214, uptcgraph::NormWidth);
       uVPA2::DrawWLine(mx, my, bx, by, uAuxF::No);
     }
-    uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::ThickWidth);
-    uptcgraph::SetColor(uptcgraph::LightRed);
-    uVPA2::DrawWLine(ax, ay, mx, my, uAuxF::No);
+    // on the map already (1.0.50): a second line would wipe it out
+    const auto& tr = uMessages::MineTraces();
+    if (!uScreen::c.showM || std::none_of(tr.begin(), tr.end(), [&](const uMessages::MineTrace& m) { return m.sid == p->sid; })) {
+      uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::ThickWidth);
+      uptcgraph::SetColor(uptcgraph::LightRed);
+      uVPA2::DrawWLine(ax, ay, mx, my, uAuxF::No);
+    }
     uptcgraph::SetColor(uVPAData::v.DScolorT);
     uScreen::Abs2Scr(px1, py1, sx1, sy1);
     return true;
@@ -4424,6 +4429,907 @@ void SecLabel() {
   uScreen::HalfPage();
 }
 
+// 1.0.42: where the nebulas begin and end: a dashed line around them.  Circles that overlap are one cloud: what lies inside of
+// another circle is left out
+struct EdgeCircle {
+  i32 x, y, r1;
+};
+// 1.0.43: gap: every how many dashes one is drawn
+// first: only the first circle is drawn, the others take away what lies inside of them
+static void DrawEdge(const std::vector<EdgeCircle>& a, int gap, bool first = false) {
+  const double scale = (double)uScreen::v.ratio2 / uScreen::v.ratio1, size = uScreen::c.MapSize;
+  const Bool wrap = uScreen::c.MapWrap;
+  const auto diff = [&](double d) { return wrap && size > 0 ? d - size * std::round(d / size) : d; };
+  const int images = wrap && uScreen::c.ratioN == 1 ? 1 : 0;
+  for (size_t i = 0; i < (first ? 1 : a.size()); i++) {
+    const auto& n = a[i];
+    struct Near { double x, y, r2; };
+    std::vector<Near> near;
+    for (size_t j = 0; j < a.size(); j++) {
+      const double dx = diff(a[j].x - n.x), dy = diff(a[j].y - n.y), sum = (double)a[j].r1 + n.r1;
+      if (j != i && dx * dx + dy * dy < sum * sum && !(j > i && dx == 0 && dy == 0 && a[j].r1 == n.r1)) {
+        near.push_back({dx, dy, (double)a[j].r1 * a[j].r1 + (dx == 0 && dy == 0 && a[j].r1 == n.r1 ? 1 : 0)});      // two alike: once
+      }
+    }
+    i16 cx, cy;
+    uScreen::Abs2Scr((i16)n.x, (i16)n.y, cx, cy);
+    const double r = n.r1 * scale;
+    const int steps = std::max(12, (int)std::lround(2 * 3.141592653589793 * r));
+    const int dashes = std::max(2, steps / 10);            // whole dashes all around
+    for (int k = 0; k < steps; k++) {
+      if (gap == 0 ? k % 6 > 1 : (i64)k * dashes * 2 / steps % gap != 0) {      // 1.0.50: 0 = dots, 1 = a whole line
+        continue;
+      }
+      const double w = 2 * 3.141592653589793 * k / steps, ux = std::cos(w), uy = std::sin(w);
+      const int px = cx + (int)std::lround(ux * r), py = cy - (int)std::lround(uy * r);
+      for (int ix = -images; ix <= images; ix++) {
+        for (int iy = -images; iy <= images; iy++) {
+          const int sx = px + ix * uScreen::c.MapSSize, sy = py + iy * uScreen::c.MapSSize;
+          if (sx < 0 || sx > uScreen::SMX || sy < 0 || sy > 479) {
+            continue;
+          }
+          bool in = false;
+          for (const auto& q : near) {
+            const double dx = ux * n.r1 - q.x, dy = uy * n.r1 - q.y;
+            if (dx * dx + dy * dy < q.r2) {
+              in = true;
+              break;
+            }
+          }
+          if (!in) {
+            uptcgraph::PutPixel(sx, sy, uptcgraph::GetColor());
+          }
+        }
+      }
+    }
+  }
+}
+
+static void DrawNebulaEdge() {
+  std::vector<EdgeCircle> a;
+  for (i16 i = 1; i <= uNuGame::v.NuStN; i++) {
+    if (uNuGame::v.NuSt[i].kind == uNuGame::stNebula && uNuGame::v.NuSt[i].r1 > 0) {
+      a.push_back({uNuGame::v.NuSt[i].x, uNuGame::v.NuSt[i].y, uNuGame::v.NuSt[i].r1});
+    }
+  }
+  DrawEdge(a, 2);
+}
+
+// Shift-J: the net of the own trade stations.  1.0.50: one circle of 100 ly for each: whole line = where it is, dots = the goal of its
+// tug.  Circles that touch: these stations reach each other.  Green = has its way to the Galactic Trade Station, orange = has none
+struct TradeSeg {                                          // money from one place to the next one; 0 = only a link
+  i16 x1, y1, x2, y2;
+  i32 mc;
+  i16 base = 0;                                            // the line of a base (at x1,y1) with its money:
+  u8 how = 0;                                              // 1 sends, 2 does not send, 3 sends and nobody gets it, 4 the station is off
+  i32 has = 0;
+  bool operator==(const TradeSeg& o) const { return x1 == o.x1 && y1 == o.y1 && x2 == o.x2 && y2 == o.y2 && mc == o.mc && base == o.base && how == o.how && has == o.has; }
+};
+struct TradePay { i16 from, to; i32 mc; bool gts; };        // a planet, or minus the number of a station; gts: a galactic one gets it
+struct TradeDrawn {
+  std::vector<uNuRules::TradeSt> now, goal;
+  std::vector<TradeSeg> seg;
+  std::vector<TradePay> pay;
+  std::vector<std::pair<i16, u8>> base;                    // planet: 0 without the net, 1 with the goals of the tugs, 2 now
+  bool operator==(const TradeDrawn& o) const {
+    const auto st = [](const uNuRules::TradeSt& a, const uNuRules::TradeSt& b) { return a.ship == b.ship && a.x == b.x && a.y == b.y && a.why == b.why && a.net == b.net && a.linked == b.linked && a.alone == b.alone && a.goal == b.goal; };
+    return base == o.base && seg == o.seg && std::equal(now.begin(), now.end(), o.now.begin(), o.now.end(), st) && std::equal(goal.begin(), goal.end(), o.goal.begin(), o.goal.end(), st);
+  }
+};
+static TradeDrawn TradeShown;
+static bool TradeCheck = false, TradePanel = false;
+
+static bool TradeFine(const uNuRules::TradeSt& q) {
+  return q.net != 0 && q.linked && !q.alone;
+}
+
+// which way the money goes in this turn: the bases with Send Megacredits share it evenly among all that receive in the same net:
+// bases with Receive Megacredits and all stations with Receive Money (Living Guide to HomeSector).  The way over the stations is the shortest one
+static void TradeFlow(TradeDrawn& t) {
+  const auto& d = *rt::nn(rt::nn(uVPAData::v.TTurn)->data);
+  std::vector<const uNuRules::TradeSt*> st;
+  for (const auto& q : t.now) {
+    if (!q.goal && q.net != 0) {
+      st.push_back(&q);
+    }
+  }
+  const auto dist = [](i32 a, i32 b, i32 c, i32 e) { return uVPAData::Distance2((i16)a, (i16)b, (i16)c, (i16)e); };
+  const size_t n = st.size();
+  const auto add = [&](i16 x1, i16 y1, i16 x2, i16 y2, i32 mc) {
+    for (TradeSeg& g : t.seg) {
+      if ((g.x1 == x1 && g.y1 == y1 && g.x2 == x2 && g.y2 == y2) || (g.mc == 0 && g.x1 == x2 && g.y1 == y2 && g.x2 == x1 && g.y2 == y1)) {
+        g.x1 = x1;
+        g.y1 = y1;
+        g.x2 = x2;
+        g.y2 = y2;
+        g.mc += mc;
+        return;
+      }
+    }
+    t.seg.push_back({x1, y1, x2, y2, mc});
+  };
+  for (size_t i = 0; i < n; i++) {
+    for (size_t j = i + 1; j < n; j++) {
+      if (dist(st[i]->x, st[i]->y, st[j]->x, st[j]->y) <= uNuRules::TradeLink2) {
+        add(st[i]->x, st[i]->y, st[j]->x, st[j]->y, 0);
+      }
+    }
+  }
+  struct End { i16 id; size_t at; i32 mc; };
+  std::vector<End> give, take;
+  for (const auto& b : t.base) {
+    const i16 x = d.xyplan[b.first][1], y = d.xyplan[b.first][2];
+    size_t at = n;
+    for (size_t i = 0; i < n; i++) {
+      if (dist(x, y, st[i]->x, st[i]->y) <= 10000 && (at == n || dist(x, y, st[i]->x, st[i]->y) < dist(x, y, st[at]->x, st[at]->y))) {
+        at = i;
+      }
+    }
+    const i16 o = d.base[b.first]->order;
+    const i32 has = d.planet[b.first] != nullptr ? std::max<i32>(0, d.planet[b.first]->funds) : 0;
+    if (at == n) {
+      for (const auto& q : t.now) {
+        if (!q.goal && has > 0 && dist(x, y, q.x, q.y) <= 10000) {
+          t.seg.push_back({x, y, q.x, q.y, 0, b.first, 4, has});
+          break;
+        }
+      }
+      continue;
+    }
+    t.seg.push_back({x, y, st[at]->x, st[at]->y, 0, o == 8 || has == 0 ? (i16)0 : b.first, o == 8 || has == 0 ? (u8)0 : o == 7 ? (u8)3 : (u8)2, has});
+    if (o == 7 && d.planet[b.first] != nullptr && d.planet[b.first]->funds > 0) {
+      give.push_back({b.first, at, d.planet[b.first]->funds});
+    } else if (o == 8) {
+      take.push_back({b.first, at, 0});
+    }
+  }
+  for (size_t i = 0; i < n; i++) {
+    const uVPAData::SRec& s = *rt::nn(d.ship[st[i]->ship]);
+    if (s.mission == 33) {
+      take.push_back({(i16)-st[i]->ship, i, 0});
+    } else if (s.mission == 32 && s.credits > 0) {
+      give.push_back({(i16)-st[i]->ship, i, s.credits});
+    }
+  }
+  for (const End& a : give) {
+    std::vector<double> way(n, 1e18);
+    std::vector<size_t> from(n, n);
+    std::vector<char> done(n, 0);
+    way[a.at] = 0;
+    for (size_t round = 0; round < n; round++) {
+      size_t k = n;
+      for (size_t i = 0; i < n; i++) {
+        k = !done[i] && way[i] < 1e17 && (k == n || way[i] < way[k]) ? i : k;
+      }
+      if (k == n) {
+        break;
+      }
+      done[k] = 1;
+      for (size_t j = 0; j < n; j++) {
+        const i32 q = dist(st[k]->x, st[k]->y, st[j]->x, st[j]->y);
+        if (!done[j] && q <= uNuRules::TradeLink2 && way[k] + std::sqrt((double)q) < way[j]) {
+          way[j] = way[k] + std::sqrt((double)q);
+          from[j] = k;
+        }
+      }
+    }
+    i32 many = 0;
+    for (const End& b : take) {
+      many += done[b.at];
+    }
+    for (const End& b : take) {
+      if (!done[b.at]) {
+        continue;
+      }
+      const i32 mc = a.mc / many;
+      t.pay.push_back({a.id, b.id, mc, b.id < 0 && st[b.at]->gts != 0});
+      for (TradeSeg& g : t.seg) {
+        g.how = g.base == a.id && g.how == 3 ? 1 : g.how;
+      }
+      if (a.id > 0) {
+        add(d.xyplan[a.id][1], d.xyplan[a.id][2], st[a.at]->x, st[a.at]->y, mc);
+      }
+      for (size_t k = b.at; k != a.at && from[k] < n; k = from[k]) {
+        add(st[from[k]]->x, st[from[k]]->y, st[k]->x, st[k]->y, mc);
+      }
+      if (b.id > 0) {
+        add(st[b.at]->x, st[b.at]->y, d.xyplan[b.id][1], d.xyplan[b.id][2], mc);
+      }
+    }
+  }
+}
+
+static TradeDrawn TradeNow() {
+  TradeDrawn t;
+  t.now = uNuRules::TradeNet();
+  t.goal = uNuRules::TradeGoals();
+  for (i16 p = 1; p <= uVPAData::NUM_PLANETS && !t.now.empty(); p++) {
+    const auto& d = *rt::nn(rt::nn(uVPAData::v.TTurn)->data);
+    if (d.base[p] != nullptr && d.base[p]->owner == uVPAData::v.player) {
+      const i16 n = uNuRules::TradeNear(p, t.now), g = uNuRules::TradeNear(p, t.goal);
+      t.base.push_back({p, n >= 0 && t.now[n].linked ? (u8)2 : g >= 0 && t.goal[g].linked ? (u8)1 : (u8)0});
+    }
+  }
+  TradeFlow(t);
+  return t;
+}
+
+static std::string TradeShort(i32 mc) {                    // 183k
+  return mc >= 10000 ? std::to_string((mc + 500) / 1000) + "k" : std::to_string(mc);
+}
+
+static void DrawTrade(Bool erase) {
+  if (!erase) {
+    TradeShown = TradeNow();
+  }
+  const TradeDrawn& t = TradeShown;
+  const auto& d = *rt::nn(rt::nn(uVPAData::v.TTurn)->data);
+  const auto col = [&](int c) { uptcgraph::SetColor(erase ? 0 : c); };
+  uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::NormWidth);
+  uptcgraph::SetTextJustify(uptcgraph::LeftText, uptcgraph::TopText);
+  for (const auto& b : t.base) {
+    i16 x, y;
+    uScreen::Abs2Scr(d.xyplan[b.first][1], d.xyplan[b.first][2], x, y);
+    if (x >= 0 && x <= uScreen::SMX && y >= 0 && y <= 479) {
+      col(b.second == 2 ? uptcgraph::LightGreen : b.second == 1 ? uptcgraph::Green : uptcgraph::Brown);
+      uptcgraph::Circle(x, y, 5);
+    }
+  }
+  const auto mark = [&](const uNuRules::TradeSt& q, int c) {
+    i16 x, y;
+    uScreen::Abs2Scr(q.x, q.y, x, y);
+    if (x >= 6 && x <= uScreen::SMX - 6 && y >= 6 && y <= 473) {
+      col(c);
+      uptcgraph::Rectangle(x - 3, y - 3, x + 3, y + 3);
+      if (q.gts) {
+        uptcgraph::Rectangle(x - 5, y - 5, x + 5, y + 5);
+      }
+    }
+  };
+  std::vector<std::array<int, 3>> texts;                   // x, y, width
+  for (const auto& q : t.now) {                            // not over the stations
+    i16 x, y;
+    uScreen::Abs2Scr(q.x, q.y, x, y);
+    texts.push_back({x - 5, y - 6, 10});
+  }
+  for (const bool money : {false, true}) {                 // the links grey, the money above them with an arrow
+    for (const TradeSeg& g : t.seg) {
+      if ((g.mc > 0) != money || (uScreen::c.MapWrap && (std::abs(g.x1 - g.x2) > uScreen::c.MapSize / 2 || std::abs(g.y1 - g.y2) > uScreen::c.MapSize / 2))) {
+        continue;                                          // over the seam: no line across the whole map
+      }
+      i16 x1, y1, x2, y2;
+      uScreen::Abs2Scr(g.x1, g.y1, x1, y1);
+      uScreen::Abs2Scr(g.x2, g.y2, x2, y2);
+      col(g.how == 1 ? uptcgraph::LightGreen : g.how > 1 ? uptcgraph::LightRed : money ? uptcgraph::Yellow : uptcgraph::DarkGray);
+      uptcgraph::Line(x1, y1, x2, y2);
+      if (g.how > 0 && x1 >= 0 && x1 <= uScreen::SMX && y1 >= 4 && y1 <= 470) {      // beside the base, away from the station
+        const std::string l = "$" + std::to_string(g.has) + (g.how == 1 ? " sent #" : g.how == 2 ? " no send #" : g.how == 3 ? " no way #" : " TS off #") + std::to_string(g.base);
+        const rt::PStr<255> w(rt::SV(l.data(), (i32)l.size()));
+        uptcgraph::SetTextStyle(uptcgraph::SmallFont, uptcgraph::HorizDir, 4);
+        const i16 wide = uptcgraph::TextWidth(w);
+        bool set = false;
+        for (const int dy : {0, -9, 9, -18, 18, -27, 27, -36, 36}) {      // a place where no other text is
+          for (const bool left : {x1 < x2, x1 >= x2}) {
+            const int lx = left ? x1 - 8 - wide : x1 + 8, ly = y1 - 6 + dy;
+            if (set || lx < 0 || lx + wide > uScreen::SMX || ly < 0 || ly > 470 || std::any_of(texts.begin(), texts.end(), [&](const auto& o) { return lx < o[0] + o[2] + 3 && o[0] < lx + wide + 3 && std::abs(ly - o[1]) < 9; })) {
+              continue;
+            }
+            texts.push_back({lx, ly, wide});
+            uptcgraph::OutTextXY((i16)lx, (i16)ly, w);
+            set = true;
+          }
+        }
+        uptcgraph::SetTextStyle(uptcgraph::DefaultFont, uptcgraph::HorizDir, 1);
+      }
+      const double len = std::hypot((double)x2 - x1, (double)y2 - y1);
+      if (!money || len < 8) {
+        continue;
+      }
+      const double ux = (x2 - x1) / len, uy = (y2 - y1) / len, f = std::min(1.0, 0.6 + 4 / len);
+      const double ax = x1 + (x2 - x1) * f, ay = y1 + (y2 - y1) * f;
+      for (const int side : {-1, 1}) {
+        uptcgraph::Line((i16)std::lround(ax), (i16)std::lround(ay), (i16)std::lround(ax - 7 * ux - side * 4 * uy), (i16)std::lround(ay - 7 * uy + side * 4 * ux));
+      }
+      if (g.how > 0) {
+        continue;                                          // its sum stands at the base
+      }
+      const std::string m = TradeShort(g.mc);
+      const double way = len < 40 ? 0.5 : 0.3;              // nearer to the start: two ways at once do not cover each other
+      const double mx = x1 + (x2 - x1) * way + (std::abs(ux) > 0.7 ? -8 : 6), my = y1 + (y2 - y1) * way - (std::abs(ux) > 0.7 ? 12 : 4);
+      const i16 tx = (i16)std::lround(mx), ty = (i16)std::lround(my);
+      if (tx >= 0 && tx + (i16)m.size() * 8 <= uScreen::SMX && ty >= 0 && ty <= 470) {
+        uptcgraph::OutTextXY(tx, ty, rt::PStr<255>(rt::SV(m.data(), (i32)m.size())));
+      }
+    }
+  }
+  // 1.0.50: a whole circle where a station is, also on tow or at a planet; dots where its tug brings it.  What reaches each other is
+  // one area, as the nebulas; green = the area has a Galactic Trade Station.  A station that is off (on tow, at a planet, moves, damaged)
+  // reaches nobody: a whole orange circle for itself.  The goals go with goals and with stations that stay
+  // and work, not with the place a station leaves
+  struct Ring { const uNuRules::TradeSt* q; bool dots, later, green; };
+  std::vector<Ring> ring;
+  for (const auto& q : t.now) {
+    if (!q.goal) {
+      const bool stays = std::any_of(t.goal.begin(), t.goal.end(), [&](const auto& o) { return o.ship == q.ship && !o.goal && o.net != 0; });
+      ring.push_back({&q, false, stays, false});
+    }
+  }
+  for (const auto& q : t.goal) {
+    if (q.goal) {
+      ring.push_back({&q, true, q.net != 0, false});
+    }
+  }
+  const auto link = [](const Ring& a, const Ring& b, bool later) {
+    return a.q->ship != b.q->ship && (later ? a.later && b.later : !a.dots && !b.dots && a.q->net != 0 && b.q->net != 0) && uVPAData::Distance2(a.q->x, a.q->y, b.q->x, b.q->y) <= uNuRules::TradeLink2;
+  };
+  for (const bool later : {false, true}) {                 // the net of today, the net to come
+    for (size_t i = 0; i < ring.size(); i++) {
+      if (!ring[i].q->gts || (later ? !ring[i].later : ring[i].dots)) {
+        continue;
+      }
+      std::vector<size_t> net{i};
+      for (size_t h = 0; h < net.size(); h++) {
+        for (size_t j = 0; j < ring.size(); j++) {
+          if (link(ring[net[h]], ring[j], later) && std::find(net.begin(), net.end(), j) == net.end()) {
+            net.push_back(j);
+          }
+        }
+      }
+      for (size_t h = 0; h < net.size() && net.size() > 1; h++) {
+        ring[net[h]].green = true;
+      }
+    }
+  }
+  for (const bool green : {false, true}) {                 // green last: it lies above
+    for (const Ring& r : ring) {
+      if (r.green != green) {
+        continue;
+      }
+      std::vector<EdgeCircle> e{{r.q->x, r.q->y, 100}};
+      for (const Ring& o : ring) {
+        if (link(r, o, false) || link(r, o, true)) {
+          e.push_back({o.q->x, o.q->y, 100});
+        }
+      }
+      const int c = green ? uptcgraph::LightGreen : uptcgraph::Brown;
+      col(c);
+      DrawEdge(e, r.dots ? 0 : 1, true);
+      mark(*r.q, c);
+    }
+  }
+}
+
+// the map again with the net; what was chosen stays chosen
+static void TradeRedraw(bool erase) {
+  const u16 lock = uVPAData::c.lock;
+  const u16 kind = uVPAData::c.ltype;
+  if (erase) {
+    uptcgraph::SetViewPort(0, 0, uScreen::SMX, 479, uptcgraph::ClipOn);
+    DrawTrade(uAuxF::Yes);
+    uptcgraph::SetViewPort(0, 0, uScreen::SRX, 479, uptcgraph::ClipOn);
+  }
+  uVPA2::MouseMove();
+  uVPA2::DrawMap(uAuxF::Yes);
+  TradePanel = false;
+  if (lock != 0 && (kind == uVPAData::LockS || kind == uVPAData::LockP)) {
+    uVPAData::c.force = lock;
+    uScreen::c.ForceKey = 13;
+  }
+}
+
+static rt::PStr<255> TradeStr(const std::string& s) {
+  return rt::PStr<255>(rt::SV(s.data(), (i32)s.size()));
+}
+
+static void TradeText(i16 y, int c, const std::string& s) {
+  uptcgraph::SetColor(c);
+  uptcgraph::OutTextXY(uScreen::MX0, y, TradeStr(s));
+}
+
+static double TradeWay(i32 a, i32 b, i32 c, i32 e) {
+  return std::sqrt((double)uVPAData::Distance2((i16)a, (i16)b, (i16)c, (i16)e));
+}
+
+static std::string Trade1(double v) {                      // 191.2
+  char b[32];
+  std::snprintf(b, sizeof b, "%.1f", v);
+  return b;
+}
+
+// the fuel of the tug for the whole way at warp 3, and the turns
+static i32 TradeFuel(i16 tug, i16& turns) {
+  uVPAData::SRec& s = *rt::nn(rt::nn(rt::nn(uVPAData::v.TTurn)->data)->ship[tug]);
+  const uVPAData::SRec keep = s;
+  i32 all = 0;
+  turns = 0;
+  s.warp = 3;
+  while ((s.wx != 0 || s.wy != 0) && turns < 99) {
+    i16 burn = 0, eta = 0;
+    uVPAData::CalcMovement(&s, uVPAData::StdTowPtr(s), burn, eta);
+    if (burn >= 20000) {
+      all = -1;
+      break;
+    }
+    const i16 b = std::max<i16>(burn, 0);
+    all += b;
+    turns++;
+    const double way = std::hypot((double)s.wx, (double)s.wy);
+    const i16 mx = way <= 9.5 ? s.wx : (i16)std::lround(s.wx * 9 / way), my = way <= 9.5 ? s.wy : (i16)std::lround(s.wy * 9 / way);
+    s.x += mx;
+    s.y += my;
+    s.wx -= mx;
+    s.wy -= my;
+    s.fuel = std::max<i16>(1, s.fuel - b);                 // the tow needs fuel for the rule, the sum says if it is enough
+  }
+  s = keep;
+  return all;
+}
+
+// one station: where it is or where its tug goes, and what that is worth
+struct TradeLine { int color; std::string text; };
+static std::vector<TradeLine> TradeFacts(i16 st, i16 tug) {
+  std::vector<TradeLine> l;
+  const TradeDrawn t = TradeNow();
+  const auto g = std::find_if(t.goal.begin(), t.goal.end(), [&](const auto& o) { return o.ship == st; });
+  if (g == t.goal.end()) {
+    return l;
+  }
+  constexpr int ok = uptcgraph::LightGreen, no = uptcgraph::Brown;
+  const auto& d = *rt::nn(rt::nn(uVPAData::v.TTurn)->data);
+  if (g->goal && tug > 0) {
+    const uVPAData::SRec& s = *rt::nn(d.ship[tug]);
+    i16 turns = 0;
+    const i32 fuel = TradeFuel(tug, turns);
+    l.push_back({uptcgraph::LightCyan, "Goal (" + std::to_string(g->x) + "," + std::to_string(g->y) + ") " + Trade1(TradeWay(s.x, s.y, g->x, g->y)) + " ly"});
+    l.push_back({turns <= uNuRules::TradeTurns && fuel >= 0 && fuel < s.fuel ? ok : no, "W3: " + std::to_string(turns) + (turns == 1 ? " turn" : " turns") + (fuel < 0 ? std::string(", fuel ?") : ", fuel " + std::to_string(fuel) + "/" + std::to_string(s.fuel))});
+  } else {
+    l.push_back({uptcgraph::LightCyan, "Here (" + std::to_string(g->x) + "," + std::to_string(g->y) + ")"});
+    l.push_back({g->why == uNuRules::tradeOK ? ok : no, g->why == uNuRules::tradeOK ? "Works" : g->why == uNuRules::tradePlanet ? "OFF: at a planet" : g->why == uNuRules::tradeTowed ? "OFF: on tow" : g->why == uNuRules::tradeMoves ? "OFF: set warp 0" : "OFF: damaged"});
+  }
+  if (g->net == 0) {
+    if (g->goal) {
+      l.push_back({no, "At a planet: does not work"});
+    }
+    return l;
+  }
+  int n = 0, fresh = 0;
+  std::string ids;
+  for (const auto& b : t.base) {
+    const i16 px = d.xyplan[b.first][1], py = d.xyplan[b.first][2];
+    if (uVPAData::Distance2(g->x, g->y, px, py) <= 10000) {
+      n++;
+      fresh += std::none_of(t.goal.begin(), t.goal.end(), [&](const auto& o) { return o.ship != st && o.net != 0 && uVPAData::Distance2(o.x, o.y, px, py) <= 10000; });
+      if (n <= 4) {
+        ids += " " + std::to_string(b.first);
+      }
+    }
+  }
+  l.push_back({fresh > 0 ? ok : no, "Bases " + std::to_string(n) + ", new " + std::to_string(fresh) + (n > 0 ? ":" + ids + (n > 4 ? " .." : "") : "")});
+  // the next station that will work, and the shortest gap to the net of the galactic one
+  const uNuRules::TradeSt *next = nullptr, *from = nullptr, *to = nullptr;
+  double way = 1e9, gap = 1e9;
+  Bool gts = false;
+  for (const auto& o : t.goal) {
+    gts = gts || o.gts;
+    if (o.ship != st && o.net != 0) {
+      if (const double w = TradeWay(g->x, g->y, o.x, o.y); w < way) {
+        way = w;
+        next = &o;
+      }
+    }
+  }
+  if (!TradeFine(*g)) {
+    for (const auto& i : t.goal) {
+      for (const auto& o : t.goal) {
+        if (i.net == g->net && o.net != 0 && o.net != g->net && (o.linked || g->linked)) {
+          if (const double w = TradeWay(i.x, i.y, o.x, o.y); w < gap) {
+            gap = w;
+            from = &i;
+            to = &o;
+          }
+        }
+      }
+    }
+  }
+  if (TradeFine(*g)) {
+    l.push_back({ok, gts ? "GTS: connected" : "Connected (you have no GTS)"});
+  } else if (to != nullptr) {
+    l.push_back({no, "No link: S" + std::to_string(from->ship) + "-S" + std::to_string(to->ship) + " " + Trade1(gap - 199.9) + " ly too far"});
+  } else {
+    l.push_back({no, "No GTS works"});
+  }
+  if (next != nullptr) {
+    l.push_back({way * way <= uNuRules::TradeLink2 ? ok : no, "Next S" + std::to_string(next->ship) + ": " + Trade1(way) + " ly"});
+  }
+  return l;
+}
+
+// 1.0.50: the money on the planets with a base in the circle: all of it can be sent at once (starbase order Send Megacredits)
+static i32 TradeMoney(const TradeDrawn& t, i16 x, i16 y) {
+  const auto& d = *rt::nn(rt::nn(uVPAData::v.TTurn)->data);
+  i32 m = 0;
+  for (const auto& b : t.base) {
+    if (d.planet[b.first] != nullptr && uVPAData::Distance2(x, y, d.xyplan[b.first][1], d.xyplan[b.first][2]) <= 10000) {
+      m += std::max<i32>(0, d.planet[b.first]->funds);
+    }
+  }
+  return m;
+}
+
+// the most gigacredits in a turn: 1 for each 100 million colonists that all own planets can carry, rounded up (Living Guide to
+// HomeSector, planets.flarum.cloud/d/50)
+static i32 TradeMost() {
+  const auto& d = *rt::nn(rt::nn(uVPAData::v.TTurn)->data);
+  i64 all = 0;
+  for (i16 p = 1; p <= uVPAData::NUM_PLANETS; p++) {
+    uVPAData::PRec* q = d.planet[p];
+    if (q != nullptr && q->owner == uVPAData::v.player && q->climate >= 0) {
+      i32 colo, ming, most = 0, grow, maxnat, grownat, a, b, c, e;
+      uVPAData::CalcMaxPop(q, colo, ming, most, grow, maxnat, grownat, a, b, c, e);
+      all += std::max<i32>(0, most);                       // clans of 100
+    }
+  }
+  const double said = uNuGame::v.NuCapacity;               // the number of planets.nu: in clans or in colonists
+  if (said > 0) {
+    return (i32)std::ceil(said / (said > 10.0 * all ? 1e8 : 1e6));
+  }
+  return (i32)((all + 999999) / 1000000);
+}
+
+// what the galactic stations get: every full 10000 MC becomes 1 gigacredit, up to the most of a turn and the percentage in the
+// friendly code of the station; the rest stays aboard (seen in a real turn: 46340 sent, 40000 exchanged, 6340 left)
+static void TradeSumMoney(i16 y) {
+  const TradeDrawn t = TradeNow();
+  const auto& d = *rt::nn(rt::nn(uVPAData::v.TTurn)->data);
+  i32 has = 0, sent = 0, can = 0;
+  int gts = 0;
+  bool gets = false;
+  int part = 100;
+  bool code = true;
+  for (const auto& q : t.goal) {
+    if (q.gts) {
+      const auto& f = d.ship[q.ship]->fcode;
+      int v = 0;
+      for (int i = 1; i <= 3; i++) {
+        code = code && f[i] >= '0' && f[i] <= '9';
+        v = v * 10 + (f[i] - '0');
+      }
+      part = std::min(part, v);
+      has += std::max<i32>(0, d.ship[q.ship]->credits);
+      gts++;
+      gets = gets || d.ship[q.ship]->mission == 33;
+    }
+  }
+  if (gts == 0) {
+    return;
+  }
+  for (const auto& b : t.base) {
+    const i32 m = d.planet[b.first] != nullptr ? std::max<i32>(0, d.planet[b.first]->funds) : 0;
+    can += b.second > 0 ? m : 0;
+  }
+  for (const TradePay& q : t.pay) {
+    sent += q.gts ? q.mc : 0;
+  }
+  const i32 most = TradeMost();
+  const auto line = [&](i16 yy, int c, const char* name, i32 m) {
+    std::string n = std::to_string(m), l = name;
+    l.append(n.size() < 9 ? 9 - n.size() : 1, ' ');
+    TradeText(yy, c, l + n + " = " + std::to_string(std::min<i64>(most, (code ? (i64)m * part / 100 : m) / 10000)) + " GC");
+  };
+  TradeText(y, uptcgraph::Yellow, "GTS gets, with " + std::to_string(has) + " aboard");
+  if (!gets) {
+    TradeText(y + 10, uptcgraph::Brown, "nothing: set Receive Money");
+  } else {
+    line(y + 10, uptcgraph::LightGray, "this turn", sent + has);
+  }
+  line(y + 20, uptcgraph::LightGreen, "possible ", can + has);
+  TradeText(y + 30, uptcgraph::LightGray, "at most " + std::to_string(most) + " GC in a turn");
+  if (!code || part < 100) {
+    TradeText(y + 40, uptcgraph::Yellow, !code ? std::string("GTS FCode = percent, set 100") : "GTS FCode: only " + std::to_string(part) + " percent");
+  }
+}
+
+// 1.0.49: what keeps the money from the galactic station, in red
+static i16 TradeErrors(i16 y) {
+  const TradeDrawn t = TradeNow();
+  const auto& d = *rt::nn(rt::nn(uVPAData::v.TTurn)->data);
+  struct Fault { const char* name; i32 mc; std::vector<std::pair<i32, std::string>> who; };
+  Fault idle{"BASE no send", 0, {}}, lost{"BASE no way", 0, {}}, off{"TS off", 0, {}}, full{"TS no send", 0, {}}, takes{"TS receives", 0, {}}, deaf{"GTS no receive", 0, {}};
+  const auto note = [](Fault& f, i32 mc, const std::string& who) {
+    f.mc += mc;
+    f.who.push_back({mc, who});
+  };
+  i32 sends = 0;
+  bool gets = false;
+  for (const auto& b : t.base) {
+    const i32 m = d.planet[b.first] != nullptr ? std::max<i32>(0, d.planet[b.first]->funds) : 0;
+    const i16 o = d.base[b.first]->order;
+    const std::string id = "P" + std::to_string(b.first);
+    if (m > 0 && o == 7) {
+      sends += m;
+      if (std::none_of(t.pay.begin(), t.pay.end(), [&](const auto& q) { return q.from == b.first; })) {
+        note(lost, m, id);
+      }
+    } else if (m > 0 && o != 8 && b.second == 2) {
+      note(idle, m, id);
+    }
+  }
+  std::vector<i16> seen;
+  for (const auto& q : t.now) {
+    if (q.goal) {
+      continue;
+    }
+    const uVPAData::SRec& s = *rt::nn(d.ship[q.ship]);
+    const std::string id = "S" + std::to_string(q.ship);
+    if (q.gts) {
+      gets = gets || (s.mission == 33 && q.net != 0);
+      if (s.mission != 33 || q.net == 0) {
+        deaf.who.push_back({0, id + (q.net == 0 ? " off" : "")});
+      }
+      continue;
+    }
+    if (q.net != 0 && s.mission == 33) {                   // it gets a share that then lies in the station
+      i32 m = 0;
+      for (const TradePay& a : t.pay) {
+        m += a.to == -q.ship ? a.mc : 0;
+      }
+      note(takes, m, id);
+    } else if (s.credits > 0 && s.mission != 32) {
+      note(full, s.credits, id);
+    }
+    if (q.net == 0) {                                      // the bases only this one could link
+      i32 m = 0;
+      for (const auto& b : t.base) {
+        if (b.second != 2 && d.planet[b.first] != nullptr && uVPAData::Distance2(q.x, q.y, d.xyplan[b.first][1], d.xyplan[b.first][2]) <= 10000 && std::find(seen.begin(), seen.end(), b.first) == seen.end()) {
+          seen.push_back(b.first);
+          m += std::max<i32>(0, d.planet[b.first]->funds);
+        }
+      }
+      note(off, m, id);
+    }
+  }
+  deaf.mc = gets ? 0 : sends;
+  for (Fault* f : {&deaf, &takes, &off, &lost, &full, &idle}) {
+    if (f->who.empty()) {
+      continue;
+    }
+    TradeText(y, uptcgraph::LightRed, std::string(f->name) + ": $" + std::to_string(f->mc) + " blocked");
+    if (f == &off || f == &lost || f == &idle) {           // the map shows which ones
+      y += 10;
+      continue;
+    }
+    std::stable_sort(f->who.begin(), f->who.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    std::string l = " ";
+    size_t n = 0;
+    for (; n < f->who.size() && l.size() + f->who[n].second.size() < 26; n++) {
+      l += " " + f->who[n].second;
+    }
+    TradeText(y + 9, uptcgraph::LightRed, l + (n < f->who.size() ? " +" + std::to_string(f->who.size() - n) : ""));
+    y += 20;
+  }
+  return y;
+}
+
+static void TradeSum(i16 y) {
+  const TradeDrawn t = TradeNow();
+  int now = 0, plan = 0, fine = 0;
+  for (const auto& b : t.base) {
+    now += b.second == 2;
+    plan += b.second > 0;
+  }
+  for (const auto& q : t.goal) {
+    fine += TradeFine(q);
+  }
+  const int all = (int)t.goal.size();
+  TradeText(y, fine == all ? uptcgraph::LightGreen : uptcgraph::Brown, "Stations linked: " + std::to_string(fine) + " of " + std::to_string(all));
+  TradeText(y + 10, uptcgraph::LightGray, "Bases linked: " + std::to_string(now) + (plan != now ? ", then " + std::to_string(plan) : std::string()) + " of " + std::to_string(t.base.size()));
+}
+
+// nothing chosen: all stations
+static void TradeOverview() {
+  const TradeDrawn t = TradeNow();
+  i16 y = 72;
+  uScreen::ClearInfo();
+  uptcgraph::SetTextJustify(uptcgraph::LeftText, uptcgraph::TopText);
+  TradeText(y, uptcgraph::Yellow, "TRADE NET");
+  y += 12;
+  TradeText(y, uptcgraph::LightGray, "                bases       $");
+  y += 10;
+  const auto& d = *rt::nn(rt::nn(uVPAData::v.TTurn)->data);
+  for (const auto& q : t.goal) {
+    if (y > 240) {
+      break;
+    }
+    int n = 0;
+    for (const auto& b : t.base) {
+      n += uVPAData::Distance2(q.x, q.y, d.xyplan[b.first][1], d.xyplan[b.first][2]) <= 10000;
+    }
+    std::string l = (q.gts ? "GTS " : "TS  ") + std::to_string(q.ship);
+    l.resize(8, ' ');
+    if (q.goal) {
+      i16 tug = 0, turns = 0;
+      uNuRules::TradeStation(q.ship, tug);
+      l += tug > 0 && TradeFuel(tug, turns) >= 0 ? "tow " + std::to_string(turns) + "t" : std::string("tow");
+    } else {
+      l += q.why == uNuRules::tradeOK ? "works" : q.why == uNuRules::tradePlanet ? "at planet" : q.why == uNuRules::tradeTowed ? "on tow" : q.why == uNuRules::tradeMoves ? "moves" : "damaged";
+    }
+    l.resize(18, ' ');
+    const std::string bases = std::to_string(n), money = std::to_string(TradeMoney(t, q.x, q.y));
+    l += q.net == 0 ? std::string() : std::string(bases.size() < 3 ? 3 - bases.size() : 0, ' ') + bases + std::string(money.size() < 8 ? 8 - money.size() : 1, ' ') + money;
+    TradeText(y, TradeFine(q) ? uptcgraph::LightGreen : uptcgraph::Brown, l);
+    y += 10;
+  }
+  TradeSum(y + 6);
+  TradeSumMoney(y + 32);
+  y = TradeErrors(y + 80);
+  y += 6;
+  if (y > 408) {
+    return;
+  }
+  TradeText(y, uptcgraph::LightGray, "line: where it is now");
+  TradeText(y + 10, uptcgraph::LightGray, "dots: goal of its tug");
+  TradeText(y + 20, uptcgraph::LightGreen, "green: touches a GTS");
+  TradeText(y + 30, uptcgraph::Brown, "orange: off or no link");
+  TradeText(y + 44, uptcgraph::White, "j: to the stations,");
+  TradeText(y + 54, uptcgraph::White, "again: move its circle");
+}
+
+// a station or its tug is chosen: under the list of the objects
+static void TradeList() {
+  if (!uVPAData::v.Addon.NU || !uNuGame::c.NuShowJ || uVPAData::c.ltype != uVPAData::LockS || uVPAData::c.distlock != 0 || uVPAData::v.turn != uVPAData::c.today || uVPA2::v.ObjN > 4) {
+    return;
+  }
+  i16 tug = 0;
+  const i16 st = uNuRules::TradeStation(uVPAData::c.lock & uVPAData::LockLo, tug);
+  if (st == 0) {
+    return;
+  }
+  i16 y = 414;
+  uScreen::Clear(uScreen::MX0, y, uScreen::SRX, 470);
+  uptcgraph::SetTextJustify(uptcgraph::LeftText, uptcgraph::TopText);
+  for (const TradeLine& l : TradeFacts(st, tug)) {
+    TradeText(y, l.color, l.text);
+    y += 9;
+  }
+  TradeText(y, uptcgraph::White, tug > 0 ? "j: move the circle" : "j: needs a tug (mission Tow)");
+}
+
+// nothing of a station chosen: to the first one; the arrows go on from there
+static void TradeFirst() {
+  for (i16 k = 1; k <= uVPAData::NUM_SHIPS; k++) {
+    if (uNuRules::IsStation(k)) {
+      uVPAData::c.force = uVPAData::LockS | k;
+      uScreen::c.ForceKey = 13;
+      return;
+    }
+  }
+}
+
+// the circle of a station moves with the arrows; Enter gives the goal to the tug.  Meanwhile the goal is really in the ship, so the
+// net, the turns and the fuel are the same as later
+static void TradeMove(i16 id, i16 st, i16 tug) {
+  uVPAData::SRec& s = *rt::nn(rt::nn(rt::nn(uVPAData::v.TTurn)->data)->ship[tug]);
+  const i16 wx0 = s.wx, wy0 = s.wy, warp0 = s.warp;
+  const Bool mouse = uMouse::c.MouseDisabled;
+  uVPA2::MouseMove();                                      // takes the course and the text of the ship away
+  uVPAData::c.lock = 0;
+  uMouse::c.MouseDisabled = true;
+  if (s.wx == 0 && s.wy == 0) {
+    s.warp = 0;
+  } else {
+    s.warp = 3;
+  }
+  Bool set = false, done = false;
+  std::string note;
+  while (!done) {
+    uptcgraph::SetViewPort(0, 0, uScreen::SMX, 479, uptcgraph::ClipOn);
+    DrawTrade(uAuxF::Yes);
+    uptcgraph::SetViewPort(0, 0, uScreen::SRX, 479, uptcgraph::ClipOn);
+    uVPA2::DrawMap(uAuxF::Yes);
+    uVPA2::CenterMap((i16)(s.x + s.wx), (i16)(s.y + s.wy), uAuxF::No);
+    uScreen::ClearInfo();
+    uptcgraph::SetTextJustify(uptcgraph::LeftText, uptcgraph::TopText);
+    TradeText(72, uptcgraph::Yellow, "MOVE STATION " + std::to_string(st) + ", tug " + std::to_string(tug));
+    i16 y = 90;
+    for (const TradeLine& l : TradeFacts(st, tug)) {
+      TradeText(y, l.color, l.text);
+      y += 11;
+    }
+    if (const auto net = TradeNow(); true) {
+      TradeText(148, uptcgraph::LightGray, "Money there: " + std::to_string(TradeMoney(net, (i16)(s.x + s.wx), (i16)(s.y + s.wy))));
+    }
+    TradeSum(166);
+    TradeSumMoney(272);
+    TradeText(200, uptcgraph::White, "arrows       1 ly");
+    TradeText(210, uptcgraph::White, "Shift+arrows 10 ly");
+    TradeText(220, uptcgraph::White, "R            recalculate");
+    TradeText(230, uptcgraph::White, "Enter        set, warp 3");
+    TradeText(240, uptcgraph::White, "Esc          leave as it was");
+    if (!note.empty()) {
+      TradeText(258, uptcgraph::Yellow, note);
+      note.clear();
+    }
+    i32 gx = s.x + s.wx, gy = s.y + s.wy;
+    do {                                                   // all keys that wait, then one picture
+      const u16 ch = uKeyboard::ReadKey();
+      const i32 step = (uKeyboard::KbdFlags() & uKeyboard::KbdShft) != 0 ? 10 : 1;
+      switch (ch) {
+      case 19200: gx -= step; break;
+      case 19712: gx += step; break;
+      case 18432: gy += step; break;
+      case 20480: gy -= step; break;
+      case 82: case 114: {
+        i16 bx = 0, by = 0;
+        s.wx = (i16)(gx - s.x);
+        s.wy = (i16)(gy - s.y);
+        if (uNuRules::TradeBest(st, bx, by)) {
+          gx = bx;
+          gy = by;
+          note = "best place within 8 turns";
+        } else {
+          note = "no place within 8 turns";
+        }
+        break;
+      }
+      case 13: set = done = true; break;
+      case 27: done = true; break;
+      }
+    } while (!done && uKeyboard::KeyPressed());
+    gx = std::min<i32>(9999, std::max<i32>(1, gx));
+    gy = std::min<i32>(9999, std::max<i32>(1, gy));
+    s.wx = (i16)(gx - s.x);
+    s.wy = (i16)(gy - s.y);
+    s.warp = s.wx != 0 || s.wy != 0 ? 3 : 0;
+  }
+  uptcgraph::SetViewPort(0, 0, uScreen::SMX, 479, uptcgraph::ClipOn);
+  DrawTrade(uAuxF::Yes);
+  uptcgraph::SetViewPort(0, 0, uScreen::SRX, 479, uptcgraph::ClipOn);
+  if (!set) {
+    s.wx = wx0;
+    s.wy = wy0;
+    s.warp = warp0;
+  } else if (s.wx != wx0 || s.wy != wy0 || s.warp != warp0) {
+    uVPAData::ChangeData(uVPAData::Sh, tug);
+  }
+  uMouse::c.MouseDisabled = mouse;
+  uScreen::ClearInfo();
+  uVPA2::DrawMap(uAuxF::Yes);
+  TradePanel = false;
+  uVPAData::c.force = uVPAData::LockS | id;
+  uScreen::c.ForceKey = 13;
+}
+
+// j: to the first station; at a station with a tug: move its circle
+static void TradeGo() {
+  if (!uVPAData::v.Addon.NU || uVPAData::c.distlock != 0 || !uNuRules::TradeThere()) {
+    return;
+  }
+  i16 tug = 0;
+  const i16 id = uVPAData::c.lock & uVPAData::LockLo;
+  const i16 st = uVPAData::c.ltype == uVPAData::LockS ? uNuRules::TradeStation(id, tug) : 0;
+  if (!uNuGame::c.NuShowJ) {
+    uNuGame::c.NuShowJ = uAuxF::Yes;
+    uScreen::WriteShows();
+    if (st == 0 || tug == 0) {
+      TradeRedraw(false);
+    }
+  }
+  if (st == 0) {
+    TradeFirst();
+    return;
+  }
+  if (!uVPAData::c.RWMode || uVPAData::v.turn != uVPAData::c.today || uVPAData::v.SimActive) {
+    return;
+  }
+  if (tug == 0) {
+    uScreen::Clear(0, 464, uScreen::SMX, 479);
+    uptcgraph::SetColor(uptcgraph::Yellow);
+    uptcgraph::OutTextXY(4, 466, rt::PStr<255>(rt::lit("j: no ship tows this station - give one here the mission Tow first")));
+    return;
+  }
+  TradeMove(id, st, tug);
+}
+
 struct DrawStellar_F {
   Bool erase;
   i16 i;
@@ -4465,7 +5371,7 @@ struct DrawStellar_F {
           break;
         }
         case uNuGame::stNebula: {
-          if (xx >= 4 && xx <= 475 && yy >= 4 && yy <= 475) {
+          if (xx >= 4 && xx <= uScreen::SMX - 4 && yy >= 4 && yy <= 475) {
             SC(uptcgraph::LightMagenta);
             uptcgraph::Line(xx - 3, yy, xx, yy - 3);
             uptcgraph::Line(xx, yy - 3, xx + 3, yy);
@@ -4498,6 +5404,8 @@ struct DrawStellar_F {
         }
       }
     }
+    SC(uptcgraph::Magenta);
+    DrawNebulaEdge();
     if (erase || uVPAData::c.ltype != uVPAData::LockX) {
       uVPA2::pc.NuNebOn = 0;
     } else {
@@ -4646,8 +5554,22 @@ i32 StellarRadiation(uVPAData::SRec* sh) {
   return StellarRadiation_r;
 }
 
+// the ship that tows sh, or nullptr
+const uVPAData::SRec* WormTower(const uVPAData::SRec* sh) {
+  auto& d = *uVPAData::v.TTurn->data;
+  for (i16 i = 1; i <= uVPACC::NUM_SHIPS; i++) {
+    if (d.ship[i] == sh) {
+      const i16 t = uVPAData::UnderTow(i);
+      return t > 0 && t <= uVPACC::NUM_SHIPS ? d.ship[t] : nullptr;
+    }
+  }
+  return nullptr;
+}
+
 // 4.1.14: mission "Enter Wormhole" (24): the wormhole must have an entry
-// where the ship is after its move (its waypoint)
+// where the ship is after its move (its waypoint): the host moves first, then the ships jump.
+// 1.0.50: a towed ship ends where its tower goes.  0 = nothing to say, 1 = it jumps, 2 = no entry there, 3 = it jumps, unstable,
+// 4 = an own ship ends at an entry without the mission
 i16 WormCheck(uVPAData::SRec* sh, i16& k) {
   i32 mis;
   i16 WormCheck_r;
@@ -4663,15 +5585,21 @@ i16 WormCheck(uVPAData::SRec* sh, i16& k) {
   if (mis >= 900) {
     mis -= 900;
   }
-  if (mis != 24) {
+  if (mis != 24 && sh->owner != uVPAData::v.player) {
     return WormCheck_r;
   }
-  if (rt::nn(sh)->warp > 0) {
-    k = uNuGame::NuWormEntry(rt::nn(sh)->x + rt::nn(sh)->wx, rt::nn(sh)->y + rt::nn(sh)->wy);
-  } else {
-    k = uNuGame::NuWormEntry(rt::nn(sh)->x, rt::nn(sh)->y);
+  const uVPAData::SRec* mover = WormTower(sh);
+  if (mover == nullptr) {
+    mover = sh;
   }
-  if (k == 0) {
+  if (mover->warp > 0) {
+    k = uNuGame::NuWormEntry(mover->x + mover->wx, mover->y + mover->wy);
+  } else {
+    k = uNuGame::NuWormEntry(sh->x, sh->y);
+  }
+  if (mis != 24) {
+    WormCheck_r = k != 0 ? 4 : 0;
+  } else if (k == 0) {
     WormCheck_r = 2;
   } else if (uNuGame::v.NuWorm[k].stab <= 45) {
     WormCheck_r = 3;
@@ -4698,6 +5626,10 @@ rt::PStr<255> StellarWarning(uVPAData::SRec* sh, Bool& fatal) {
     }
     case 2: {
       rt::sassign(t, rt::lit("NO WORMHOLE ENTRY"));
+      break;
+    }
+    case 4: {
+      rt::sassign(t, rt::lit("WORMHOLE: NO MISSION"));
       break;
     }
     }
@@ -5235,7 +6167,7 @@ void DrawMap0(Bool clr) {
   uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::NormWidth);
   {
     auto& w44 = (*rt::nn(rt::nn(uVPAData::v.TTurn)->data));
-    if (uScreen::c.showG && uScreen::c.ratioN >= uScreen::GWRatio) {
+    if (uScreen::c.showG && uVPAData::c.Gravity && uScreen::c.ratioN >= uScreen::GWRatio) {
       uScreen::v.WellHypDrawn = uScreen::WellHypShip();
       // 4.1.60
       for (rt::Up f96(i, 1, uVPACC::NUM_PLANETS); f96.go; f96.next()) {
@@ -5433,6 +6365,33 @@ void DrawMap0(Bool clr) {
         }
       }
     }
+    if (uScreen::c.showM && !uVPAData::v.SimActive) {        // 1.0.50: mines nobody has seen, only felt
+      uptcgraph::SetColor(uptcgraph::LightRed);
+      for (const auto& g : uMessages::MineGuesses()) {
+        uScreen::Abs2Scr(g.x, g.y, xx, yy);
+        const i16 rr = (i16)rt::idiv((i64)g.r * uScreen::v.ratio2, uScreen::v.ratio1);
+        uVPA2::DashDotWCircle(xx, yy, rr);
+        if (uScreen::c.ratioN >= uScreen::PNRatio && uScreen::Abs2Scr(g.x, g.y, xx, yy)) {
+          rt::sassign(s, rt::cat(rt::lit("mines? "), rt::sv(uStrF::NStr0(g.r)), rt::lit("+ ly")));
+          if (g.turn < uVPAData::v.turn) {
+            rt::sassign(s, rt::cat(rt::sv(s), rt::lit(" T"), rt::sv(uStrF::NStr0(g.turn))));
+          }
+          uptcgraph::SetTextStyle(uptcgraph::SmallFont, uptcgraph::HorizDir, 4);
+          uptcgraph::SetTextJustify(uptcgraph::CenterText, uptcgraph::TopText);
+          uptcgraph::OutTextXY(xx, yy + rr + 3, rt::PStr<255>(rt::sv(s)));
+          uptcgraph::SetTextJustify(uptcgraph::LeftText, uptcgraph::TopText);
+          uptcgraph::SetTextStyle(uptcgraph::DefaultFont, uptcgraph::HorizDir, 1);
+        }
+      }
+      uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::ThickWidth);
+      for (const auto& m : uMessages::MineTraces()) {
+        i16 xa, ya, xb, yb;
+        uScreen::Abs2Scr((i16)std::lround(m.x1), (i16)std::lround(m.y1), xa, ya);
+        uScreen::Abs2Scr((i16)std::lround(m.x2), (i16)std::lround(m.y2), xb, yb);
+        uVPA2::DrawWLine(xa, ya, xb, yb, uAuxF::No);
+      }
+      uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::NormWidth);
+    }
     if ((uScreen::c.showP || uScreen::c.showN) && uScreen::c.ratioN >= uScreen::PNRatio) {
       if (uScreen::c.UseSmallFont) {
         uptcgraph::SetTextStyle(uptcgraph::SmallFont, uptcgraph::HorizDir, 4);
@@ -5627,6 +6586,9 @@ void DrawMap0(Bool clr) {
     }
     if (uVPAData::v.Addon.NU && uNuGame::c.NuShowK) {
       uVPA2::DrawStellar(uAuxF::No);
+    }
+    if (uVPAData::v.Addon.NU && uNuGame::c.NuShowJ) {      // 1.0.43
+      DrawTrade(uAuxF::No);
     }
     // 4.1.1
     if (uVPAData::v.Addon.NU && uNuGame::c.NuShowB) {
@@ -6979,6 +7941,7 @@ struct ObjList_F {
 void ObjList() {
   ObjList_F f_{};
   f_.run();
+  TradeList();                                             // 1.0.46
 }
 
 i16 CheckClone(i16 baseId) {
@@ -7130,6 +8093,56 @@ void SmallLine(i16 y, rt::PStr<255> s) {
   if (uScreen::c.UseSmallFont) {
     uptcgraph::SetTextStyle(uptcgraph::DefaultFont, uptcgraph::HorizDir, 1);
   }
+}
+
+// 1.0.48: a foreign ship without fuel, and what is still aboard: what is robbed is fuel and cargo, never torpedoes or fighters
+static void RobbedLines(const uVPAData::SRec& s, i16 number) {
+  if (uVPAData::v.turn != uVPAData::c.today || uVPAData::v.SimActive || s.owner == uVPAData::v.player || s.owner < 1 || s.hull < 1 || s.hull > uVPAData::NUM_HULLS || s.fuel != -1) {
+    return;
+  }
+  uMessages::Robbed r = uMessages::RobbedShip(number);
+  const i16 load = uVPAData::v.MassWas[number] != 0 ? -1 : uVPAData::LoadExact(s);      // not after a load set by hand
+  const uVPAData::HullType& hu = uVPAData::v.Hulls[s.hull];
+  if (load > hu.cargo) {                                   // more than the hold takes: there is fuel again
+    r.noFuel = false;
+  }
+  const Bool empty = r.noFuel || load == 0;
+  const Bool tubes = hu.launchers > 0 && s.launchers != 0, bays = hu.bays > 0 && s.bays != 0, sure = r.noFuel && r.noCargo;
+  if (!r.is && !empty) {
+    return;
+  }
+  rt::PStr<255> a, b;
+  if (r.is) {
+    rt::sassign(a, rt::lit("ROBBED"));
+    if (r.fuel >= 0) {
+      rt::sassign(a, rt::cat(rt::sv(a), rt::lit(" "), rt::sv(uStrF::NStr0(r.fuel)), rt::lit(" kt")));
+    }
+    rt::sassign(a, rt::cat(rt::sv(a), empty ? rt::lit(": NO FUEL LEFT") : rt::lit(", fuel left?")));
+  } else {
+    rt::sassign(a, rt::lit("NO FUEL (by its mass)"));
+  }
+  uScreen::Clear(uScreen::MX0, 176, uScreen::SRX, 199);
+  uptcgraph::SetColor(empty ? uptcgraph::LightGreen : uptcgraph::Yellow);
+  uptcgraph::OutTextXY(uScreen::MX0, 176, a);
+  uptcgraph::SetColor(uptcgraph::Yellow);
+  if (load == 0) {
+    rt::sassign(b, tubes ? rt::lit("No torpedoes, no cargo aboard") : bays ? rt::lit("No fighters, no cargo aboard") : rt::lit("No cargo aboard"));
+  } else if (load > 0 && sure && tubes) {
+    rt::sassign(b, rt::cat(rt::lit("Aboard: "), rt::sv(uStrF::NStr0(load)), rt::lit(" "), rt::sv(uVPAData::TorpName(s.Tl, uAuxF::No)), rt::lit(", "), rt::sv(uStrF::NStr0(load)), rt::lit(" kt")));
+  } else if (load > 0 && sure && bays) {
+    rt::sassign(b, rt::cat(rt::lit("Aboard: "), rt::sv(uStrF::NStr0(load)), rt::lit(" fighters, "), rt::sv(uStrF::NStr0(load)), rt::lit(" kt")));
+  } else if (load > 0 && empty) {
+    rt::sassign(b, rt::cat(rt::lit("Aboard: "), rt::sv(uStrF::NStr0(load)), tubes || bays ? rt::lit(" kt, ammo or cargo") : rt::lit(" kt of cargo")));
+  }
+  if (b.len > 0) {
+    uptcgraph::OutTextXY(uScreen::MX0, 184, b);
+  }
+  // who may take it: planets.nu by the advantage, THost and PHost the Privateers and the Crystals
+  if (empty && (uVPAData::v.Addon.NU ? uVPAData::NuAdvOn(16) : uVPAData::NuR(uVPAData::v.player) == 5 || uVPAData::NuR(uVPAData::v.player) == 7)) {
+    uptcgraph::SetColor(uptcgraph::LightGreen);
+    uptcgraph::OutTextXY(uScreen::MX0, 192, rt::PStr<255>(rt::lit("Tow it: you capture it")));
+  }
+  uptcgraph::SetColor(uScreen::c.cSInfo);
 }
 
 void SayMoving() {
@@ -7662,8 +8675,8 @@ void ShipInfo() {
       uptcgraph::OutTextXY(uScreen::MX0, 176, rt::cat(rt::lit("Max crew : "), rt::sv(uStrF::NStr0(uVPAData::v.Hulls[w82.hull].crew))));
       uptcgraph::OutTextXY(uScreen::MX0, 260, rt::cat(rt::lit("Max cargo: "), rt::sv(uStrF::NStr0(uVPAData::v.Hulls[w82.hull].cargo)), rt::lit(" kt")));
       uptcgraph::OutTextXY(uScreen::MX0, 268, rt::cat(rt::lit("Max fuel : "), rt::sv(uStrF::NStr0(uVPAData::v.Hulls[w82.hull].fuel)), rt::lit(" kt")));
-      uptcgraph::OutTextXY(uScreen::MX0, 192, rt::cat(rt::lit("Mine hit : "), rt::sv(uStrF::NStr0(uAuxF::Min(100, rt::trunc_((double)rt::fdiv(100.0f * (float)uVPAData::c.MineHitDamageFor100KT, (float)uVPAData::v.Hulls[w82.hull].mass))))), rt::lit(" %")));
-      uptcgraph::OutTextXY(uScreen::MX0, 200, rt::cat(rt::lit("Web hit  : "), rt::sv(uStrF::NStr0(uAuxF::Min(100, rt::trunc_((double)rt::fdiv(100.0f * (float)uVPAData::c.WebHitDamageFor100KT, (float)uVPAData::v.Hulls[w82.hull].mass))))), rt::lit(" %")));
+      uptcgraph::OutTextXY(uScreen::MX0, 192, rt::cat(rt::lit("Mine hit : "), rt::sv(uStrF::NStr0(uAuxF::Min(150, uNuRules::MineHit(w82.hull, uAuxF::No)))), rt::lit(" %")));
+      uptcgraph::OutTextXY(uScreen::MX0, 200, rt::cat(rt::lit("Web hit  : "), rt::sv(uStrF::NStr0(uAuxF::Min(150, uNuRules::MineHit(w82.hull, uAuxF::Yes)))), rt::lit(" %")));
       // special hull functions
       j = 0;
       new_function = true;
@@ -7773,6 +8786,7 @@ void ShipInfo() {
       }
     }
     uVPA2::SayMission(h, number);
+    RobbedLines(w82, number);                              // 1.0.48
     rt::sassign(s2, rt::sv(uSimul::SimTowNote(number, twc)));
     // 4.1.82: simulation: the tow of this ship failed
     if (!rt::empty(s2)) {
@@ -10207,15 +11221,30 @@ void Main() {
         uScreen::c.ForceKey = 13;
       }
     }
-    if (uScreen::c.showG && uScreen::c.ratioN >= uScreen::GWRatio && uScreen::c.ForceKey == 0 && uVPAData::v.TTurn != nullptr) {
+    if (uScreen::c.showG && uVPAData::c.Gravity && uScreen::c.ratioN >= uScreen::GWRatio && uScreen::c.ForceKey == 0 && uVPAData::v.TTurn != nullptr) {
       // 4.1.60: HYP wells
       if (uScreen::WellHypShip() != uScreen::v.WellHypDrawn) {
         uVPA2::DrawMap(uAuxF::Yes);
       }
     }
     uMouse::c.WheelZoom = uAuxF::Yes;
+    if (TradeCheck && uScreen::c.ForceKey == 0 && !uKeyboard::KeyPressed()) {      // 1.0.43: another waypoint, tow or warp: the net again
+      TradeCheck = false;
+      if (uVPAData::v.Addon.NU && uNuGame::c.NuShowJ && !(TradeNow() == TradeShown)) {
+        TradeRedraw(true);
+      }
+    }
+    if (uVPAData::v.Addon.NU && uNuGame::c.NuShowJ && uScreen::c.ForceKey == 0) {      // 1.0.47: nothing chosen: the plan on the right
+      if (uVPAData::c.lock != 0 || uVPAData::c.distlock != 0) {
+        TradePanel = false;
+      } else if (!TradePanel && !uKeyboard::KeyPressed()) {
+        TradePanel = true;
+        TradeOverview();
+      }
+    }
     // 4.1.54: the wheel may zoom while the map waits
     if (uScreen::c.ForceKey != 0 || uKeyboard::KeyPressed()) {
+      TradeCheck = true;
       if (uScreen::c.ForceKey != 0) {
         uScreen::c.ch = uScreen::c.ForceKey;
         uScreen::c.ForceKey = 0;
@@ -10708,6 +11737,23 @@ void Main() {
         }
         break;
       }
+      // j, 1.0.50: move the circle of the station
+      case 106: {
+        TradeGo();
+        break;
+      }
+      // _j, 1.0.43: the net of the trade stations
+      case 74: {
+        if (uVPAData::v.Addon.NU && (uNuGame::c.NuShowJ || uNuRules::TradeThere())) {
+          uNuGame::c.NuShowJ = !uNuGame::c.NuShowJ;
+          uScreen::WriteShows();
+          if (!uNuGame::c.NuShowJ && uVPAData::c.lock == 0) {
+            uScreen::ClearInfo();
+          }
+          TradeRedraw(!uNuGame::c.NuShowJ);
+        }
+        break;
+      }
       // _b
       case 66: {
         if (uVPAData::v.Addon.NU) {
@@ -10786,6 +11832,9 @@ void Main() {
       }
       // _g
       case 71: {
+        if (!uVPAData::c.Gravity) {                        // 1.0.42: a game without warp wells has nothing to show
+          break;
+        }
         uScreen::c.showG = !uScreen::c.showG;
         uScreen::WriteShows();
         uVPA2::MouseMove();

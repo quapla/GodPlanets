@@ -14,6 +14,7 @@ extends "res://c2nu/c2nu_unpack.gd"
 
 const PACKAGE_SIZE := 15500        ## characters of orders in one request, as in the planets.nu client
 const SAVE_LIMIT := 120            ## seconds to wait for the answer to one package
+const BLOCK_LIMIT := 45            ## 1.0.49: seconds to wait for the answer to all orders in one request
 const SENT_FILE := "c2sent.txt"
 
 ######################################################################
@@ -193,11 +194,14 @@ func do_upload_turn() -> void:
 	var parts := L(p_turn).filter(func(x: Variant) -> bool: return S(G(x, "type")) == "commands" and S(G(x, "what")) != "diplomacy").size()
 	var part := 0
 	var told := false
+	var whole := parts > 1 and _mkt_upload_block(p_turn)      # 1.0.49
 
 	# Process it
 	for cmd: Variant in L(p_turn):
 		if dead:
 			return
+		if whole and S(G(cmd, "type")) == "commands" and S(G(cmd, "what")) != "diplomacy":
+			continue
 		# 1.0.28: the orders in packages, one line for all when they are in
 		if S(G(cmd, "type")) == "commands" and S(G(cmd, "what")) != "diplomacy" and not g_upload_failed:
 			part += 1
@@ -214,6 +218,35 @@ func do_upload_turn() -> void:
 			die_("ERROR: turn file contains invalid section '%s'\n" % S(G(cmd, "type")))
 	if not told and not dead and not g_upload_failed:
 		_mkt_told(parts)
+
+
+# 1.0.49: first all in one request, as up to 1.0.27: much faster than one connection for each package.  If the server does not answer
+# or refuses it, the packages go as before.  The orders are states, not steps: to send one twice does no harm.
+func _mkt_upload_block(p_turn: Variant) -> bool:
+	var data := []
+	for cmd: Variant in L(p_turn):
+		if S(G(cmd, "type")) == "commands" and S(G(cmd, "what")) != "diplomacy":
+			data.append_array(L(cmd.get("data")))
+	var names := data.map(func(t: String) -> String: return t.get_slice("=", 0))
+	out("All %d orders in one block\n" % data.size())
+	var sent := mkt_load_sent()
+	for n: String in names:
+		sent[n] = "?"
+	mkt_save_sent(sent)
+	var limit := read_limit
+	read_limit = BLOCK_LIMIT
+	var reply: Dictionary = http_try("POST /game/save HTTP/1.0\n", _mkt_query(data))
+	read_limit = limit
+	if dead:
+		return false
+	if T(G(reply, "success")):
+		for i in names.size():
+			sent[names[i]] = data[i]
+		mkt_save_sent(sent)
+		return true
+	g_net_error = null
+	out("No success with one block (%s), now in packages.\n" % S(G(reply, "error")))
+	return false
 
 
 func _mkt_told(parts: int) -> void:
@@ -237,10 +270,8 @@ func mkt_upload_package(cmd: Dictionary, part: int, parts: int) -> void:
 	mkt_save_sent(sent)
 
 
-func mkt_upload_one_command(cmd: Dictionary) -> void:
-	var p_commands := L(cmd.get("data"))
-
-	var query := join_("&", [http_build_query(["gameid", state_get("gameid"),
+func _mkt_query(p_commands: Array) -> String:
+	return join_("&", [http_build_query(["gameid", state_get("gameid"),
 			"playerid", state_get("playerid"),
 			"turn", state_get("turn"),
 			"version", "3.02",
@@ -249,6 +280,12 @@ func mkt_upload_one_command(cmd: Dictionary) -> void:
 			"saveindex", "2"])]
 		+ p_commands
 		+ [http_build_query(["keycount", 8 + p_commands.size()])])
+
+
+func mkt_upload_one_command(cmd: Dictionary) -> void:
+	var p_commands := L(cmd.get("data"))
+
+	var query := _mkt_query(p_commands)
 
 	var dip := S(cmd.get("what")) == "diplomacy"
 	var what := "Upload"
@@ -935,7 +972,9 @@ func do_run_host() -> void:
 			"apikey", state_get("apikey")]))
 	if dead:
 		return
-	rh_check_failure(http_parse(reply))
+	var done: Variant = http_parse(reply)
+	note_times("runhost", done)
+	rh_check_failure(done)
 	out("++ Success ++\n")
 
 
@@ -958,7 +997,9 @@ func _mark_turn_done() -> bool:
 			"apikey", state_get("apikey")]))
 	if dead:
 		return false
-	rh_check_failure(http_parse(reply))
+	var done: Variant = http_parse(reply)
+	note_times("turnready", done)
+	rh_check_failure(done)
 	return not dead
 
 

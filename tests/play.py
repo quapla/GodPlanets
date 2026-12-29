@@ -23,6 +23,8 @@ def acts(L):
     for a in L:
         if a[:2]=='@@': o.append('hshot:'+os.path.abspath(a[2:])+'.ppm')
         elif a[0]=='@': o.append('shot:'+os.path.abspath(a[1:])+'.ppm')
+        elif a.startswith('mov:'): o.append(a)       # the mouse without a click: mov:X,Y
+        elif a.startswith('mods:'): o.append(a)      # 3 = Shift held, 0 = nothing
         elif a.startswith('wait:'): o.append('wait:%d'%(float(a[5:])*1000))
         elif ',' in a and len(a)>1: o.append('click:'+a)
         else: o.append(('ckey' if a[:5]=='ctrl+' and len(a)==6 else 'key')+f':{code(a)}')

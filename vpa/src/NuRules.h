@@ -33,6 +33,7 @@ Bool IonSafe(i16 ship);
 struct StormHit {
   i32 volt = 0, shield = 0, damage = 0, crew = 0;          // damage in %, crew = men lost
 };
+i32 MineHit(i16 hull, Bool web);
 Bool StormOn(i16 ship, i16 when, StormHit& h);             // false: no such storm, or it does not matter to the ship
 rt::PStr<40> StormText(i16 ship, i16 when);
 // 1.0.25, every host: does a storm drag the ship at x,y before it moves next turn?
@@ -102,6 +103,29 @@ extern u8 HintOff;
 double CloakOdds();                                       // percent for each ly in normal mines, cloaked
 rt::PStr<60> SenseDelta(i16 planet);                      // a foreign planet: what has changed since the report before
 rt::PStr<40> ShipHint(i16 ship, u8& color);
+// 1.0.43: the net of the own trade stations: a starbase needs one within 100 ly, stations reach each other within 200 ly
+enum : u8 { tradeOK = 0, tradePlanet, tradeMoves, tradeDamaged, tradeTowed };
+struct TradeSt {
+  i16 ship, x, y;
+  Bool gts, goal;                                          // goal: where a tug brings it, not there yet
+  u8 why;                                                  // why it does not work
+  i16 net;                                                 // stations that reach each other have the same number, 0 = none
+  Bool linked;                                             // its net has a Galactic Trade Station (or there is none at all)
+  Bool alone;                                              // there are others, but it reaches none of them
+};
+constexpr i32 TradeLink2 = 39960;                          // 1.0.50: 199.9 ly: the circles of 100 ly overlap a little
+std::vector<TradeSt> TradeNet();
+Bool TradeThere();
+Bool IsStation(i16 ship);                                 // an own trade station: no ship really, it has no engines
+// 1.0.49: priority points: what the destroyer of this hull gets, what a priority build of it costs; false = not in this game
+Bool HullPoints(i16 hull, i16& kill, i16& build);
+i16 TradeStation(i16 ship, i16& tug);                      // the station of a ship: itself or the one it tows; 0 = none
+constexpr i16 TradeTurns = 8;                              // no tow longer than this: another station is cheaper
+// 1.0.50: R: the best place for this one station; the others stay where they are or where their tugs go
+Bool TradeBest(i16 station, i16& x, i16& y);
+// what will be: the stations that work now and the goals of the tugs; net 0 = does not work there
+std::vector<TradeSt> TradeGoals();
+i16 TradeNear(i16 planet, const std::vector<TradeSt>& net);     // the best station for a planet: its place in net, -1 = none
 void init_();
 void fini_();
 void reset_();

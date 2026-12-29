@@ -44,6 +44,10 @@ var font_size: int = DEFAULT_FONT:
 
 var _path: String = ""
 var _other_path: String = ""
+## pages that link to each other -> the same page in the other language
+const PAGES := {"TIPPS.md": "TIPS.md", "TIPS.md": "TIPPS.md", "RASSEN.md": "RACES.md", "RACES.md": "RASSEN.md", "HOSTORDER_DE.md": "HOSTORDER_EN.md", "HOSTORDER_EN.md": "HOSTORDER_DE.md",
+	"START_DE.md": "START_EN.md", "START_EN.md": "START_DE.md", "HISTORY_DE.md": "HISTORY_EN.md", "HISTORY_EN.md": "HISTORY_DE.md", "CODES_DE.md": "CODES_EN.md", "CODES_EN.md": "CODES_DE.md",
+	"LIESMICH.md": "README.md", "README.md": "LIESMICH.md"}
 var _md: String = ""
 var _headings: Array = []
 var _heading_pos: Array[int] = []  # character index of each heading in the parsed text
@@ -382,9 +386,9 @@ func _update_texts() -> void:
 
 func _guide_is_german() -> bool:
 	var f: String = _path.get_file().to_upper()
-	if f.begins_with("LIESMICH") or f.begins_with("TIPPS") or f.ends_with("_DE.MD") or f.ends_with(".DE.MD"):
+	if f.begins_with("LIESMICH") or f.begins_with("TIPPS") or f.begins_with("RASSEN") or f.ends_with("_DE.MD") or f.ends_with(".DE.MD"):
 		return true
-	if f.begins_with("README") or f.begins_with("TIPS") or f.ends_with("_EN.MD") or f.ends_with(".EN.MD"):
+	if f.begins_with("README") or f.begins_with("TIPS") or f.begins_with("RACES") or f.ends_with("_EN.MD") or f.ends_with(".EN.MD"):
 		return false
 	return not _is_en()
 
@@ -615,6 +619,14 @@ func _on_meta_clicked(meta: Variant) -> void:
 		OS.shell_open(s)
 	elif s.begins_with("#"):		# 1.0.35
 		_jump(s.substr(1).uri_decode())
+	elif PAGES.has(s.get_slice("#", 0)):		# 1.0.49: another page of the tips
+		var dir: String = _path.get_base_dir()
+		var page: String = s.get_slice("#", 0)
+		open(dir.path_join(page), dir.path_join(PAGES[page]))
+		if s.contains("#"):
+			await get_tree().process_frame
+			await get_tree().process_frame
+			_jump(s.get_slice("#", 1).uri_decode())
 
 
 func _jump(name: String) -> void:

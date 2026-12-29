@@ -317,6 +317,26 @@ void DrawHistory() {
   uptcgraph::OutTextXY(0, 472, rt::PStr<255>(rt::lit("turn:")));
 }
 
+// 1.0.50: planetoids of player r as far as we know them.  planets.nu does not count them as planets, neither here nor for the
+// win condition nor for Fight or Fail
+static i16 Planetoids(i16 r, uVPAData::TRec* t = uVPAData::v.TTurn) {
+  i16 n = 0;
+  if (t == nullptr || (t->data == nullptr && !uVPAData::LoadTurnData(t)) || t->data == nullptr) {
+    return -1;                                             // not known
+  }
+  auto& d = *t->data;
+  for (i16 i = 1; i <= uVPAData::NUM_PLANETS; ++i) {
+    if (d.planet[i] != nullptr && d.planet[i]->owner == r && uVPAData::NuPlanetoid(i)) {
+      ++n;
+    }
+  }
+  return n;
+}
+
+static rt::PStr<255> Text(const std::string& t) {
+  return rt::PStr<255>(rt::SV(t.data(), (i32)std::min<size_t>(t.size(), 79)));
+}
+
 struct WriteScores_F {
   uScores::Scor sc;
   uScores::Scor sc0;
@@ -346,17 +366,42 @@ struct WriteScores_F {
   rt::File f;
   Bool show;
   static constexpr int CX1 = 172;
-  static constexpr int CX2 = 460;
+  // 1.0.50: planets.nu has no P.B.P. here; with debris disks a column for the planetoids takes the room
+  const Bool nu = uVPAData::v.Addon.NU, oid = nu && uNuGame::v.NuDebrisN > 0;
+  const int CX2 = oid ? 532 : 460;
+  const Bool pbp = !uVPAData::c.PHOST && !nu;
   static constexpr int CX3 = 564;
   void Clr() {
     i16 yy;
     yy = 40 + i * 16 + 24 + 7;
     uScreen::Clear(1, 52, 171, yy);
-    uScreen::Clear(173, 52, 459, yy);
-    uScreen::Clear(461, 52, uAuxF::IIF(uVPAData::c.PHOST, 638, 563), yy);
-    if (!uVPAData::c.PHOST) {
-      uScreen::Clear(565, 52, 638, yy);
+    uScreen::Clear(173, 52, CX2 - 1, yy);
+    uScreen::Clear(CX2 + 1, 52, pbp ? CX3 - 1 : 638, yy);
+    if (pbp) {
+      uScreen::Clear(CX3 + 1, 52, 638, yy);
     }
+  }
+  // a line of the table without and with the planetoids: a = to the end of the planets, o = 8 characters, b = the rest
+  rt::PStr<255> Row(const rt::PStr<255>& a, const std::string& o, const rt::PStr<255>& b) {
+    return oid ? rt::PStr<255>(rt::cat(rt::sv(a), rt::sv(Text(" " + o + std::string(8 - std::min<size_t>(8, o.size()), ' '))), rt::sv(b))) : rt::PStr<255>(rt::cat(rt::sv(a), rt::sv(b)));
+  }
+  // "  6" for the own ones, " 2+" for those of others that we know of, none = empty
+  static std::string Oids(i16 n, Bool own) {
+    std::string o = n < 0 || (n == 0 && !own) ? "" : std::to_string(n);
+    o = std::string(3 - std::min<size_t>(3, o.size()), ' ') + o;
+    return own || n <= 0 ? o : o + "+";
+  }
+  // the change against turn t0, only for the own ones: "(+1)"
+  std::string OidDiff(i16 r) {
+    if (!oid || r != uVPAData::v.player) {
+      return "";
+    }
+    const i16 a = Planetoids(r, t), b = Planetoids(r, t0);
+    if (a < 0 || b < 0) {
+      return "";
+    }
+    rt::sassign(s, rt::sv(uStrF::NStrDiff(a - b, 2)));
+    return std::string((const char*)rt::sv(s).d(), rt::sv(s).n);
   }
   void DrawFirst() {
     uptcgraph::ClearDevice();
@@ -364,9 +409,9 @@ struct WriteScores_F {
     uptcgraph::SetColor(uptcgraph::White);
     uptcgraph::OutTextXY(uScreen::SRX + 1 - 176, 0, rt::PStr<255>(rt::lit("G A M E   S C O R E S")));
     uptcgraph::Line(uScreen::SRX + 1 - 176, 9, uScreen::SRX, 9);
-    if (!uVPAData::c.PHOST) {
+    if (pbp) {
       rt::sassign(s, rt::lit("P.B.P."));
-    } else if (rt::nn(uVPAData::v.TTurn)->IsPBP) {
+    } else if (!nu && rt::nn(uVPAData::v.TTurn)->IsPBP) {
       rt::sassign(s, rt::lit("PAL"));
     } else {
       s.len = 0;
@@ -379,13 +424,13 @@ struct WriteScores_F {
       uptcgraph::OutTextXY(272, 0, rt::PStr<255>(rt::lit("U")));
     }
     uptcgraph::SetColor(uptcgraph::LightGray);
-    uptcgraph::OutTextXY(4, 32, rt::cat(rt::lit("         Race name    Planets  Bases   Warships  Freight.  Score        "), rt::sv(s)));
+    uptcgraph::OutTextXY(4, 32, rt::cat(oid ? rt::lit("         Race name    Planets Planetoid Bases   Warships  Freight.  Score") : rt::lit("         Race name    Planets  Bases   Warships  Freight.  Score        "), rt::sv(s)));
     uptcgraph::Line(0, 24, uScreen::SRX, 24);
     uptcgraph::Line(0, 47, uScreen::SRX, 47);
     uptcgraph::Line(0, 24, 0, 63);
     uptcgraph::Line(CX1, 24, CX1, 55);
     uptcgraph::Line(CX2, 24, CX2, 55);
-    if (!uVPAData::c.PHOST) {
+    if (pbp) {
       uptcgraph::Line(CX3, 24, CX3, 55);
     }
     uptcgraph::Line(uScreen::SRX, 24, uScreen::SRX, 55);
@@ -496,7 +541,7 @@ struct WriteScores_F {
           }
           uptcgraph::SetColor(uScores::pc.RaceColor[sc.sl[i][1]]);
           if (show) {
-            uptcgraph::OutTextXY(4, 40 + lnr * 16, rt::cat(rt::sv(s), rt::lit("  "), rt::sv(s1), rt::lit("     "), rt::sv(s2), rt::lit("      "), rt::sv(s3), rt::lit("      "), rt::sv(s4), rt::lit("       "), rt::sv(s5), rt::lit("        "), rt::sv(s6)));
+            uptcgraph::OutTextXY(4, 40 + lnr * 16, Row(rt::cat(rt::sv(s), rt::lit("  "), rt::sv(s1), rt::lit("    ")), Oids(oid ? Planetoids(sc.sl[i][1], t) : 0, sc.sl[i][1] == uVPAData::v.player), rt::cat(rt::lit(" "), rt::sv(s2), rt::lit("      "), rt::sv(s3), rt::lit("      "), rt::sv(s4), rt::lit("       "), rt::sv(s5), rt::lit("        "), rt::sv(s6))));
             // 12345678901234567890  PPP(+19)BBB(+11) CCC(+19) FFF(+19)  SSSSS(+111) PBP(-12)
             if (sc.sl[i][1] == uVPAData::v.player) {
               uptcgraph::Rectangle(2, 36 + lnr * 16, 637, 51 + lnr * 16);
@@ -520,7 +565,7 @@ struct WriteScores_F {
           }
           uptcgraph::SetColor(uptcgraph::DarkGray);
           if (show) {
-            uptcgraph::OutTextXY(164, 40 + lnr * 16, rt::cat(rt::lit("     "), rt::sv(s1), rt::lit("   "), rt::sv(s2), rt::lit("    "), rt::sv(s3), rt::lit("    "), rt::sv(s4), rt::lit("       "), rt::sv(s5), rt::lit("     "), rt::sv(s6)));
+            uptcgraph::OutTextXY(164, 40 + lnr * 16, Row(rt::cat(rt::lit("     "), rt::sv(s1), rt::lit("  ")), OidDiff(sc.sl[i][1]), rt::cat(rt::lit(" "), rt::sv(s2), rt::lit("    "), rt::sv(s3), rt::lit("    "), rt::sv(s4), rt::lit("       "), rt::sv(s5), rt::lit("     "), rt::sv(s6))));
           }
         }
         ++i;
@@ -534,7 +579,7 @@ struct WriteScores_F {
       uptcgraph::Line(0, 52, 0, 56 + lnr * 16);
       uptcgraph::Line(CX1, 52, CX1, 56 + lnr * 16);
       uptcgraph::Line(CX2, 52, CX2, 56 + lnr * 16);
-      if (!uVPAData::c.PHOST) {
+      if (pbp) {
         uptcgraph::Line(CX3, 52, CX3, 56 + lnr * 16);
       }
       uptcgraph::Line(uScreen::SRX, 52, uScreen::SRX, 56 + lnr * 16);
@@ -545,7 +590,7 @@ struct WriteScores_F {
       rt::sassign(s3, rt::sv(uStrF::NStrMax(n3, 3, '+')));
       rt::sassign(s4, rt::sv(uStrF::NStrMax(n4, 3, '+')));
       rt::sassign(s5, rt::sv(uStrF::NStrMax(n3 + n4, 3, '+')));
-      uptcgraph::OutTextXY(116, 40 + lnr * 16 + 24, rt::cat(rt::lit("Total:  "), rt::sv(s1), rt::lit("     "), rt::sv(s2), rt::lit("      "), rt::sv(s3), rt::lit("      "), rt::sv(s4), rt::lit("       Total ships: "), rt::sv(s5)));
+      uptcgraph::OutTextXY(116, 40 + lnr * 16 + 24, Row(rt::cat(rt::lit("Total:  "), rt::sv(s1), rt::lit("    ")), "", rt::cat(rt::lit(" "), rt::sv(s2), rt::lit("      "), rt::sv(s3), rt::lit("      "), rt::sv(s4), oid ? rt::lit("     Ships:") : rt::lit("       Total ships: "), rt::sv(s5))));
       // Total:  PPP(+19)BBB(+11) CCC(+19) FFF(+19)  Total ships: AAA(+12)
       if (t0 != nullptr) {
         rt::sassign(s1, rt::sv(uStrF::NStrDiff(n1 - n01, 2)));
@@ -554,7 +599,7 @@ struct WriteScores_F {
         rt::sassign(s4, rt::sv(uStrF::NStrDiff(n4 - n04, 2)));
         rt::sassign(s5, rt::sv(uStrF::NStrDiff(n3 + n4 - n03 - n04, 2)));
         uptcgraph::SetColor(uptcgraph::DarkGray);
-        uptcgraph::OutTextXY(116, 40 + lnr * 16 + 24, rt::cat(rt::lit("           "), rt::sv(s1), rt::lit("   "), rt::sv(s2), rt::lit("    "), rt::sv(s3), rt::lit("    "), rt::sv(s4), rt::lit("                  "), rt::sv(s5)));
+        uptcgraph::OutTextXY(116, 40 + lnr * 16 + 24, Row(rt::cat(rt::lit("           "), rt::sv(s1), rt::lit("  ")), "", rt::cat(rt::lit(" "), rt::sv(s2), rt::lit("    "), rt::sv(s3), rt::lit("    "), rt::sv(s4), oid ? rt::lit("         ") : rt::lit("                  "), rt::sv(s5))));
       }
       if (uScores::pv.ScoreOpenNu) {
         uScores::pv.ScoreOpenNu = uAuxF::No;
@@ -3853,6 +3898,10 @@ struct NuTable_F {
     uptcgraph::SetColor(uAuxF::IIF(r == uVPAData::v.player, uptcgraph::White, uptcgraph::LightGray));
     for (rt::Up f48(k, 1, 5); f48.go; f48.next()) {
       uptcgraph::OutTextXY(uScores::pc.NuTable_RE[k] * 8 - rt::length(uStrF::NStr0(uNuGame::v.NuScore[r][k])) * 8, y, rt::PStr<255>(rt::sv(uStrF::NStr0(uNuGame::v.NuScore[r][k]))));
+    }
+    if (const i16 pn = ht == rt::nn(uVPAData::v.TTurn)->turn ? Planetoids(r) : 0; pn > 0) {    // 1.0.50: 59 (9); others as far as known
+      uptcgraph::SetColor(uptcgraph::DarkGray);
+      uptcgraph::OutTextXY(uScores::pc.NuTable_RE[1] * 8, y, Text("(" + std::to_string(pn) + (r == uVPAData::v.player ? ")" : "+)")));
     }
     if (uNuGame::v.NuScore[r][6] > 0) {
       uptcgraph::SetColor(uptcgraph::LightRed);

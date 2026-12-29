@@ -87,6 +87,39 @@ func nu_adv_active(parsed_reply: Variant, adv: Variant) -> bool:
 
 
 # 0.4.12: "2/21/2023 10:00:00 PM" -> seconds (as if UTC); null if not a date
+# 1.0.49: Home Sector: the bank of turns; a place of it that waits has the time when its turn comes
+func _home_sector(o: PerlFile, rst: Variant, server_now: Variant) -> void:
+	var h: Variant = G(rst, "homesector")
+	if not is_hash(h):
+		return
+	var shift := int(Time.get_unix_time_from_system()) - int(server_now) if server_now != null else 0      # clock of this computer
+	o.p("HomeSector = 1" + NL)
+	o.p("TurnsPlayed = %d" % I(O(G(h, "turnsplayed"), 0)) + NL)
+	o.p("TurnBankMax = %d" % I(O(G(h, "turnbankmax"), 0)) + NL)
+	var times := []
+	var raw := []
+	for x: Variant in L(G(h, "turnbank")):
+		var parts: Array = x.values() if is_hash(x) else [x]
+		for v: Variant in parts:
+			raw.append(S(v))
+			var t: Variant = _any_date(v)
+			if t != null:
+				times.append(str(int(t) + shift))
+				break
+	o.p("TurnBank = " + ",".join(times) + NL)
+	o.p("TurnBankRaw = " + _one_line(",".join(raw)).left(400) + NL)
+	o.p("ColonistCapacity = " + S(O(G(h, "colonistcapacity"), 0)) + NL)
+
+
+# 12/28/2026 9:59:03 PM or 2026-12-28T21:58:52(.123)(Z), in the time of the server (UTC)
+func _any_date(v: Variant) -> Variant:
+	var t: Variant = nu_parse_date(v)
+	if t != null:
+		return t
+	var r := m(S(v), "^\\s*(\\d{4}-\\d\\d-\\d\\d)[T ](\\d\\d:\\d\\d:\\d\\d)")
+	return int(Time.get_unix_time_from_datetime_string(r.get_string(1) + "T" + r.get_string(2))) if r != null and not r.get_string(1).begins_with("0001") else null
+
+
 func nu_parse_date(d: Variant) -> Variant:
 	if d == null:
 		return null
@@ -635,6 +668,7 @@ func make_vpa64_nu_file(parsed_reply: Variant) -> void:
 	o.p("TimeToHost = " + _one_line(G(g, "timetohost")) + NL)
 	o.p("TimeToHostShort = " + _one_line(G(g, "timetohostshort")) + NL)
 	o.p("NextHostUnix = %d" % nhu + NL)
+	_home_sector(o, rst, t0)
 
 	# 0.4.25: the score board of this turn
 	o.p(NL + "; race = planets, starbases, war ships, freighters, military score, its change, priority points, their change," + NL)

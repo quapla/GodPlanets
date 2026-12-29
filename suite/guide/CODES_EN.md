@@ -8,6 +8,8 @@ Click a topic to jump to it; **Contents** at the top opens the same list.
 
 **Races:** [Codes of single races](#codes-of-single-races) · [Race letters](#race-letters)
 
+**Where from:** [Sources](#sources)
+
 What you can do with the codes is under **Help files → Tips and tricks**. In VPA64 `?` opens a list of the codes that are possible at this place while you enter one.
 
 ## Rules
@@ -157,3 +159,10 @@ In `gsX`, `miX`, `ffX` and `eeX` the X stands for:
 At planets.nu the X in `gsX` is the number of the player. In games where races are missing or appear twice this is not the number of the race.
 
 `???` is not a code: PCC writes it when it does not know the real one. Do not use it.
+
+## Sources
+
+- List of the codes: Stefan Reuther and contributors, PCC2 (`fcodes.cc`)
+- planets.nu: [Friendly Codes](https://help.planets.nu/friendly-codes)
+- PHost: [Friendly Codes](https://www.phost.de/phost4doc/fcodes.html), manual of PHost 4
+- THost: Donovan’s VGA Planets: [Friendly Codes](https://www.donovansvgap.com/help/friendlycodes.htm)

@@ -191,6 +191,7 @@ void Reset0() {
   uNuGame::v.NuWormholes = 0;
   uNuGame::v.NuWinCond = 0;
   uNuGame::v.NuMyPP = 0;
+  uNuGame::v.NuCapacity = 0;
   uNuGame::v.NuVicTurns = 0;
   uNuGame::v.NuVicMine = false;
   uNuGame::v.NuSrvTurn = 0;
@@ -936,6 +937,8 @@ void NuLoad(const rt::AStr& fn) {
         if (code == 0) {
           uNuGame::v.NuSrvTurn = n;
         }
+      } else if (rt::cmp(rt::sv(k), rt::lit("COLONISTCAPACITY")) == 0) {
+        uNuGame::v.NuCapacity = std::atof(std::string((const char*)rt::sv(v_).d(), rt::sv(v_).n).c_str());
       } else if (rt::cmp(rt::sv(k), rt::lit("MYPP")) == 0) {
         rt::val(rt::sv(v_), n, code);
         if (code == 0) {

@@ -95,6 +95,7 @@ struct V_ {
   i32 NuSrvTurn;
   i32 NuWinColor;
   i32 NuMyPP;
+  double NuCapacity;                                       // 1.0.49: Home Sector: colonists all own planets can carry
   i32 NuStatus;
   rt::PStr<60> NuWinners;
   Bool NuHasScore;
@@ -137,6 +138,7 @@ extern V_ v;
 struct C_ {
   Bool NuShowK = true;
   Bool NuShowB = false;
+  Bool NuShowJ = false;                                    // 1.0.43: the net of the trade stations
 };
 #pragma pack(pop)
 extern C_ c;

@@ -1048,8 +1048,9 @@ struct PlanBuild_F {
   i32 su;
   i32 fu;
   Bool big;
-  i32 lim;
   i32 room;
+  i32 leave = uManager::pv.MF.rules.bLeave;                // megacredits that stay
+  i32 food = 0;                                            // supplies that stay: planetoids
   // 4.1.83: factories and mines that cost no tax
   void Buy(i16& cur, i16 want, i16 most, i16 cost, Bool limited) {
     i32 n;
@@ -1066,9 +1067,9 @@ struct PlanBuild_F {
       return;
     }
     if (uVPAData::v.Addon.NUNS) {
-      n = uAuxF::MinL(n, rt::idiv((i64)fu - uManager::pv.MF.rules.bLeave, cost + 1));
+      n = uAuxF::MinL(n, rt::idiv((i64)fu - leave, cost + 1));
     } else {
-      n = uAuxF::MinL(uAuxF::MinL(n, su), rt::idiv((i64)fu + su - uManager::pv.MF.rules.bLeave, cost + 1));
+      n = uAuxF::MinL(uAuxF::MinL(n, su - food), rt::idiv((i64)fu + su - food - leave, cost + 1));
     }
     if (n <= 0) {
       return;
@@ -1271,32 +1272,6 @@ struct PlanBuild_F {
     }
     return true;
   }
-  i32 DiskStay(i16 k) {
-    i32 c_;
-    i32 s;
-    i32 g;
-    i32 di;
-    i32 ea;
-    i16 n;
-    i32 DiskStay_r;
-    c_ = rt::nn(p)->colonists;
-    s = (i64)su - k;
-    g = f + k;
-    for (rt::Up f5(n, 1, 100); f5.go; f5.next()) {
-      if (c_ <= lim) {
-        break;
-      }
-      if (g > c_) {
-        g = c_;
-      }
-      s = (i64)s + g;
-      uVPAData::NuOverpop(c_, lim, s, di, ea);
-      s = (i64)s - ea;
-      c_ = (i64)c_ - di;
-    }
-    DiskStay_r = c_;
-    return DiskStay_r;
-  }
   void run() {
     f = rt::nn(p)->factories;
     m = rt::nn(p)->mines;
@@ -1305,6 +1280,8 @@ struct PlanBuild_F {
     fu = rt::nn(p)->funds;
     room = 30000;
     big = uAuxF::Yes;
+    Bool disk = uAuxF::No;
+    i32 lim = 0;
     q.bd0 = 0;
     q.bf0 = 0;
     if (rt::nn(rt::nn(uVPAData::v.TTurn)->data)->base[id] != nullptr) {
@@ -1343,20 +1320,33 @@ struct PlanBuild_F {
       if (uManager::pv.MF.rules.bOn) {
         if (uVPAData::v.Addon.NU) {
           if (uVPAData::NuPlanetoid(id)) {
+            disk = uAuxF::Yes;
             lim = uVPAData::NuPlanetoidMaxFor(id, uVPAData::c.Race[uVPAData::v.player]);
             big = rt::nn(p)->colonists <= lim;
           }
         }
-        if (!big && !aF) {
-          ;
-        } else if (!big) {
-          need = 0;
-          for (rt::Up f6(k, 1, uAuxF::Min(uVPAData::MaxPlanetStruct(p, 100) - f, uAuxF::MinL(su, ((i64)fu + su) / 4))); f6.go; f6.next()) {
-            if (DiskStay(k) > DiskStay(need)) {
-              need = k;
+        if (disk) {
+          // 1.0.50: planetoid in a debris disk: the aim is a mining station.  All money and supplies go into factories, then
+          // mines, then 15 defense posts, whatever the rules for planets say.  Mines and posts leave what the clans need to live
+          leave = 0;
+          // supplies in stock after the production that feed all clans: the last number NuOverpop lets nobody die with
+          i32 all = 0, die = 0, eat = 0;
+          while (uVPAData::NuOverpop(rt::nn(p)->colonists, lim, all, die, eat), die > 0) ++all;
+          auto stock = [&] { return (i32)su + uAuxF::MinL(f, rt::nn(p)->colonists); };
+          for (i16 was = -1; aF && f != was;) {
+            const i16 f0 = f;
+            const i32 su0 = su, fu0 = fu, st0 = stock();
+            was = f;
+            Buy(f, f + 1, uVPAData::MaxPlanetStruct(p, 100), uVPAData::c.mfdCost[uVPAData::_Factory], uAuxF::No);
+            if (stock() < st0 && st0 >= all && stock() < all) {      // paid with food: only while there is enough
+              f = f0;
+              su = su0;
+              fu = fu0;
             }
           }
-          Buy(f, f + need, uVPAData::MaxPlanetStruct(p, 100), uVPAData::c.mfdCost[uVPAData::_Factory], uAuxF::No);
+          food = uVPAData::v.Addon.NUNS ? 0 : uAuxF::MaxL(0, all - uAuxF::MinL(f, rt::nn(p)->colonists));
+          if (aM) Buy(m, -1, uVPAData::MaxPlanetStruct(p, 200), uVPAData::c.mfdCost[uVPAData::_Mine], uAuxF::No);
+          if (aD) Buy(d, 15, uVPAData::MaxPlanetStruct(p, 50), uVPAData::c.mfdCost[uVPAData::_Defense], uAuxF::No);
         } else {
           {
             auto& w7 = uManager::pv.MF.rules;
@@ -1415,6 +1405,13 @@ void PlanBuild(uVPAData::PRec* p, i16 id, uManager::TPlan& q) {
   f_.run();
 }
 
+// 1.0.45: who is at riot (under 40) pays nothing, whatever the plan says, and no tax leads there: the turns it takes to climb
+// out are longer with it, factories and mines burn, and up to 30 nobody pays at all
+constexpr i16 RiotUnder = 40;
+static Bool NoRiot(i16 now, i16 change) {
+  return now >= RiotUnder && now + change >= RiotUnder;
+}
+
 // best taxes for the next turns: inc_ = money, dh = change of the happiness, gr = growth in
 // clans by tax; rate = money one clan more brings in a turn, lvl = lowest happiness,
 // dsc = worth of money one turn later; KT = money by turn, where the natives vanish
@@ -1471,7 +1468,7 @@ void Best(uManager::TTab& inc_, uManager::TDTab& dh, uManager::TTab& gr, double 
       bt = 0;
       for (rt::Up f14(i, 1, cn); f14.go; f14.next()) {
         t = cand[i];
-        if (h < 30 && t > 0) {
+        if (t > 0 && !NoRiot(h, dh[t])) {
           continue;
         }
         // no taxes from the unhappy
@@ -1517,14 +1514,14 @@ void Best(uManager::TTab& inc_, uManager::TDTab& dh, uManager::TTab& gr, double 
 void Wave(uManager::TTab& inc_, uManager::TDTab& dh, i16 h0, i16 look, i16 most, i16 least, i16 low, Bool plus, rt::Open<u8> path) {
   const i16 up = dh[0];
   if (plus && up > 0) {
-    low = uAuxF::Max(uAuxF::Min(low, 40), low - up);
+    low = uAuxF::Max(uAuxF::Min(low, RiotUnder), low - up);
   }
   i16 h = uAuxF::Max(0, uAuxF::Min(100, h0));
   for (i16 k = 1; k <= look; k++) {
     i16 bt = 0;
-    if (h >= 30 && (up <= 0 || h >= 100 || (plus && h + up >= 100))) {
+    if (h >= RiotUnder && (up <= 0 || h >= 100 || (plus && h + up >= 100))) {
       for (i16 t = 1; t <= most; t++) {
-        if (uAuxF::Min(100, h + dh[t]) >= low && inc_[t] >= (i32)least * t && inc_[t] > inc_[bt]) {
+        if (NoRiot(h, dh[t]) && uAuxF::Min(100, h + dh[t]) >= low && inc_[t] >= (i32)least * t && inc_[t] > inc_[bt]) {
           bt = t;
         }
       }
@@ -1760,8 +1757,8 @@ void PlanOne(i16 id, uManager::TPlan& q) {
   q.kept = uManager::pv.MF.keep[id];
   q.look = uManager::pv.MF.rules.nLook;
   const auto& R = uManager::pv.MF.rules;
-  const i16 nGrow = TaxRule(id, 2, R.nGrow), nFull = TaxRule(id, 3, R.nFull), nMax = TaxRule(id, 4, R.nMax);
-  const i16 cGrow = TaxRule(id, 6, R.cGrow), cFull = TaxRule(id, 7, R.cFull), cMax = TaxRule(id, 8, R.cMax);
+  const i16 nGrow = uAuxF::Max(RiotUnder, TaxRule(id, 2, R.nGrow)), nFull = uAuxF::Max(RiotUnder, TaxRule(id, 3, R.nFull)), nMax = TaxRule(id, 4, R.nMax);
+  const i16 cGrow = uAuxF::Max(RiotUnder, TaxRule(id, 6, R.cGrow)), cFull = uAuxF::Max(RiotUnder, TaxRule(id, 7, R.cFull)), cMax = TaxRule(id, 8, R.cMax);
   {
     auto& w9 = (*rt::nn(p));
     q.nat = w9.Nrace > 0 && w9.Nrace != 5 && w9.natives > 0 && w9.Ntax >= 0 && w9.Nstat >= 0 && w9.Ngovt >= 0;
@@ -1804,14 +1801,23 @@ void PlanOne(i16 id, uManager::TPlan& q) {
   }
   q.n1 = q.nowN;
   q.c1 = q.nowC;
+  if (!q.stay && !OnlyWants() && R.nTax && p->Nrace == 5 && p->Ntax > 0) {
+    q.n1 = 0;                                              // 1.0.45: Amorphous never pay, a tax only makes them angry
+  }
   uManager::PlanBuild(p, id, q);
   q.nown = uManager::pv.MF.own[1][id] > 0;
   q.cown = uManager::pv.MF.own[5][id] > 0;
   q.cway = -1;
   q.way = uManager::WayOf(id, 1, uManager::pv.MF.rules.nStart, uManager::pv.MF.rules.nSM, uManager::pv.MF.rules.nMeth, q.startOf);
   // the tax set with K, or -1
-  const i16 fixN = q.stay || !q.nat ? -1 : Want(id, wNat) >= 0 ? Want(id, wNat) : Want(id, wNat) == WStay || OnlyWants() ? q.nowN : -1;
-  const i16 fixC = q.stay ? -1 : Want(id, wCol) >= 0 ? Want(id, wCol) : Want(id, wCol) == WStay || OnlyWants() ? q.nowC : -1;
+  i16 fixN = q.stay || !q.nat ? -1 : Want(id, wNat) >= 0 ? Want(id, wNat) : Want(id, wNat) == WStay || OnlyWants() ? q.nowN : -1;
+  i16 fixC = q.stay ? -1 : Want(id, wCol) >= 0 ? Want(id, wCol) : Want(id, wCol) == WStay || OnlyWants() ? q.nowC : -1;
+  if (fixN > 0 && p->Nstat < RiotUnder && (Want(id, wNat) >= 0 || !OnlyWants())) {      // 1.0.45: also a tax set for good waits
+    fixN = 0;
+  }
+  if (fixC > 0 && p->Cstat < RiotUnder && (Want(id, wCol) >= 0 || !OnlyWants())) {
+    fixC = 0;
+  }
   if (q.nat || !q.kept) {
     sv = (*rt::nn(p));
     rt::nn(p)->factories = q.f1;
@@ -1852,10 +1858,6 @@ void PlanOne(i16 id, uManager::TPlan& q) {
       } else {
         lvl = nGrow;
       }
-      if (uManager::pv.KGone) {
-        lvl = uAuxF::Min(lvl, 31);
-      }
-      // nobody left to riot
       if (q.capped || uManager::pv.KT != nullptr) {
         rate = 0.0;
       } else {
@@ -2235,7 +2237,7 @@ void ApplyPlan(uManager::TPlan& w12) {
     {
       if (w12.sel) {
         p = rt::nn(rt::nn(uVPAData::v.TTurn)->data)->planet[w12.id];
-        if (w12.nat) {
+        if (w12.nat || w12.n1 != w12.nowN) {
           rt::nn(p)->Ntax = w12.n1;
         }
         rt::nn(p)->Ctax = w12.c1;
@@ -2263,7 +2265,7 @@ void ApplyPlan(uManager::TPlan& w12) {
         uManager::pv.MF.setF[w12.id] = w12.f1;
         uManager::pv.MF.setM[w12.id] = w12.m1;
         uManager::pv.MF.setD[w12.id] = w12.d1;
-        if (!w12.nat) {
+        if (!w12.nat && !w12.sel) {
           uManager::pv.MF.setN[w12.id] = w12.nowN;
         }
         if (w12.own || !(w12.sel || !uManager::Open_(w12))) {
@@ -2639,6 +2641,8 @@ void DrawPlanets(i16 top, i16 cur, i16 col, rt::PStr<255> note) {
           }
           if (!uManager::pv.MF.rules.nTax) {
             uManager::T(16, 340, uptcgraph::LightGray, rt::PStr<255>(rt::lit("The rules say: no tax for natives (page N).")));
+          } else if (w17.h0 < RiotUnder) {                 // 1.0.45
+            uManager::T(16, 340, uptcgraph::LightRed, k <= w17.look ? rt::PStr<255>(rt::cat(rt::lit("Riots (under 40): no tax until turn "), rt::sv(uStrF::NStr0(uVPAData::v.turn + k - 1)), rt::lit("."))) : rt::PStr<255>(rt::lit("Riots (under 40): no tax before it is 40 again.")));
           } else if (k <= w17.look) {
             if (w17.h0 < 70) {
               rt::sassign(s, rt::cat(rt::lit("Happiness "), rt::sv(uStrF::NStr0(w17.h0)), rt::lit(" is low")));
@@ -2806,8 +2810,8 @@ void Items(i16 page) {
       uManager::AddI(uManager::kWay, rt::PStr<255>(rt::lit("Way to tax later")), &w19.nMeth, 0, 3, 1, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(W1), rt::PStr<255>(W2));
       uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Look ahead")), &w19.nLook, 3, uManager::MaxLook, 1, uAuxF::No, rt::PStr<255>(rt::lit(" turns")), rt::PStr<255>(rt::lit("The manager tries every tax for this many turns and keeps the best plan.")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kTitle, rt::PStr<255>(rt::lit("HAPPINESS NEVER BELOW")), nullptr, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
-      uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Natives that still grow")), &w19.nGrow, 30, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("Natives grow only at 70 or more; the plan counts what this growth brings.")), rt::PStr<255>(rt::lit("")));
-      uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Natives at their limit")), &w19.nFull, 30, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("They do not grow any more. Below 40 there may be riots.")), rt::PStr<255>(rt::lit("")));
+      uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Natives that still grow")), &w19.nGrow, 40, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("Natives grow only at 70 or more; the plan counts what this growth brings.")), rt::PStr<255>(rt::lit("")));
+      uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Natives at their limit")), &w19.nFull, 40, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("They do not grow any more. Under 40 (riots) nobody is taxed.")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kTitle, rt::PStr<255>(rt::lit("MAX MONEY INSTEAD OF GROWTH")), nullptr, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kBool, rt::PStr<255>(rt::lit("In desert and arctic")), &w19.xClim, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("Too few clans can live there to collect a high tax.")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Government under")), &w19.xGov, 0, 200, 20, uAuxF::No, rt::PStr<255>(rt::lit("%")), rt::PStr<255>(rt::lit("Other planets stay near 100; the box on page P says how many clans to send.")), rt::PStr<255>(rt::lit("")));
@@ -2826,8 +2830,8 @@ void Items(i16 page) {
       uManager::AddI(uManager::kWay, rt::PStr<255>(rt::lit("Way to tax in the start phase")), &w19.cSM, 0, 3, 1, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(W1), rt::PStr<255>(rt::lit("Growth: 0% up to 100, then to 70; growth+: when it would reach 100.")));
       uManager::AddI(uManager::kWay, rt::PStr<255>(rt::lit("Way to tax later")), &w19.cMeth, 0, 3, 1, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(W1), rt::PStr<255>(rt::lit("Growth: 0% up to 100, then to 70; growth+: when it would reach 100.")));
       uManager::AddI(uManager::kTitle, rt::PStr<255>(rt::lit("HAPPINESS NEVER BELOW")), nullptr, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
-      uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Colonists that still grow")), &w19.cGrow, 30, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("Colonists grow only at 70 or more.")), rt::PStr<255>(rt::lit("")));
-      uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Colonists at their limit")), &w19.cFull, 30, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("They do not grow any more. Below 40 there may be riots.")), rt::PStr<255>(rt::lit("")));
+      uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Colonists that still grow")), &w19.cGrow, 40, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("Colonists grow only at 70 or more.")), rt::PStr<255>(rt::lit("")));
+      uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Colonists at their limit")), &w19.cFull, 40, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("They do not grow any more. Under 40 (riots) nobody is taxed.")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kTitle, rt::PStr<255>(rt::lit("LIMITS")), nullptr, 0, 0, 0, uAuxF::No, rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
       uManager::AddI(uManager::kNum, rt::PStr<255>(rt::lit("Highest tax")), &w19.cMax, 0, 100, 5, uAuxF::No, rt::PStr<255>(rt::lit("%")), rt::PStr<255>(rt::lit("")), rt::PStr<255>(rt::lit("")));
       uManager::RaceInfo(uAuxF::No);

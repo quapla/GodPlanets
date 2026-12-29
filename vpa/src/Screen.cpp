@@ -22,6 +22,7 @@
 #include "ExtFeat.h"
 #include "GPHost.h"
 #include "Hullfunc.h"
+#include "NuRules.h"
 #include "HullHelp.h"
 #include "Ini.h"
 #include "Keyboard.h"
@@ -1120,7 +1121,7 @@ void WriteShows() {
   const Bool nu = uVPAData::v.Addon.NU, tp = uVPAData::v.Addon.Teleport;
   const struct { Char k; Bool there, on; } a[] = {
     {'A', true, uScreen::c.showA}, {'B', nu, uNuGame::c.NuShowB}, {'C', true, uScreen::c.showC}, {'E', true, uScreen::c.showE},
-    {'F', true, uScreen::c.showF}, {'G', true, uScreen::c.showG}, {'I', true, uScreen::c.showI}, {'K', nu, uNuGame::c.NuShowK},
+    {'F', true, uScreen::c.showF}, {'G', true, uScreen::c.showG && uVPAData::c.Gravity}, {'I', true, uScreen::c.showI}, {'J', nu && uNuRules::TradeThere(), uNuGame::c.NuShowJ}, {'K', nu, uNuGame::c.NuShowK},
     {'L', true, uScreen::c.showL}, {'M', true, uScreen::c.showM}, {'N', true, uScreen::c.showN}, {'P', true, uScreen::c.showP},
     {'R', true, uScreen::c.showR3}, {'S', true, uScreen::c.showS}, {'T', true, uScreen::c.showT}, {'U', true, uScreen::c.showU},
     {'V', tp, uScreen::c.showV}, {'W', true, uScreen::c.showW > 0}, {'X', true, uScreen::c.showX}, {'Y', true, uScreen::c.showY > 0}};
