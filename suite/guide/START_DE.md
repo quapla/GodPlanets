@@ -1,4 +1,4 @@
-# GodPlanets 1.0.50
+# GodPlanets 1.0.53
 
 **Deine VGA-Planets-Spiele auf dem eigenen PC: VPA64 zum Spielen und die Suite, die Züge holt, prüft und abgibt. Für planets.nu, THost und PHost.**
 
@@ -9,6 +9,51 @@
 3. **Mehr dazu:** Schritt für Schritt steht alles in der [Anleitung](LIESMICH.md#dein-erster-zug--schritt-für-schritt), Taste `F1`.
 
 Unter **Hilfen** findest du außerdem [Tipps und Tricks](TIPPS.md), [Rassen](RASSEN.md), [Friendly Codes](CODES_DE.md), [Host Order](HOSTORDER_DE.md) und die ganze [History](HISTORY_DE.md).
+
+## Dein erstes Spiel
+
+Neu bei VGA Planets? Das hier reicht für den Anfang. Mehr steht in [Tipps und Tricks](TIPPS.md) und bei deiner [Rasse](RASSEN.md).
+
+### Zug 1
+
+- **Heimatplanet:** Fabriken und Minen ausbauen, Kolonisten besteuern. Unter 40 darf die Stimmung nie fallen.
+- **Technik der Starbase:** Rumpf 6, Triebwerke 10, Torpedos 5. Das kostet zusammen 7.000 MC; Beams bleiben auf 1.
+- **Triebwerke:** Nimm am Anfang überall Transwarp Drive. Nur damit fliegst du sparsam mit Warp 9, also 81 Lj im Zug.
+- **Erstes Schiff:** ein großer Frachter, der Kolonisten hinausbringt. Wer an der Grenze Streit erwartet, baut zuerst ein Kriegsschiff.
+
+### Aufbauen
+
+- **Nahe Planeten zuerst, und richtig:** Ein Large Deep Space Freighter mit 800 Clans, 400 Supplies und 1.400 MC reicht für zwei Planeten mit je 100 Fabriken und 100 Minen. Kleckern mit 100 Clans und 25 Supplies dauert viele Züge länger.
+- **Gut ist ein Planet** mit Natives, die viel Steuern bringen, oder mit einem reichen Mineral, das sich zu mehr als 50 % abbauen lässt.
+- **Baue in jedem Zug mit jeder Starbase,** notfalls einen Small Deep Space Freighter. In Spielen mit Production Queue kann es besser sein, Punkte zu sammeln **(nur planets.nu)**.
+- **Zweite Starbase vor Zug 10.** Ein Large Deep Space Freighter trägt alles auf einmal: 900 MC, 120 Duranium, 402 Tritanium und 340 Molybdenum.
+- **Fünf Züge vorausplanen:** Zuerst fehlt fast immer Duranium.
+
+### Fliegen
+
+- **Von Planet zu Planet:** Im Orbit sieht dich nur, wer dort selbst ein Schiff oder den Planeten hat. Ein kleiner Umweg lohnt sich.
+- **Treibstoff:** Ein Schiff ohne Treibstoff kommt nicht mehr weg. Sieh vor dem Abschicken nach, mit `Umschalt+F11`.
+- **Supplies mitnehmen:** 5 Supplies reparieren 1 % Schaden.
+
+### Mit anderen reden
+
+- **Such dir einen Verbündeten,** am besten den besseren Spieler unter deinen beiden Nachbarn. Die Rasse ist nicht so wichtig.
+- **Teile mit ihm, was du siehst,** aber lass seine Flotte nicht neben deine wichtigsten Planeten.
+- **Gegenüber anderen:** Informationen tauschen, nicht verschenken.
+- **Punkte täuschen:** Viele Schiffe können viele kleine sein.
+
+### Kämpfen
+
+- **Große Schiffe** kämpfen gegen Schiffe und Starbases, **mittlere** gegen Planeten und Frachter und legen Mines, **kleine** erkunden und stören.
+- **Rumpf vor Waffen:** Ein Schlachtschiff mit X-Ray Laser und Mark 4 Photon schlägt meist ein mittleres Schiff mit den besten Waffen.
+- **Erst rechnen, dann kämpfen:** `F5` öffnet den Kampfsimulator. Was du nicht gewinnst, dem weiche aus.
+- **Angriff:** auf einmal und mit allem, nicht nach und nach. Frachter mit Clans, Supplies und Torpedos fliegen hinterher, von mittleren Schiffen begleitet. Nimm mehr Torpedos und Fighters mit, als du für nötig hältst.
+- **Verteidigung:** Aufklären, Minenfelder erneuern, Verteidigungsposten ausbauen, dann Fighters an die Starbase. Ist ein Planet nicht zu halten, nimm MC und Treibstoff mit.
+- **Nach einem abgewehrten Angriff zurückschlagen:** Der Gegner hat dann meist weniger, als du denkst.
+
+**Und gib nicht zu früh auf.** Eine verlorene Schlacht ist noch kein verlorenes Spiel.
+
+Nach den [Beginner Tips](https://www.gaming-strategy.com/computer-gaming/vga-planets/beginner-tips/) von gaming-strategy.com (Autor nicht genannt), zusammengefasst und um eigene Angaben ergänzt.
 
 ## Download
 
@@ -22,58 +67,38 @@ Die neueste Veröffentlichung liegt bei [GitHub](https://github.com/quapla/godpl
 | `GodPlanets-…-Web-POC.zip` | Testfassung für den Browser: `start.bat` (Windows) oder `./start.sh` (Linux, Python 3), oder auf einem Webserver |
 | `GodPlanets-…-Android-Test.apk` | Testfassung für Android, 64 Bit |
 
-## Neu in 1.0.50
+## Neu in 1.0.53
 
-- **Rassen: Tipps und Vergleich** (Suite, **Hilfen**): 26 weitere Anleitungen ausgewertet, vor allem zu Federation, Birds, Privateers und
-  Cyborg. Neu sind zum Beispiel der Falcon als Minenräumer, eine Firecloud kapern und klonen, die Reihenfolge der Beute bei Rob Ship und
-  der Schlepper, der den Chunnel sperrt. Die Matrix hat mehr eigene Einschätzungen, und wo sich die Autoren widersprechen, steht es dabei.
-  Neu ist bei acht Rassen der Abschnitt **Tricks, ungeprüft**: Ideen mit Quelle, die wir nicht bestätigen konnten. Jetzt 86 Quellen.
-- **`Alt+R`, Planetoiden in Debris Disks (planets.nu):** eigene Regel, denn das Ziel ist eine Mining Station. Alles Geld und alle Supplies
-  gehen in Fabriken, bis keine mehr geht. Dann bleiben so viele Supplies liegen, dass keine Clans sterben, und der Rest geht in Minen, danach
-  in 15 Verteidigungsposten. Was du mit `K` festlegst, gilt weiter.
-- **Scoreboard (planets.nu):** Planetoiden zählen nicht als Planeten, auch nicht für die Siegbedingung und bei Fight or Fail. planets.nu hat
-  sie schon abgezogen. In Spielen mit Debris Disks zeigt `F10` sie in einer eigenen Spalte mit der Änderung, z. B. `2(+1)`, und die Tabelle
-  `N` in Klammern, z. B. `59(9)`. Bei anderen Spielern sind es die, die du kennst: `2+`. Die leere Spalte `P.B.P.` ist dort weg.
-- **`Alt+B` (planets.nu):** Unten steht statt des AScore, was der gewählte Rumpf an Prioritätspunkten bringt und kostet:
-  `PP: kill 10, build 20`. Die Spalte neben den Rümpfen ist dort weg.
-- **Minen, die man nur gespürt hat (alle Hosts):** Meldet ein Schiff eine Strecke durch Minen und kein Feld auf der Karte erklärt sie, ist
-  die Strecke dick und rot eingezeichnet, auch bei Schiffen, die dabei zerstört wurden. Dazu kommt ein rot gestrichelter Kreis, z. B.
-  `mines? 9+ ly`: das kleinste Feld, das zu allen Meldungen passt. Das echte Feld kann größer sein und in eine andere Richtung reichen.
-  Der Kreis bleibt noch zwei Züge stehen, dann mit dem Zug der Meldung (`T5`). `Shift+M` blendet ihn mit den Minenfeldern aus.
-- **Strecke durch Minen, jetzt auch planets.nu:** Der rote Teil des letzten Wegs am gewählten Schiff. VPA64 legt ihn an das Ende, das zu
-  einem bekannten Feld passt. `Alt+M` zählt vom anderen Ende.
-- **Wormhole (planets.nu):** Der Host springt nach der Ankunft. Ein Schiff im Schlepp mit `Enter Wormhole` zeigte trotzdem
-  `NO WORMHOLE ENTRY`; jetzt zählt das Ziel des Schleppers. Neu ist `WORMHOLE: NO MISSION`: Das Schiff fliegt zu einem Eingang, wird dorthin
-  geschleppt oder steht dort, hat aber die Mission nicht. In Common Mistakes steht dann `S-Worm`, beim Schlepper selbst nicht.
-- **1st start** und **History** (Suite, **Hilfen**): die erste Seite sagt, wie es losgeht und was neu ist, die letzte zeigt alle Versionen bis
-  zum Anfang.
-- **Quellen:** Tipps und Tricks und Friendly Codes nennen sie jetzt am Ende der Seite. Bei den Rassen haben fast alle Tipps, die mit
-  `[E]` markiert waren, jetzt ihre Quelle.
+- **Antwort an alle:** Ging die letzte Nachricht eines Spielers an alle, geht auch deine Antwort an alle (`Alt+D`, `Enter`, `Enter`).
+  Rechts steht `To: ALL players`; `Tab` wechselt zwischen allen und nur diesem Spieler. In `F3` fragt `R` dann `Reply to all players?`.
+- **Neue Nachricht an alle:** `A` im Nachrichtenfenster eines Spielers, in `F3` wie bisher `N` und „Universal Message“.
+- **Bei planets.nu** geht beides als eine Nachricht an das Public Board, nicht mehr einzeln an jeden Spieler.
+- **Allgemeine Tipps:** Torpedos im Feld umtauschen, Treiben ohne Treibstoff, welche Waffen sich lohnen, welcher Frachter, zu zweit durch ein
+  Web Mine Field, Eis- und Wüstenplaneten nutzen, die Bauliste bei THost, wie viele Beams einen Carrier aufhalten, Schilde unter 100 %,
+  Geld statt voller Torpedoräume, Landen trotz Rob Ship, Ausweg für den Notfall, Ion Storms genau gerechnet, schwer schleppen mit fast
+  leerem Tank, die Bauliste bei PHost, Spiele mit PTScore, wer im Kampf links oder rechts steht, Fix Tow
+  mit Tabelle, und was bei planets.nu anders ist als bei THost. Alle Quellen sind nummeriert.
+- **Rassen:** 43 weitere Tipps, jeder mit Quelle.
+- **Welcher Host?** Viele Tipps waren nur für THost gekennzeichnet. Gegen die Hostreihenfolge und die Hilfen von planets.nu und PHost geprüft,
+  gelten die meisten auch dort. Ein Hinweis steht nur noch, wo die Regel anders ist oder nicht belegt werden konnte.
 
-## Neu seit 1.0.41
+## Neu seit 1.0.50
 
-- **1.0.49:** Netz der Trade Stations neu, `Shift+J` (planets.nu) · `Alt+B`, Prioritätspunkte · planets.nu, Home Sector · planets.nu, Hochladen schneller · Rassen, eigene Seite · Host Order, eigene Seite · Tipps und Tricks · Anleitungen in der Suite · Minentreffer genauer · Steuer am Planeten
-- **1.0.48:** Beraubte Schiffe · `Ne+Crgo` genau
-- **1.0.47:** `Shift+J`: ein Plan für alle Trade Stations (planets.nu)
-- **1.0.46:** Wohin mit der Trade Station? (planets.nu) · Stationen wie Planeten durchgehen (planets.nu) · Klarere Hinweise
-- **1.0.45:** Unter 40 keine Steuer (alle Hosts) · Häufige Fehler (alle Hosts) · Hive der Horwasp (planets.nu)
-- **1.0.44:** Fehler aus V1.0.43 behoben (planets.nu) · „Fertig“ (planets.nu)
-- **1.0.43:** Netz der Trade Stations, `Shift+J` (planets.nu) · Hinweis am Schiff (planets.nu) · Send / Receive Megacredits (planets.nu) · Neues Spiel (planets.nu)
-- **1.0.42:** Spiele ohne Warpwells (alle Hosts) · „4 · Zug fertig melden“ (planets.nu) · Rand der Nebel (planets.nu) · Cobol im Nebel (planets.nu)
+- **1.0.52:** Simulation im echten Zug übernehmen · Schiffsnamen verbergen · Kampfsimulator, planets.nu · Rote Fahne für wichtige Meldungen (alle Hosts) · Intercept und Tow nur auf sichtbare Schiffe · Totenkopf für sterbende Kolonisten · Rassen · Heimatwelten finden, `Umschalt+B` (planets.nu) · Neue Tipps · 1st start
+- **1.0.51:** Ein „x“ je Explosion, mit Text · Totenkopf für sterbende Kolonisten · VCR gleich mit dem Ergebnis · Planetenfenster aufgeräumt · Tipps und Tricks erweitert · Vermutete Minenfelder nur noch im Zug der Meldung · Rob Ship am eigenen Schiff · Absturz beim Start behoben (planets.nu)
 
 Genauer steht es in der [History](HISTORY_DE.md).
 
-## Neu in 1.0.41
+## Neu in 1.0.50
 
-- **Planetenverwaltung (`Alt+R`):** Steuermethode je Planet, ein Fenster für alles (`K`), Seiten mit Buchstaben (`P N C B o`), eigene Hilfe zu jeder Seite (`F1`).
-- **KI-Prüfung (Suite):** gibt deinen Zug als Text an eine KI deiner Wahl und holt die Analyse als Marker, Notizen und Vorschläge zurück. Von selbst wird nichts gesendet.
-- **Prüfseite (`Alt+S`):** der Zug gegen den Plan der Simulation und gegen das, was der Host geschickt hat.
-- **Simulation (alle Hosts):** Planeten mit Clans einnehmen, mit Ergebnis vorab; Minen räumen.
-- **Enttarnt (alle Hosts):** Am Schiff steht `Decloaked by Loki`, wenn ein Tachyonfeld es gefunden hat.
-- **Minen:** Alte Felder bei einem Räumer ohne Treibstoff bleiben auf der Karte (alle Hosts); Minen, die an einem anderen Feld explodieren, werden abgezogen (PHost).
-- **planets.nu:** Schaden im Ionensturm, Risiko in Minenfeldern, echte Reichweite des Warp-Kreises, mehr Heimatwelten, Kampfreihenfolge wie beim Host.
-- **Friendly Codes und Tipps** als Hilfedateien, getrennt nach planets.nu, THost und PHost.
-- **Browser-Fassung:** bei planets.nu anmelden, den Zug mit VPA64 spielen und senden. Mit Import und Export für unterwegs, auch für THost und PHost.
+- **Netz der Trade Stations (`Shift+J`, planets.nu):** Kreise schieben und sehen, welche Basen im Netz sind.
+- **Rassen und Host Order** als eigene Hilfeseiten, dazu 1st start und History.
+- **Minen, die man nur gespürt hat (alle Hosts):** Strecke und vermuteter Kreis auf der Karte.
+- **Planetenverwaltung (`Alt+R`):** unter 40 keine Steuer (alle Hosts); eigene Regel für Planetoiden (planets.nu).
+- **Scoreboard und `Alt+B` (planets.nu):** Planetoiden in eigener Spalte, Prioritätspunkte je Rumpf.
+- **Wormhole (planets.nu):** richtig bei Schiffen im Schlepp, Warnung ohne Mission.
+- **Hochladen schneller (planets.nu):** alle Befehle in einem Block.
+- **Am fremden Schiff:** beraubte Schiffe, `Ne+Crgo` genau, Minentreffer genauer.
 
 ## Zur Browser-Fassung
 

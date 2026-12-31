@@ -5,7 +5,9 @@
 // https://mozilla.org/MPL/2.0/.
 #include <algorithm>
 #include <map>
+#include <regex>
 #include <cmath>
+#include <cstring>
 #include <vector>
 #include <string>
 #include <cctype>
@@ -1522,10 +1524,35 @@ Bool LoadMessage(uMessages::Msg& m, u8 height) {
   return f_.run();
 }
 
+// 1.0.53: a message that went to all players: "To  : all players" (planets.nu) or the mark of a universal message
+static Bool WentToAll(const uMessages::Msg& m) {
+  for (i16 i = 1; i <= m.lines && i <= 7; i++) {
+    const std::string s((const char*)&m.text[i][1], m.text[i].len);
+    if (s.find("<<< Universal Message >>>") != std::string::npos || s == "To  : all players") {
+      return uAuxF::Yes;
+    }
+  }
+  return uAuxF::No;
+}
+
+// 1.0.53: every other player who is still in the game
+static void AllOthers(uMessages::MsgRaces& r) {
+  for (i16 i = 1; i <= 11; i++) {
+    i32 sco[2] = {1, 0};
+    if (uVPAData::v.Addon.NU) {
+      sco[0] = uNuGame::v.NuRel[i].known;
+    } else if (uMessages::c.BlankDeadRaces) {
+      rt::move(&rt::nn(uVPAData::v.TTurn)->score[i], &sco, 8);
+    }
+    r[i] = i != uVPAData::v.player && (sco[0] | sco[1]) != 0;
+  }
+}
+
 void NewMessage(uMessages::Msg& m, u8 msgtype) {
   i16 i;
   i16 j;
   Bool univ;
+  Bool toall = uAuxF::No;
   if (rt::in(msgtype, {{2,2}, {3,3}}) && uMessages::c.msgn[uMessages::c.msgt] == 0) {
     return;
   }
@@ -1536,6 +1563,20 @@ void NewMessage(uMessages::Msg& m, u8 msgtype) {
     }
     uMessages::c.msgr[uMessages::pv.m_to] = uAuxF::Yes;
     univ = uAuxF::No;
+    if (WentToAll(m)) {
+      uMessages::ClearKeyArea();
+      uptcgraph::SetColor(uScreen::c.cMsg);
+      uptcgraph::OutTextXY(8, uMessages::KeyY, rt::PStr<255>(rt::lit("Reply to all players\? Y/N")));
+      uptcgraph::SetColor(uptcgraph::Yellow);
+      uptcgraph::OutTextXY(184, uMessages::KeyY, rt::PStr<255>(rt::lit("Y N")));
+      toall = uMessages::AskYN('y', 'n');
+      if (uMessages::pv.ynkey == 27) {
+        rt::fill(&uMessages::c.msgr, (int)sizeof(uMessages::MsgRaces), (int)uAuxF::No);
+      } else if (toall) {
+        AllOthers(uMessages::c.msgr);
+        univ = uAuxF::Yes;
+      }
+    }
   } else {
     univ = uMessages::ChooseRaces(uMessages::c.msgr, uMessages::pc.CRStr[msgtype]);
   }
@@ -1606,7 +1647,7 @@ void NewMessage(uMessages::Msg& m, u8 msgtype) {
       for (rt::Down f30(i, 16, 2); f30.go; f30.next()) {
         rt::sassign(m.text[i], rt::sv(m.text[i - 1]));
       }
-      if (uMessages::c.msgr[uVPAData::v.player]) {
+      if (toall || uMessages::c.msgr[uVPAData::v.player]) {
         rt::sassign(m.text[1], rt::lit("  <<< Universal Message >>>"));
       } else {
         rt::sassign(m.text[1], rt::lit("  <<< Team Message >>>"));
@@ -1806,6 +1847,13 @@ Bool AssumedShip(const uVPAData::SRec& h) {
   return h.tow_ship == uMessages::ASSUMED && h.when == uVPAData::c.today && uVPAData::v.turn == uVPAData::c.today;
 }
 
+// 1.0.51: the ship that this order is for (tow, intercept, cloak and intercept) is only assumed to be there: no such order. 0 = fine
+i16 AssumedTarget(const uVPAData::SRec& s) {
+  const i16 t = s.mission == 7 ? s.tow_ship : s.mission == 8 || (uVPAData::v.Addon.NU && s.mission == 21) ? s.intr_ship : 0;
+  const uVPAData::SRec* h = t >= 1 && t <= uVPAData::NUM_SHIPS && uVPAData::v.TTurn != nullptr && uVPAData::v.TTurn->data != nullptr ? uVPAData::v.TTurn->data->ship[t] : nullptr;
+  return h != nullptr && uMessages::AssumedShip(*h) ? t : 0;
+}
+
 // the messages of this turn, one after the other, until fn says that it is enough
 template <class F> static void ForMessages(F fn) {
   rt::File f;
@@ -1977,6 +2025,16 @@ static Bool Explained(const MineTrace& m) {
   return false;
 }
 
+static Bool Touches(const MineGuess& g) {
+  auto& d = *uVPAData::v.TTurn->data;
+  for (i16 i = 1; i <= uVPAData::NUM_MINES; i++) {
+    if (const uVPAData::MRec* f = d.mines[i]; f != nullptr && std::hypot((double)g.x - f->x, (double)g.y - f->y) <= g.r + (double)uExtFeat::MineRadius(f->units)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 static void MakeTraces() {
   uVPAData::TRec* t = uVPAData::v.TTurn;
   if (t == nullptr || t->data == nullptr || uVPAData::v.SimActive) {
@@ -1985,19 +2043,14 @@ static void MakeTraces() {
     madeFor.clear();
     return;
   }
-  std::vector<uVPAData::TRec*> turns;
   std::vector<i32> key{uVPAData::v.turn};
-  for (uVPAData::TRec* k = t; k != nullptr && turns.size() < 3 && k->turn > t->turn - 3; k = k->prev) {
-    if (k->data == nullptr) {
-      uVPAData::LoadTurnData(k);
-    }
-    if (k->data == nullptr) {
-      break;
-    }
-    turns.push_back(k);
-    for (i16 i = 1; i <= k->data->passnum; i++) {
-      const auto& p = (*k->data->passage)[i];
-      key.insert(key.end(), {k->turn, p.sid, p.ly, p.fromend});
+  for (i16 i = 1; i <= t->data->passnum; i++) {
+    const auto& p = (*t->data->passage)[i];
+    key.insert(key.end(), {p.sid, p.ly, p.fromend});
+  }
+  for (i16 i = 1; i <= uVPAData::NUM_MINES; i++) {
+    if (const uVPAData::MRec* f = t->data->mines[i]; f != nullptr) {
+      key.insert(key.end(), {i, f->x, f->y, (i32)f->units});
     }
   }
   if (key == madeFor) {
@@ -2006,28 +2059,25 @@ static void MakeTraces() {
   madeFor = key;
   traces.clear();
   guesses.clear();
-  for (uVPAData::TRec* k : turns) {
-    std::vector<MineTrace> v = TracesOf(k);
-    v.erase(std::remove_if(v.begin(), v.end(), [](const MineTrace& m) { return Explained(m); }), v.end());
-    if (k == t) {
-      traces = v;
+  // 1.0.51: only the turn of the report itself: older guesses looked like fields and said nothing about today
+  std::vector<MineTrace> v = TracesOf(t);
+  v.erase(std::remove_if(v.begin(), v.end(), [](const MineTrace& m) { return Explained(m); }), v.end());
+  traces = v;
+  while (!v.empty()) {                                     // what lies near together is one field
+    std::vector<MineTrace> one{v.back()};
+    v.pop_back();
+    for (size_t i = 0; i < v.size();) {
+      if (std::any_of(one.begin(), one.end(), [&](const MineTrace& m) { return Gap(m, v[i]) <= 20; })) {
+        one.push_back(v[i]);
+        v.erase(v.begin() + (long)i);
+        i = 0;
+      } else {
+        i++;
+      }
     }
-    while (!v.empty()) {                                   // what lies near together is one field
-      std::vector<MineTrace> one{v.back()};
-      v.pop_back();
-      for (size_t i = 0; i < v.size();) {
-        if (std::any_of(one.begin(), one.end(), [&](const MineTrace& m) { return Gap(m, v[i]) <= 20; })) {
-          one.push_back(v[i]);
-          v.erase(v.begin() + (long)i);
-          i = 0;
-        } else {
-          i++;
-        }
-      }
-      const MineGuess g = Smallest(one, k);
-      if (g.r > 0 && std::none_of(guesses.begin(), guesses.end(), [&](const MineGuess& o) { return o.turn > g.turn && std::hypot((double)o.x - g.x, (double)o.y - g.y) < o.r + g.r + 20; })) {
-        guesses.push_back(g);
-      }
+    // no guess across a field that is on the map: there the red way is enough
+    if (const MineGuess g = Smallest(one, t); g.r > 0 && !Touches(g)) {
+      guesses.push_back(g);
     }
   }
 }
@@ -2115,6 +2165,7 @@ static std::map<i16, std::string> decloaked;
 
 struct RobRec { i16 robber, victim; i32 fuel, cargo, both; };
 static std::vector<RobRec> robs;
+static std::vector<i16> robFails;                           // 1.0.51: "Our rob mission has failed!", 1 % of them
 
 // the number before "KT of <word>", -1 = not there
 static i32 RobAmount(const std::string& t, const char* word) {
@@ -2135,6 +2186,7 @@ static i32 RobAmount(const std::string& t, const char* word) {
 
 static void RobbedShips() {
   robs.clear();
+  robFails.clear();
   ForMessages([&](const std::string& m) {
     std::string t;
     for (const char c : m) {
@@ -2142,6 +2194,14 @@ static void RobbedShips() {
       if (k != ' ' || (!t.empty() && t.back() != ' ')) {
         t += k;
       }
+    }
+    if (const size_t f = t.find("ob mission has failed"); f != std::string::npos) {
+      int id = 0;
+      const size_t a = t.find("ID#");
+      if (((a != std::string::npos && a < f && std::sscanf(t.c_str() + a, "ID#%d", &id) == 1) || std::sscanf(t.c_str(), "(-%*c%d)", &id) == 1) && id >= 1 && id <= uVPAData::NUM_SHIPS && std::find(robFails.begin(), robFails.end(), (i16)id) == robFails.end()) {
+        robFails.push_back((i16)id);
+      }
+      return false;
     }
     const size_t p = t.find("We have robbed the ship");
     const size_t a = t.find("ID#"), b = p == std::string::npos ? p : t.find("ID#", p);
@@ -2198,9 +2258,331 @@ Robbed RobbedShip(i16 ship) {
   return r;
 }
 
+// ---------------------------------------------------------------- 1.0.51: what the messages behind a marker say
+// one kept message as one line of text; k = MapMark.bind: today by VPA64MSGn.DAT in MDATAn.DAT, older turns in the data base
+static std::string KeptMessage(i16 k) {
+  const uVPAData::TurnData* d = rt::nn(uVPAData::v.TTurn)->data;
+  rt::File f;
+  i32 at = 0;
+  if (k < 1) {
+    return "";
+  }
+  if (uVPAData::c.DFiles && uVPAData::v.turn == uVPAData::c.today) {
+    if (!uVPAData::OpenRW(f, rt::PStr<24>(rt::cat(rt::lit("VPA64MSG"), rt::sv(uVPAData::v.plstr), rt::lit(".DAT"))), uAuxF::No)) {
+      return "";
+    }
+    const i32 p = (i32)uMessages::c.nmsg[uMessages::m_In] * 4 + (k - 1) * 2;
+    i16 n = 0;
+    if (p + 2 <= rt::filesize(f)) {
+      rt::seek(f, p);
+      rt::blockread(f, &n, 2);
+    }
+    uVPAData::CloseData(f);
+    k = n;
+    if (k < 1 || k > uMessages::c.nmsg[uMessages::m_In] || !uVPAData::OpenRW(f, rt::PStr<24>(rt::cat(rt::lit("MDATA"), rt::sv(uVPAData::v.plstr), rt::lit(".DAT"))), uAuxF::No)) {
+      return "";
+    }
+  } else {
+    if (d == nullptr || k > d->inum || !uVPAData::OpenRW(f, uVPAData::v.dbname, uAuxF::No)) {
+      return "";
+    }
+    at = d->ipos;
+  }
+  static uMessages::Msg m;
+  uMessages::ReadMessage(f, k, m, at, uAuxF::Yes);
+  uVPAData::CloseData(f);
+  std::string t;
+  for (i16 i = 1; i <= m.lines; i++) {
+    for (i16 j = 1; j <= m.text[i].len; j++) {
+      const char c_ = m.text[i][j];
+      if (c_ != ' ') {
+        t += c_;
+      } else if (!t.empty() && t.back() != ' ') {
+        t += ' ';
+      }
+    }
+    if (!t.empty() && t.back() != ' ') {
+      t += ' ';
+    }
+  }
+  while (!t.empty() && t.back() == ' ') {
+    t.pop_back();
+  }
+  return t;
+}
+
+static bool Has(const std::string& t, const char* what) {
+  return std::search(t.begin(), t.end(), what, what + std::char_traits<char>::length(what), [](char a, char b) { return std::tolower((u8)a) == b; }) != t.end();
+}
+
+// colonists that die without an enemy: 1 too hot, 2 too cold, 3 another reason, 0 no such message
+static int Dying(const std::string& t, std::string& say) {
+  static const std::regex dead(R"((\d+) clans? (?:have |has )?(?:died|been eaten|starved))", std::regex::icase), left(R"((\d+) clans? (?:have |has )?survived)", std::regex::icase),
+      temp(R"(temperature is:? ?(-?\d+))", std::regex::icase), foe(R"(massacred|combat|attack|assault)", std::regex::icase);
+  std::smatch m;
+  if (std::regex_search(t, foe) || !std::regex_search(t, m, dead)) {
+    return 0;
+  }
+  const std::string n = m[1];
+  int why = 3;
+  say = "Colonists are dying";
+  if (std::regex_search(t, m, temp)) {
+    const int c_ = std::atoi(m[1].str().c_str());
+    why = c_ >= 50 ? 1 : 2;
+    say = std::string(why == 1 ? "Too hot, " : "Too cold, ") + m[1].str() + " C";
+  } else if (Has(t, "no atmosphere")) {
+    say = "No atmosphere";
+  } else if (Has(t, "overpopul")) {
+    say = "Overpopulation";
+  } else if (Has(t, "morph")) {
+    say = "Amorphous natives";
+  }
+  say += ": " + n + (n == "1" ? " clan died" : " clans died");
+  if (std::regex_search(t, m, left)) {
+    say += ", " + m[1].str() + " left";
+  }
+  if (Has(t, "eating supplies")) {
+    say += ", eating supplies";
+  }
+  return why;
+}
+
+// markers of the host for the same place and kind are one: the first of them stands for all
+static Bool SameMark(const uVPAData::MapMark& a, const uVPAData::MapMark& b) {
+  return a.mtype == b.mtype && a.bind > 0 && b.bind > 0 && a.x == b.x && a.y == b.y && (a.mtype == uVPAData::mrkCross || a.mtype == uVPAData::mrkSkull || (a.mtype == uVPAData::mrkFlag && a.color == uptcgraph::LightRed && b.color == a.color)) && a.text == 0 && b.text == 0;
+}
+
+Bool MarkRepeated(i16 k) {
+  const auto& d = *rt::nn(rt::nn(uVPAData::v.TTurn)->data);
+  if (k < 2 || k > d.nmark || (*d.mark)[k].bind <= 0) {
+    return false;
+  }
+  for (i16 i = 1; i < k; i++) {
+    if (SameMark((*d.mark)[i], (*d.mark)[k])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// own ships that a tachyon field has found or that failed to rob in this turn at the place of a red flag
+static std::vector<i16> DecloakedAt(const uVPAData::MapMark& a) {
+  std::vector<i16> v;
+  if (a.mtype != uVPAData::mrkFlag || a.color != uptcgraph::LightRed || a.bind < 0 || a.text != 0 || uVPAData::v.turn != uVPAData::c.today) {
+    return v;
+  }
+  std::vector<i16> all = robFails;
+  for (const auto& q : decloaked) {
+    all.push_back(q.first);
+  }
+  std::sort(all.begin(), all.end());
+  all.erase(std::unique(all.begin(), all.end()), all.end());
+  for (const i16 id : all) {
+    const uVPAData::SRec* s = uVPAData::v.TTurn->data->ship[id];
+    if (s != nullptr && s->x == a.x && s->y == a.y) {
+      v.push_back(id);
+    }
+  }
+  return v;
+}
+
+// the word in the list of objects
+rt::PStr<40> MarkWord(i16 k) {
+  const auto& a = (*rt::nn(rt::nn(uVPAData::v.TTurn)->data)->mark)[k];
+  const std::vector<i16> v = DecloakedAt(a);
+  std::string t = "marker";
+  for (const i16 id : v) {
+    if (std::find(robFails.begin(), robFails.end(), id) != robFails.end()) {
+      t = "ROB FAILED: " + std::to_string(id);
+    } else if (t == "marker") {
+      t = decloaked[id].empty() ? "decloaked" : "decloaked: " + decloaked[id];
+    }
+  }
+  return rt::PStr<40>(rt::SV(t.data(), (i32)t.size()));
+}
+
+// the main thing of all messages behind a marker, a line for each event
+std::vector<std::string> MarkSays(i16 k) {
+  std::vector<std::string> v;
+  const auto& d = *rt::nn(rt::nn(uVPAData::v.TTurn)->data);
+  if (k < 1 || k > d.nmark) {
+    return v;
+  }
+  if ((*d.mark)[k].bind <= 0) {
+    for (const i16 id : DecloakedAt((*d.mark)[k])) {
+      if (decloaked.count(id)) {
+        v.push_back("Ship #" + std::to_string(id) + " decloaked by " + (decloaked[id].empty() ? "a tachyon field" : decloaked[id]));
+      }
+      if (std::find(robFails.begin(), robFails.end(), id) != robFails.end()) {
+        v.push_back("Ship #" + std::to_string(id) + ": ROB FAILED");
+      }
+    }
+    return v;
+  }
+  struct Lost { std::string name, say; bool used; };
+  std::vector<Lost> booms;                                 // the plain "explosion detected" messages
+  std::vector<std::pair<std::string, std::string>> gone;   // name of the lost ship, line
+  std::vector<std::string> rest;
+  static const std::regex won(R"(Command (.+?) ID ?# ?(\d+) has destroyed the (.+?) ship (.+?) ID ?# ?(\d+))"), lost(R"(Command (.+?) ID ?# ?(\d+) has been destroyed by the (.+?) ID ?# ?(\d+)(?: an? (.+?) starship)?)"),
+      boom(R"(explosion detected at \(.*?\) the name of the ship was: (.+)$)"), mine(R"(ID ?# ?\d+ (.+?) ID ?# ?(\d+) has struck a mine! Damage is at: ?(\d+))"),
+      head(R"(^.*?>>> ?(?:From: )?(?:Fleet Command )?)"), place(R"( ?(?:Location: ?)?(?:AT: ?)?\( ?\d+ ?, ?\d+ ?\)\.?)", std::regex::icase);
+  const auto same = [](const std::string& a, const std::string& b) {
+    const size_t n = std::min({a.size(), b.size(), (size_t)20});
+    return n > 0 && a.compare(0, n, b, 0, n) == 0;
+  };
+  for (i16 i = 1; i <= d.nmark; i++) {
+    if (i != k && !SameMark((*d.mark)[i], (*d.mark)[k])) {
+      continue;
+    }
+    const std::string t = KeptMessage((*d.mark)[i].bind);
+    std::string say;
+    std::smatch m;
+    if (t.empty()) {
+      continue;
+    }
+    static const std::regex tachyon(R"(From:? (.+?) ID ?# ?(\d+):? We have been detected by an? (.+?)(?: class ship)?\..*tachyon field)");
+    if (std::regex_search(t, m, tachyon)) {
+      std::string ship = m[1];
+      if (const size_t q = ship.rfind("From "); q != std::string::npos) {
+        ship.erase(0, q + 5);
+      }
+      rest.push_back(ship + " #" + m[2].str() + " decloaked by " + m[3].str());
+    } else if (static const std::regex norob(R"(From:? (.+?) ID ?# ?(\d+).*ob mission has failed)"); std::regex_search(t, m, norob)) {      // 1.0.52
+      rest.push_back(m[1].str() + " #" + m[2].str() + ": ROB FAILED");
+    } else if (Dying(t, say) != 0) {
+      rest.push_back(say);
+    } else if (std::regex_search(t, m, won)) {
+      gone.push_back({m[4], m[4].str() + " #" + m[5].str() + " (" + m[3].str() + ") destroyed by " + m[1].str() + " #" + m[2].str()});
+    } else if (std::regex_search(t, m, lost)) {
+      gone.push_back({m[1], m[1].str() + " #" + m[2].str() + " destroyed by " + m[3].str() + " #" + m[4].str() + (m[5].matched ? " (" + m[5].str() + ")" : "")});
+    } else if (std::regex_search(t, m, boom)) {
+      booms.push_back({m[1], m[1].str() + " exploded", false});
+    } else if (std::regex_search(t, m, mine)) {
+      const bool dead = std::atoi(m[3].str().c_str()) >= 100;
+      const std::string ship = m[1].str() + " #" + m[2].str();
+      if (dead) {
+        gone.push_back({m[1], ship + " destroyed by a mine"});
+      } else {
+        rest.push_back(ship + " hit a mine, damage " + m[3].str());
+      }
+    } else {
+      rest.push_back(std::regex_replace(std::regex_replace(t, head, "", std::regex_constants::format_first_only), place, ""));
+    }
+  }
+  for (const auto& g : gone) {
+    v.push_back(g.second);
+    for (auto& b : booms) {
+      if (!b.used && same(b.name, g.first)) {
+        b.used = true;
+        break;
+      }
+    }
+  }
+  for (const auto& b : booms) {
+    if (!b.used) {
+      v.push_back(b.say);
+    }
+  }
+  v.insert(v.end(), rest.begin(), rest.end());
+  return v;
+}
+
+// colonists that die get a skull (red too hot, blue too cold, yellow else); the cross is for explosions.  Before each map, when
+// the turn that is looked at has changed: older turns were read by versions without it
+void SkullMarks() {
+  static std::pair<i16, const void*> done;
+  uVPAData::TRec* t = uVPAData::v.TTurn;
+  if (t == nullptr || t->data == nullptr || uVPAData::v.SimActive || done == std::pair<i16, const void*>(t->turn, t->data)) {
+    return;
+  }
+  done = {t->turn, t->data};
+  for (i16 i = 1; i <= t->data->nmark; i++) {
+    auto& a = (*t->data->mark)[i];
+    std::string say;
+    if (a.bind <= 0 || (a.mtype != uVPAData::mrkCross && a.mtype != uVPAData::mrkFlag)) {
+      continue;
+    }
+    if (const int why = Dying(KeptMessage(a.bind), say); why != 0) {
+      a.mtype = uVPAData::mrkSkull;
+      a.color = why == 1 ? uptcgraph::LightRed : why == 2 ? uptcgraph::LightBlue : uptcgraph::Yellow;
+      if (t == uVPAData::c.TEnd) {
+        uVPAData::c.DataChg = uAuxF::Yes;
+      }
+    }
+  }
+}
+
+// 1.0.51: what the own ship has robbed in this turn: one line for each victim that lost something, "!" first = the mission failed.
+// The host tells of victims with nothing aboard too (0 KT), and a robber can fail at one ship and rob the next
+std::vector<std::string> RobResult(i16 ship, size_t rows) {
+  std::vector<std::string> v;
+  if (uVPAData::v.turn != uVPAData::c.today || uVPAData::v.SimActive || rows == 0) {
+    return v;
+  }
+  const auto load = [](i32 fuel, i32 cargo, i32 both) {
+    std::string t = fuel > 0 ? std::to_string(fuel) + " Ne" : "";
+    if (cargo > 0) {
+      t += (t.empty() ? "" : ", ") + std::to_string(cargo) + " cargo";
+    }
+    if (both > 0) {
+      t += (t.empty() ? "" : ", ") + std::to_string(both) + " kt";
+    }
+    return t;
+  };
+  const Bool failed = std::find(robFails.begin(), robFails.end(), ship) != robFails.end();
+  i32 fuel = 0, cargo = 0, both = 0;
+  Bool any = false;
+  for (const auto& q : robs) {
+    if (q.robber == ship) {
+      any = true;
+      if (const std::string t = load(q.fuel, q.cargo, q.both); !t.empty()) {
+        v.push_back("Robbed " + std::to_string(q.victim) + ": " + t);
+        fuel += std::max<i32>(q.fuel, 0);
+        cargo += std::max<i32>(q.cargo, 0);
+        both += std::max<i32>(q.both, 0);
+      }
+    }
+  }
+  const size_t left = rows - (failed && rows > 1 ? 1 : 0);
+  if (v.size() > left) {
+    v = {"Robbed " + std::to_string(v.size()) + ": " + load(fuel, cargo, both)};
+  }
+  if (failed && rows == 1) {
+    v = {v.empty() ? "!ROB FAILED: took nothing" : "!ROB FAILED at one ship"};
+  } else if (failed) {
+    v.insert(v.begin(), v.empty() ? "!ROB FAILED: took nothing" : "!ROB FAILED at one ship");
+  } else if (v.empty() && any) {
+    v.push_back("Robbed: nothing was aboard");
+  }
+  return v;
+}
+
+// 1.0.51: the own ship that should have robbed this foreign one and failed, 0 = none: both were at one place before the turn
+i16 RobFailedAt(i16 ship) {
+  uVPAData::TRec* old = uVPAData::v.TTurn == nullptr ? nullptr : uVPAData::v.TTurn->prev;
+  if (robFails.empty() || uVPAData::v.turn != uVPAData::c.today || old == nullptr || old->turn != uVPAData::c.today - 1) {
+    return 0;
+  }
+  if (old->data == nullptr) {
+    uVPAData::LoadTurnData(old);
+  }
+  const uVPAData::SRec* v = old->data == nullptr ? nullptr : old->data->ship[ship];
+  if (v == nullptr || v->when != old->turn) {
+    return 0;
+  }
+  for (const i16 k : robFails) {
+    const uVPAData::SRec* o = old->data->ship[k];
+    if (o != nullptr && o->when == old->turn && o->x == v->x && o->y == v->y) {
+      return k;
+    }
+  }
+  return 0;
+}
+
 void DecloakedShips() {
   decloaked.clear();
   robs.clear();
+  robFails.clear();
   if (!uVPAData::c.DFiles || uVPAData::v.TTurn == nullptr || uVPAData::v.TTurn->data == nullptr) {
     return;
   }
@@ -2274,6 +2656,39 @@ void DecloakedShips() {
   for (const auto& [id, by] : e) {
     if (id >= 1 && id <= uVPAData::NUM_SHIPS && !decloaked.count(id)) {
       decloaked[id] = by;
+    }
+  }
+}
+
+// a red flag where an own ship was found or failed to rob.  Turns read by this version have it from VPA64.MSG, with the message behind it
+void RedFlags() {
+  if (uVPAData::v.TTurn == nullptr || uVPAData::v.TTurn != uVPAData::c.TEnd || uVPAData::v.TTurn->data == nullptr) {
+    return;
+  }
+  uVPAData::TurnData& w = *uVPAData::v.TTurn->data;
+  std::vector<i16> all = robFails;
+  for (const auto& q : decloaked) {
+    all.push_back(q.first);
+  }
+  for (const i16 id : all) {
+    const uVPAData::SRec* s = w.ship[id];
+    if (s == nullptr || s->x <= 0 || s->y <= 0) {
+      continue;
+    }
+    bool there = false;
+    for (i16 i = 1; i <= w.nmark; i++) {
+      const auto& a = (*w.mark)[i];
+      there |= a.mtype == uVPAData::mrkFlag && a.color == uptcgraph::LightRed && a.bind >= 0 && a.text == 0 && a.x == s->x && a.y == s->y;
+    }
+    if (!there) {
+      uVPAData::MapMark a;
+      std::memset((void*)&a, 0, sizeof a);
+      a.mtype = uVPAData::mrkFlag;
+      a.color = uptcgraph::LightRed;
+      a.x = s->x;
+      a.y = s->y;
+      uVPAData::CreateMark(a);
+      uVPAData::c.DataChg = uAuxF::Yes;
     }
   }
 }
@@ -2742,27 +3157,34 @@ void ViewVCR(u16 n) {
   if (n > uMessages::pv.nm[uMessages::m_VCR]) {
     return;
   }
-  uMessages::GetVCR(n, vcr);
   errr = uAuxF::No;
-  if (!uMessages::pc.pvcr) {
-    uVPAData::UnLockReservedMemory(uVPAData::ReservedMemory);
-    uTCombat::TCombatInit(uAuxF::Yes);
-    for (rt::Up f43(lr, uVPAData::Left, uVPAData::Right); f43.go; f43.next()) {
-      vcr.dd[lr].race = uVPAData::c.Race[vcr.dd[lr].race];
+  if (true) {
+    // 1.0.51: VcrResultFirst: the last picture at once, Space there plays the fight
+    for (Bool atonce = uTCombat::c.ResultFirst;; atonce = uAuxF::No) {
+      uMessages::GetVCR(n, vcr);
+      uVPAData::UnLockReservedMemory(uVPAData::ReservedMemory);
+      uTCombat::TCombatInit(uAuxF::Yes);
+      uTCombat::c.AtOnce = atonce;
+      uTCombat::c.EndKey = 0;
+      if (!uMessages::pc.pvcr) {
+        for (rt::Up f43(lr, uVPAData::Left, uVPAData::Right); f43.go; f43.next()) {
+          vcr.dd[lr].race = uVPAData::c.Race[vcr.dd[lr].race];
+        }
+        uMessages::NuVcrRules(n, vcr);
+        // 4.1.15
+        uTCombat::Combat(vcr, uAuxF::Yes, uVPAData::c.VCSpeed, (uVPAData::c.VCSet & 8) != 0 && !atonce, uAuxF::No);
+        uTCombat::NuCombatDefaults();
+      } else {
+        // 4.1.71: native PHost combat viewer instead of PVCR.EXE
+        uTCombat::CombatPHost(vcr, uAuxF::Yes, uVPAData::c.VCSpeed, (uVPAData::c.VCSet & 8) != 0 && !atonce, uAuxF::No, uPVCRALG::v.VcrFileCaps, !uMessages::pc.pvcrlast, uAuxF::No);
+      }
+      uTCombat::c.AtOnce = uAuxF::No;
+      uTCombat::TCombatFinish();
+      uVPAData::LockReservedMemory();
+      if (!atonce || uTCombat::c.EndKey != 32) {
+        break;
+      }
     }
-    uMessages::NuVcrRules(n, vcr);
-    // 4.1.15
-    uTCombat::Combat(vcr, uAuxF::Yes, uVPAData::c.VCSpeed, (uVPAData::c.VCSet & 8) != 0, uAuxF::No);
-    uTCombat::NuCombatDefaults();
-    uTCombat::TCombatFinish();
-    uVPAData::LockReservedMemory();
-  } else if (true) {
-    // 4.1.71: native PHost combat viewer instead of PVCR.EXE
-    uVPAData::UnLockReservedMemory(uVPAData::ReservedMemory);
-    uTCombat::TCombatInit(uAuxF::Yes);
-    uTCombat::CombatPHost(vcr, uAuxF::Yes, uVPAData::c.VCSpeed, (uVPAData::c.VCSet & 8) != 0, uAuxF::No, uPVCRALG::v.VcrFileCaps, !uMessages::pc.pvcrlast, uAuxF::No);
-    uTCombat::TCombatFinish();
-    uVPAData::LockReservedMemory();
   } else {
     // 4.1.71: the old way with PVCR.EXE, no longer used
     uMessages::GetVCR(1, vcrp);

@@ -2334,6 +2334,7 @@ void ReadConfig2(Bool RWMode) {
   }
   if (uVPAData::v.Addon.NU) {
     uConfig::NuSlots();
+    uVPAData::c.IsESBonus = uAuxF::No;                       // planets.nu: the mass of the hull counts, not the engines
   }
   // 4.1.85
   if (uVPAData::c.PHOST && !uVPAData::v.Addon.NU) {

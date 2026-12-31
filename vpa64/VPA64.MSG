@@ -973,6 +973,20 @@ Natives [lifeforms],[show]
 Climate [Climate],[=]
 End
 
+; *** Rob mission failed - 1.0.52: red flag at the ship
+Message Common
+Check   [rob mission has failed]
+Keep    Flag 12
+End
+
+; *** Own ship found by a tachyon field (THost and planets.nu) - 1.0.52: red flag at the ship
+Message Common
+Check   1,[Ship Message]
+Check   [tachyon field]
+Check   [cloaking device has]
+Keep    Flag 12
+End
+
 ; *** Cloak failure (PHOST)
 Message Common
 Check   1,[Cloak Failure]

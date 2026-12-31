@@ -226,6 +226,20 @@ scenario("maketurn extras", prep + [
     ("put", "ship%d.dat" % R, b"\2\0abc"), (C, "maketurn1"), ("put", "ship%d.dat" % R, b""), (C, "maketurn1"), ("rm", "ship%d.dat" % R), (C, "maketurn1"),
 ])
 
+# 1.0.53: a universal message is one message on the public board (no receiver), also with a dead player without a copy;
+# with one copy missing it goes to the players one by one
+d2 = gen(21)
+for p in d2["rst"]["players"]:
+    p["status"] = 3 if p["raceid"] == others[-1] else 1
+UNI = b"  <<< Universal Message >>>\n\nFROM: me\nTO: a b\n\nHello all"
+alive = others[:-1]
+scenario("universal message", [("put", "c2nu.ini", ini()), ("put", "c2rst.txt", dumps(d2)), (C, "unpack2"),
+    OK, ("web", "game_sendmessage", b'{"success":true}'), outbox(R, [(o, UNI) for o in alive] + [(others[0], b"only you")]), (C, "maketurn"), (C, "maketurn"),
+    outbox(R, [(o, UNI) for o in others]), ("web", "game_sendmessage", b'{"success":false,"error":"no"}'), (C, "maketurn"),
+    ("web", "game_sendmessage", b'{"success":true}'), (C, "maketurn"),
+    outbox(R, [(o, UNI) for o in alive[1:]]), (C, "maketurn"),
+])
+
 
 def bad_build(p):
     f = "%s/bdata%d.dat" % (p, R)
@@ -270,6 +284,11 @@ dsph["rst"]["settings"].update(sphere=True, mapwidth=2000, mapheight=1500)
 scenario("sphere not square", [("put", "c2nu.ini", ini()), ("put", "c2rst.txt", dumps(dsph)), (C, "unpack2")])
 dsph["rst"]["settings"].update(mapheight=2000)
 scenario("sphere square", [("put", "c2nu.ini", ini()), ("put", "c2rst.txt", dumps(dsph)), (C, "unpack2")])
+
+# 1.0.51: a story game has a planet with the number 0: it must not get into the files
+dzero = json.loads(json.dumps(d))
+dzero["rst"]["planets"][5]["id"] = 0
+scenario("planet number 0", [("put", "c2nu.ini", ini()), ("put", "c2rst.txt", dumps(dzero)), (C, "unpack2")])
 
 scenario("host", [
     ("put", "c2nu.ini", ini(extra="playerid=3\ncookie_sid=1\ncookie_a=b\n")), ("web", "game_turnready", b'{"success":true}'), ("web", "game_runhost", b'{"success":true}'), (C, "ready"), (C, "runhost"),

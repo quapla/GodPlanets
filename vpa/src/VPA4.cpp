@@ -10,6 +10,7 @@
 // *
 // *
 // *******************************************************************
+#include <algorithm>
 #include "VPA4.h"
 #include "AuxF.h"
 #include "Building.h"
@@ -231,6 +232,7 @@ static void NextHead(i16 y1, i16 y2, u8 line, const char* word) {
   NextRight(uScreen::SRX + 1, y1, uptcgraph::Brown, "T" + std::to_string(uVPAData::v.turn + 1));
 }
 
+void WriteMcSup();
 void WriteNext(i16 id) {
   uVPAData::CloneKeep keep;
   static uVPAData::PRec n;
@@ -264,12 +266,10 @@ void WriteNext(i16 id) {
     if (p->supplies >= 0 || n.supplies > 0) {
       NextRow(256, kn(p->supplies), n.supplies);
     }
-    if (p->owner != 0) {
-      NextRow(280, (i64)p->supplies + p->funds, (i64)n.supplies + n.funds);
-    }
   }
   if (p->funds >= 0 || n.funds > 0) {
     NextRow(264, kn(p->funds), n.funds);
+    WriteMcSup();                                          // the row has cleared what stands right of the funds
   }
   NextRight(uScreen::SRX + 1, 298, uptcgraph::Brown, "Avail");
   if (!uVPAData::v.Addon.NUUF) {
@@ -397,6 +397,34 @@ void NextTag(const rt::PStr<255>& s, u8 c_) {
   uScreen::Clear(uScreen::MX0, 248, uScreen::MX0 + uScreen::P1 - 1, 255);
   uptcgraph::SetColor(c_);
   uptcgraph::OutTextXY(uScreen::MX0 + uScreen::P1 - s.len * 8, 248, s);
+}
+
+// 1.0.51: funds and supplies together, in brackets behind the funds, right up to the column of K and C, a longer one
+// directly behind the funds; if the column F'cast is on (Shift+F) there is no room for it, it stands in the free row below the income
+void WriteMcSup() {
+  const auto& p = *rt::nn(uVPAData::v.lplan);
+  const i16 right = uScreen::MX0 + uScreen::P1;
+  rt::PStr<255> how;
+  Bool fixed;
+  const Bool taken = uVPAData::v.Addon.Teleport || (!uManager::MgrOn() && uVPAData::RmxGet(uVPAData::c.lock & uVPAData::LockLo, how, fixed));
+  if (!taken) {
+    uScreen::Clear(right - 72, 280, right - 1, 287);
+  }
+  if (!uScreen::c.showF) {
+    uScreen::Clear(right, 264, uScreen::MX0 + uScreen::PChg - 1, 271);
+  }
+  if (p.funds < 0 || p.supplies < 0 || uVPAData::v.Addon.NUNS || p.owner != uVPAData::v.player) {
+    return;
+  }
+  rt::PStr<20> s;
+  rt::sassign(s, rt::cat(rt::lit("("), rt::sv(uStrF::NStr0((i64)p.funds + p.supplies)), rt::lit(")")));
+  const i16 end = std::max<i16>(uScreen::P1, uScreen::PVal + (uStrF::NStr0(p.funds).len + 1 + s.len) * 8);
+  const Bool room = end <= uScreen::P1 || (!uScreen::c.showF && end <= uScreen::PChg);
+  if (!room && taken) {
+    return;
+  }
+  uptcgraph::SetColor(uScreen::c.cPInfo);
+  uptcgraph::OutTextXY(uScreen::MX0 + (room ? end : uScreen::P1) - s.len * 8, room ? 264 : 280, rt::PStr<255>(rt::sv(s)));
 }
 
 void WriteIncome(i16 id) {
@@ -2026,10 +2054,7 @@ void PlanetInfo() {
           uptcgraph::OutTextXY(uScreen::MX0, 264, rt::cat(rt::lit("Funds    : "), rt::sv(uStrF::NStr0(w14.funds))));
         }
         uVPA4::WriteIncome(number);
-        if (w14.funds >= 0 && w14.supplies >= 0 && !uVPAData::v.Addon.NUNS && w14.owner == uVPAData::v.player) {
-          uptcgraph::SetColor(uScreen::c.cPInfo);
-          uptcgraph::OutTextXY(uScreen::MX0, 280, rt::cat(rt::lit("MC + Sup : "), rt::sv(uStrF::NStr0((i64)w14.funds + w14.supplies))));
-        }
+        uVPA4::WriteMcSup();
         if (w14.owner == uVPAData::v.player && !uVPAData::v.Addon.Teleport && uManager::MgrOn()) {
           // 4.1.82: planet manager
           if (rt::cmp(rt::sv(uManager::MgrWord(number)), rt::lit("automatic")) == 0) {
@@ -2039,7 +2064,7 @@ void PlanetInfo() {
           } else {
             uptcgraph::SetColor(uptcgraph::DarkGray);
           }
-          uptcgraph::OutTextXY(uScreen::MX0 + 136, 280, rt::PStr<255>(rt::lit("K")));
+          uptcgraph::OutTextXY(uScreen::MX0 + 136, 256, rt::PStr<255>(rt::lit("K")));
           uptcgraph::SetColor(uptcgraph::Yellow);
           uptcgraph::OutTextXY(uScreen::MX0 + 80, 288, rt::copy(rt::sv(uManager::MgrWants(number)), 1, 8));
         } else if (w14.owner == uVPAData::v.player && !uVPAData::v.Addon.Teleport && uVPAData::RmxGet(number, rmo, rmf)) {

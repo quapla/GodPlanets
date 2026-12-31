@@ -1722,7 +1722,8 @@ T       7       96      +       - save message text to a file
 
 T       15      0       +9      R
 
-T       7       96      +       - reply inbound message with quoting
+T       7       96      +       - reply with quoting. If it went to all
+T       7       112     +9        players: Y = reply to all, N = only to him
 
 T       15      0       +9      F
 
@@ -2160,6 +2161,10 @@ T       15      0       40      Enter
 T       7       104     +       - write a message: 15 lines of 40,
 
 T       7       120     +9        Enter new line, Esc: save? (Y = outbox)
+T       7       120     +9        To all if his last message went to all,
+T       7       120     +9        Tab changes it
+T       15      0       +9      A
+T       7       104     +       - write a message to all players
 
 T       15      0       +9      N
 
@@ -2506,6 +2511,9 @@ T       7       104     +       - drop all orders of the simulation (also
 
 T       7       104     +9        D at the question of +)
 
+T       15      0       +9      Alt-Y
+T       7       104     +       - take over the orders of the last simulation
+T       7       104     +9        for this ship or planet (cyan)
 T       15      0       +9      Alt-S
 
 T       7       104     +       - check page: plan against the real

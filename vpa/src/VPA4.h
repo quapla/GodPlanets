@@ -29,6 +29,7 @@ void WriteShipNext(i16 id);
 void WriteBaseNext();
 Bool WritePlanetCargoNext(i16 pn);
 void NextTag(const rt::PStr<255>& s, u8 c_);
+void WriteMcSup();
 void WriteIncome(i16 id);
 Bool MouseGetTarget(u8 lcolor, u8 lstyle, Bool ctrl);
 u16 NearestObject(i16& mx, i16& my);

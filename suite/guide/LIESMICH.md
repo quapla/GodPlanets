@@ -543,12 +543,81 @@ Die ZIP-Sicherungen in `<Spiel>\ARCH` sind vollständig, also mit `c2nu.ini` bzw
 Das Neueste zuerst. Ab V1.0.0 zählt GodPlanets eigene Versionen; darunter folgt die Geschichte von VPA64, 4.1.85 bis
 4.0.0.
 
+### GodPlanets V1.0.53
+
+- **Antwort an alle:** Ging die letzte Nachricht eines Spielers an alle, geht auch deine Antwort an alle (`Alt+D`, `Enter`, `Enter`).
+  Rechts steht `To: ALL players`; `Tab` wechselt zwischen allen und nur diesem Spieler. In `F3` fragt `R` dann `Reply to all players?`.
+- **Neue Nachricht an alle:** `A` im Nachrichtenfenster eines Spielers, in `F3` wie bisher `N` und „Universal Message“.
+- **Bei planets.nu** geht beides als eine Nachricht an das Public Board, nicht mehr einzeln an jeden Spieler.
+- **Allgemeine Tipps:** Torpedos im Feld umtauschen, Treiben ohne Treibstoff, welche Waffen sich lohnen, welcher Frachter, zu zweit durch ein
+  Web Mine Field, Eis- und Wüstenplaneten nutzen, die Bauliste bei THost, wie viele Beams einen Carrier aufhalten, Schilde unter 100 %,
+  Geld statt voller Torpedoräume, Landen trotz Rob Ship, Ausweg für den Notfall, Ion Storms genau gerechnet, schwer schleppen mit fast
+  leerem Tank, die Bauliste bei PHost, Spiele mit PTScore, wer im Kampf links oder rechts steht, Fix Tow
+  mit Tabelle, und was bei planets.nu anders ist als bei THost. Alle Quellen sind nummeriert.
+- **Rassen:** 43 weitere Tipps, jeder mit Quelle.
+- **Welcher Host?** Viele Tipps waren nur für THost gekennzeichnet. Gegen die Hostreihenfolge und die Hilfen von planets.nu und PHost geprüft,
+  gelten die meisten auch dort. Ein Hinweis steht nur noch, wo die Regel anders ist oder nicht belegt werden konnte.
+
+### GodPlanets V1.0.52
+
+- **Simulation im echten Zug übernehmen:** Hast du für ein Schiff oder einen Planeten im letzten Zug etwas simuliert, steht es jetzt in Cyan
+  unter der Liste rechts: `SIMULATED`, mit Ziel, Warp, Ladung, Auftrag oder Bauten. Das geplante Ziel eines Schiffs ist auf der Karte
+  eine Linie in Cyan. `Alt+Y` übernimmt nur dieses Schiff oder diesen Planeten, `Alt+S` weiterhin alles. Übernommenes gilt als
+  erledigt; bisher konnte ein zweites Übernehmen auf der Seite `Alt+S` die Ladung doppelt laden.
+- **Schiffsnamen verbergen:** `ShipNames` in den Einstellungen von VPA64 (Gruppe Interface): `Clear` = kein Name, `Random` = Zufallsname,
+  oder ein eigener Text für alle, bei planets.nu bis 30 Zeichen. So verrät die Meldung einer Explosion nichts. Das gilt nur für Schiffe,
+  die noch wie ihr Rumpf heißen; Namen von dir bleiben. In den Listen steht dann der Rumpf. Mit `N` und einem Leerzeichen löschst
+  du einen Namen einzeln. Voreinstellung: `Own`, nichts wird geändert.
+- **Kampfsimulator, planets.nu:** `Engine bonus` ist dort jetzt immer `OFF`. Bisher rechnete VPA64 mit den 50 % von THost; planets.nu kennt
+  diesen Bonus nicht. Schiffe mit teuren Triebwerken waren dadurch viel zu schwer, und Kämpfe endeten oft mit Kapern statt mit Zerstören.
+  In THost-Spielen bleibt die Taste `E`; `Enter` oder `Esc` ohne Zahl lässt den Wert jetzt stehen.
+- **Rote Fahne für wichtige Meldungen (alle Hosts):** Hat ein Tachyonfeld dein getarntes Schiff gefunden oder ist Rob Ship fehlgeschlagen,
+  steht dort eine rote Fahne, auf der Karte und rechts in der Liste mit `decloaked: Loki` oder `ROB FAILED: 90`.
+- **Intercept und Tow nur auf sichtbare Schiffe:** Ein Schiff mit `?` ist nur vermutet (`ASSUMED HERE, not in sight`). VPA64 nimmt es nicht mehr
+  als Ziel an und sagt warum.
+- **Totenkopf für sterbende Kolonisten** jetzt auch in schon gelesenen Zügen.
+- **Rassen:** Die Abschnitte mit den Tricks heißen nur noch „Tricks“.
+- **Heimatwelten finden, `Umschalt+B` (planets.nu):** Die heiße Heimatwelt der Crystals wird jetzt erkannt. Wurden auf einem passenden Planeten
+  mindestens 10.000 fremde Clans gesehen, gilt er als Heimatwelt. In Spielen ab 9 Spielern zählt auch der übliche Abstand zu einer sicheren
+  Heimatwelt nebenan (Idee: Gigaschatten).
+- **Neue Tipps:** Fabriken wachsen von allein, gesprungen oder geflogen, Knick im Kurs, `lfm` begrenzen, Starbase mit vielen Fighters; bei den
+  Rassen je einer für Cyborg und Lizards. Dazu: Starbase verteidigen, welches Mineral knapp wird, Frachter im selben Hostlauf entladen,
+  Rob Ship ins Leere laufen lassen, welche Torpedos für Mines, was bei einem frühen Angriff hilft. Außerdem:
+  durch den Ion Storm, eroberte Fabriken, zwei Rassen landen zugleich, links oder rechts im Kampf, Recycle oder Colonize,
+  zweimal klonen, leere Grenzplaneten. Bei den Rassen 22 weitere, vom ersten
+  Kriegsschiff der Federation bis zum Schleppen mit dem Cobol.
+- **1st start:** erklärt jetzt auch dein erstes Spiel, vom ersten Zug bis zum ersten Kampf.
+
+### GodPlanets V1.0.51
+
+- **Ein „x“ je Explosion, mit Text:** Explosion und Kampf an einem Ort sind jetzt ein Marker. Unter `Text` steht gleich, was war, z. B.
+  `CYGNUS CLASS DESTROYER #107 (Colonial) destroyed by DIPLOMACY CLASS CRUISER #84`. Das gilt für alle Marker aus Nachrichten, auch in
+  alten Zügen; `F3` öffnet weiter die ganze Nachricht. Idee: Stefan Reuther (c2ng).
+- **Totenkopf für sterbende Kolonisten:** rot = zu heiß, blau = zu kalt, gelb = anderer Grund (z. B. keine Atmosphäre). Bisher sah das aus wie eine
+  Explosion. Auch hier steht das Wichtige im Text, z. B. `Too hot, 90 C: 18 clans died, 2262 left`.
+- **VCR gleich mit dem Ergebnis:** `VcrResultFirst = On` in den Einstellungen von VPA64 (Gruppe Interface) zeigt sofort das letzte Bild des
+  Kampfes. Die Leertaste spielt ihn ab, jede andere Taste geht zurück. Ohne die Einstellung bleibt alles wie bisher.
+- **Planetenfenster aufgeräumt:** `K` steht jetzt bei `Supplies`, die Summe aus Funds und Supplies in Klammern hinter `Funds`. Die Zeile
+  `MC + Sup` entfällt. Ist die Spalte `F'cast` an (`Shift+F`) und die Zahl zu lang, steht die Summe in der freien Zeile unter `Income`.
+- **Tipps und Tricks erweitert:** Heimatplanet besteuern, welcher Planet die Clans bekommt, Tricks mit Cloak, ein Kapitel über Spiele mit
+  Victory Score, drei neue Tricks für die Birds.
+- **Vermutete Minenfelder nur noch im Zug der Meldung:** Die gestrichelten Kreise älterer Züge (`mines? 17+ ly T29`) sind weg, sie sahen aus
+  wie echte Felder. Auch quer über ein bekanntes Feld wird keiner mehr gezeichnet, dort bleibt nur die rote Strecke.
+- **Rob Ship am eigenen Schiff:** Unter `Enemy` steht, was der Räuber in diesem Zug geholt hat, z. B. `Robbed 155: 230 Ne, 40 cargo`
+  (grün). Jedes Opfer hat eine Zeile; leere Opfer, die der
+  Host mit 0 KT meldet, zählen nicht. Ging es schief (bei planets.nu in 1 % der Fälle), steht dort `ROB FAILED: took nothing` (rot),
+  oder `ROB FAILED at one ship`, wenn der Räuber an einem anderen Schiff Erfolg hatte. Am fremden Schiff, das deshalb
+  nicht beraubt wurde, steht `NOT ROBBED: ship 90 failed`.
+- **Absturz beim Start behoben (planets.nu):** In einem Spiel mit Aufgaben und Zwischenszenen hat ein Planet die Nummer 0. VPA64 brach
+  damit sofort ab. Jetzt startet es, auch mit schon geholten Zügen. Dieser eine Planet fehlt in VPA64; Name und Ort stehen beim Holen des
+  Zugs im Protokoll.
+
 ### GodPlanets V1.0.50
 
 - **Rassen: Tipps und Vergleich** (Suite, **Hilfen**): 26 weitere Anleitungen ausgewertet, vor allem zu Federation, Birds, Privateers und
   Cyborg. Neu sind zum Beispiel der Falcon als Minenräumer, eine Firecloud kapern und klonen, die Reihenfolge der Beute bei Rob Ship und
   der Schlepper, der den Chunnel sperrt. Die Matrix hat mehr eigene Einschätzungen, und wo sich die Autoren widersprechen, steht es dabei.
-  Neu ist bei acht Rassen der Abschnitt **Tricks, ungeprüft**: Ideen mit Quelle, die wir nicht bestätigen konnten. Jetzt 86 Quellen.
+  Neu ist bei acht Rassen der Abschnitt **Tricks**: Ideen mit Quelle. Jetzt 86 Quellen.
 - **`Alt+R`, Planetoiden in Debris Disks (planets.nu):** eigene Regel, denn das Ziel ist eine Mining Station. Alles Geld und alle Supplies
   gehen in Fabriken, bis keine mehr geht. Dann bleiben so viele Supplies liegen, dass keine Clans sterben, und der Rest geht in Minen, danach
   in 15 Verteidigungsposten. Was du mit `K` festlegst, gilt weiter.

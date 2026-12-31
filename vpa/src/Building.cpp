@@ -5875,7 +5875,7 @@ struct ShowShips_F {
           if (w76.hull != -1) {
             if (w76.owner == uVPAData::v.player) {
               if (showF_) {
-                add(uVPA2::FullName(w76, n & uVPAData::LockLo));
+                add(uVPA2::ListName(w76, n & uVPAData::LockLo));
               } else {
                 uptcgraph::OutTextXY(uScreen::MX0 + 8, l, rt::PStr<255>(rt::sv(uStrF::NStr(n & uVPAData::LockLo))));
                 uptcgraph::OutTextXY(uScreen::MX0 + 40, l, rt::PStr<255>(rt::sv(w76.name)));

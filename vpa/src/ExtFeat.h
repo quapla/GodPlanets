@@ -86,10 +86,13 @@ struct C_ {
   Bool AutoDisapprove = uAuxF::No;
   Bool ConfirmNotes = uAuxF::No;
   rt::PStr<20> ScoringMethod = rt::PStr<20>(rt::lit("AutoScore"));
+  rt::PStr<30> ShipNames = rt::PStr<30>(rt::lit("Own"));   // 1.0.52: Own, Clear, Random or a text
   i16 CGPlanId = 0;
   Bool CGSuppDone = uAuxF::No;
 };
 #pragma pack(pop)
 extern C_ c;
+int NamesMode();                                           // 1.0.52: ShipNames in VPA64.INI: 0 own, 1 clear, 2 random, 3 a text
+void HideNames();
 void init_(); void fini_(); void reset_();
 }}

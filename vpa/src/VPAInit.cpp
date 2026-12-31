@@ -1125,6 +1125,9 @@ void ReadData() {
           rt::blockread(f, &p.owner, 2);
           rt::blockread(f, &k, 2);
           rt::blockread(f, &p.fcode, 81);
+          if (k < 1 || k > uVPAData::NUM_PLANETS) {
+            continue;                                      // 1.0.51: a story game of planets.nu has a planet with the number 0
+          }
           if (p.owner == racenr) {
             ++tmpscore[racenr][1];
           }
@@ -1285,6 +1288,9 @@ void ReadData() {
         for (rt::Up f26(i, 1, n); f26.go; f26.next()) {
           rt::blockread(f, &k, 2);
           uVPAData::ReadBaseDat(f, b);
+          if (k < 1 || k > uVPAData::NUM_PLANETS) {
+            continue;                                      // 1.0.51
+          }
           // 4.1.0
           if (racenr == uVPAData::v.player) {
             uVPAData::Base11Get(uAuxF::No, k, b.LL[11], b.TT[11]);
@@ -1558,7 +1564,9 @@ void ReadData() {
         // owner MUST BE = player here
         rt::blockread(f, &k, 2);
         rt::blockread(f, &p.fcode, 81);
-        uVPAData::PutOrgCode(k, p.fcode);
+        if (k > 0) {                                       // 1.0.51: 0 would clear the list
+          uVPAData::PutOrgCode(k, p.fcode);
+        }
         {
           auto& w10 = (*rt::nn(uVPAData::c.PDis))[i];
           w10.id = k;
@@ -2556,6 +2564,8 @@ Bool StartVPA() {
     uConfig::AutoAllies();         // 1.0.34
     uMessages::MinePassagesOnce();
     uMessages::DecloakedShips();   // 1.0.41
+    uMessages::RedFlags();         // 1.0.52
+    uExtFeat::HideNames();         // 1.0.52
     uMessages::CombatShips();      // needs VPA64NU.INI, which OpenGraph reads
     uVPAData::c.StartShow = uAuxF::Yes;
     uVPAData::StartLog(rt::PStr<255>(rt::lit("graphics window open")));

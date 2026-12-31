@@ -10,6 +10,8 @@
 
 Unter **Hilfen** findest du außerdem [Tipps und Tricks](TIPPS.md), [Rassen](RASSEN.md), [Friendly Codes](CODES_DE.md), [Host Order](HOSTORDER_DE.md) und die ganze [History](HISTORY_DE.md).
 
+{BEGINNER}
+
 ## Download
 
 Die neueste Veröffentlichung liegt bei [GitHub](https://github.com/quapla/godplanets/releases/latest).
@@ -24,17 +26,16 @@ Die neueste Veröffentlichung liegt bei [GitHub](https://github.com/quapla/godpl
 
 {NEWS}
 
-## Neu in 1.0.41
+## Neu in 1.0.50
 
-- **Planetenverwaltung (`Alt+R`):** Steuermethode je Planet, ein Fenster für alles (`K`), Seiten mit Buchstaben (`P N C B o`), eigene Hilfe zu jeder Seite (`F1`).
-- **KI-Prüfung (Suite):** gibt deinen Zug als Text an eine KI deiner Wahl und holt die Analyse als Marker, Notizen und Vorschläge zurück. Von selbst wird nichts gesendet.
-- **Prüfseite (`Alt+S`):** der Zug gegen den Plan der Simulation und gegen das, was der Host geschickt hat.
-- **Simulation (alle Hosts):** Planeten mit Clans einnehmen, mit Ergebnis vorab; Minen räumen.
-- **Enttarnt (alle Hosts):** Am Schiff steht `Decloaked by Loki`, wenn ein Tachyonfeld es gefunden hat.
-- **Minen:** Alte Felder bei einem Räumer ohne Treibstoff bleiben auf der Karte (alle Hosts); Minen, die an einem anderen Feld explodieren, werden abgezogen (PHost).
-- **planets.nu:** Schaden im Ionensturm, Risiko in Minenfeldern, echte Reichweite des Warp-Kreises, mehr Heimatwelten, Kampfreihenfolge wie beim Host.
-- **Friendly Codes und Tipps** als Hilfedateien, getrennt nach planets.nu, THost und PHost.
-- **Browser-Fassung:** bei planets.nu anmelden, den Zug mit VPA64 spielen und senden. Mit Import und Export für unterwegs, auch für THost und PHost.
+- **Netz der Trade Stations (`Shift+J`, planets.nu):** Kreise schieben und sehen, welche Basen im Netz sind.
+- **Rassen und Host Order** als eigene Hilfeseiten, dazu 1st start und History.
+- **Minen, die man nur gespürt hat (alle Hosts):** Strecke und vermuteter Kreis auf der Karte.
+- **Planetenverwaltung (`Alt+R`):** unter 40 keine Steuer (alle Hosts); eigene Regel für Planetoiden (planets.nu).
+- **Scoreboard und `Alt+B` (planets.nu):** Planetoiden in eigener Spalte, Prioritätspunkte je Rumpf.
+- **Wormhole (planets.nu):** richtig bei Schiffen im Schlepp, Warnung ohne Mission.
+- **Hochladen schneller (planets.nu):** alle Befehle in einem Block.
+- **Am fremden Schiff:** beraubte Schiffe, `Ne+Crgo` genau, Minentreffer genauer.
 
 ## Zur Browser-Fassung
 

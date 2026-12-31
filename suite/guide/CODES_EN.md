@@ -83,7 +83,7 @@ planets.nu also has `mda` (all torpedoes).
 | Code | What it does |
 |---|---|
 | `PB1` … `PB9` | Build with priority, paid with build points. `PB1` goes first. |
-| `dmp` | Takes parts in storage apart for minerals. Hulls and parts of the current build stay. |
+| `dmp` | Takes parts in storage apart for minerals. Hulls and parts of the current build stay on planets.nu; on THost they go, too, and the build is cancelled. |
 
 ## planets.nu only
 

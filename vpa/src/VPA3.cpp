@@ -215,7 +215,7 @@ i16 SelectShip(i16 x, i16 y, Bool myonly, Bool forclone, Bool ask) {
       } else {
         if (rt::nn(h)->hull != -1) {
           if (rt::nn(h)->owner == uVPAData::v.player) {
-            rt::sassign(s, rt::sv(uVPA2::FullName(*h, i)));
+            rt::sassign(s, rt::sv(uVPA2::ListName(*h, i)));
           } else {
             rt::sassign(s, uVPAData::v.HullName30[rt::nn(h)->hull].len > 0 ? rt::sv(uVPAData::v.HullName30[rt::nn(h)->hull]) : rt::sv(uVPAData::v.Hulls[rt::nn(h)->hull].name));
           }
@@ -1141,11 +1141,12 @@ void SetName() {
   uptcgraph::SetColor(uptcgraph::LightGray);
   uptcgraph::OutTextXY(uScreen::MX0, 96, uVPA2::FullName(uVPAData::c.lock & uVPAData::LockLo));
   rt::PStr<255> whole(rt::sv(uScreen::GetStr(uScreen::MX0, 96, nu ? 30 : 20)));
+  const Bool clear = whole.len > 0;                        // 1.0.52: only a blank = no name
   while (whole.len > 0 && whole[whole.len] == ' ') {
     whole.len--;
   }
   rt::sassign(s, rt::copy(rt::sv(whole), 1, 20));
-  if (rt::as<u8>(s) != 0 && (rt::cmp(rt::sv(s), rt::sv(s0)) != 0 || (nu && rt::cmp(rt::sv(whole), rt::sv(uVPA2::FullName(uVPAData::c.lock & uVPAData::LockLo))) != 0))) {
+  if ((rt::as<u8>(s) != 0 || clear) && (rt::cmp(rt::sv(s), rt::sv(s0)) != 0 || (nu && rt::cmp(rt::sv(whole), rt::sv(uVPA2::FullName(uVPAData::c.lock & uVPAData::LockLo))) != 0))) {
     if (nu) {
       uNuGame::SetShipName(uVPAData::c.lock & uVPAData::LockLo, whole);
     }
@@ -1642,6 +1643,22 @@ void SetMission() {
       }
       {
         auto& w4 = (*rt::nn(uVPAData::v.lship));
+        uVPAData::SRec want = w4;                          // 1.0.51: not at a ship that nobody sees
+        want.mission = mis;
+        want.intr_ship = md1 ? uScreen::v.MenuData : 0;
+        want.tow_ship = md2 ? uScreen::v.MenuData2 : 0;
+        if (const i16 t = uMessages::AssumedTarget(want); t != 0) {
+          uScreen::Clear(uScreen::MX0, 328, uScreen::SRX, 479);
+          uptcgraph::SetColor(uptcgraph::LightRed);
+          uptcgraph::OutTextXY(uScreen::MX0, 344, rt::cat(rt::lit("Ship "), rt::sv(uStrF::NStr0(t)), rt::lit(" is NOT IN SIGHT:")));
+          uptcgraph::OutTextXY(uScreen::MX0, 354, rt::PStr<255>(rt::lit("only assumed to be there.")));
+          uptcgraph::OutTextXY(uScreen::MX0, 364, rt::cat(mis == 7 ? rt::lit("Tow") : rt::lit("Intercept"), rt::lit(" not possible")));
+          do {
+            uScreen::ArrowBlink(uScreen::SRX + 1 - 16, 362);
+          } while (!uKeyboard::KeyPressed());
+          uKeyboard::ReadKey();
+          break;
+        }
         if ((mis != w4.mission || (md1 && w4.intr_ship != uScreen::v.MenuData)) || (md2 && w4.tow_ship != uScreen::v.MenuData2)) {
           w4.mission = mis;
           w4.intr_ship = uAuxF::IIF(md1, uScreen::v.MenuData, 0);
@@ -1950,9 +1967,12 @@ void ChgSupplies(i32 amt) {
     auto& w9 = (*rt::nn(uVPAData::v.lplan));
     w9.supplies += amt;
     uVPAData::ChangeData(uVPAData::Pl, uVPAData::c.lock & uVPAData::LockLo);
-    uScreen::Clear(uScreen::MX0 + uScreen::PVal, 256, uScreen::MX0 + uScreen::P1 - 1, 263);
+    uScreen::Clear(uScreen::MX0 + uScreen::PVal, 256, uScreen::MX0 + uScreen::P1 - 9, 263);
     uptcgraph::SetColor(uScreen::c.cPInfo);
     uptcgraph::OutTextXY(uScreen::MX0 + uScreen::PVal, 256, rt::PStr<255>(rt::sv(uStrF::NStr0(w9.supplies))));
+    uScreen::Clear(uScreen::MX0 + uScreen::PVal, 264, uScreen::MX0 + uScreen::P1 - 1, 271);
+    uptcgraph::OutTextXY(uScreen::MX0 + uScreen::PVal, 264, rt::PStr<255>(rt::sv(uStrF::NStr0(w9.funds))));
+    uVPA4::WriteMcSup();
   }
 }
 
@@ -1964,6 +1984,7 @@ void ChgFunds(i32 amt) {
     uScreen::Clear(uScreen::MX0 + uScreen::PVal, 264, uScreen::MX0 + uScreen::P1 - 1, 271);
     uptcgraph::SetColor(uScreen::c.cPInfo);
     uptcgraph::OutTextXY(uScreen::MX0 + uScreen::PVal, 264, rt::PStr<255>(rt::sv(uStrF::NStr0(w10.funds))));
+    uVPA4::WriteMcSup();
   }
 }
 

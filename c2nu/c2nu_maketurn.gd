@@ -614,6 +614,8 @@ func mkt_pack_ship(parsed_reply: Variant, s: Dictionary) -> String:
 	var own := mkt_own_name(parsed_reply, id)
 	if own != "" and own.substr(0, 20).strip_edges(false, true) == S(s["name"]).strip_edges(false, true):
 		name = own
+	if S(name).strip_edges() == "":                      # 1.0.52: no name (ShipNames = Clear)
+		name = ""
 
 	# Mission: undo remapping
 	# Adddition for new VPA V3.81 client (30th Anniversary)

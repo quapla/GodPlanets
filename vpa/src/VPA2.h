@@ -51,6 +51,9 @@ void InitObjList();
 void ObjList();
 rt::PStr<255> FullName(const uVPAData::SRec& r, i16 id);
 rt::PStr<255> FullName(i16 id);
+Bool HiddenName(const rt::PStr<255>& name);               // 1.0.52
+rt::PStr<255> HullTitle(i16 hull);
+rt::PStr<255> ListName(const uVPAData::SRec& h, i16 id);
 i16 CheckClone(i16 baseId);
 u16 ShipNumXY(uVPAData::SRec* h, i16 x, i16 y);
 void GetObjectCoord(i16 obj, i16& lx, i16& ly);

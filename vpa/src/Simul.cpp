@@ -271,6 +271,9 @@ rt::PStr<255> ShipName(uVPAData::SRec* s) {
   while (!rt::empty(n) && n[n.len] == ' ') {
     rt::del(n, n.len, 1);
   }
+  if (s != nullptr && uVPA2::HiddenName(rt::PStr<255>(rt::sv(n))) && s->hull >= 1 && s->hull <= uVPAData::NUM_HULLS) {      // 1.0.52
+    return uVPA2::HullTitle(s->hull);
+  }
   rt::sassign(ShipName_r, rt::sv(n));
   return ShipName_r;
 }
@@ -2987,7 +2990,7 @@ struct ApplyOrders_F {
           rt::nn(d)->tow_ship = rt::nn(b)->tow_ship;
           rt::nn(d)->intr_ship = rt::nn(b)->intr_ship;
         }
-        if (rt::nn(b)->mission == 8 && ((rt::nn(b)->intr_ship < 1 || rt::nn(b)->intr_ship > uVPAData::NUM_SHIPS) || rt::nn(d0)->ship[rt::nn(b)->intr_ship] == nullptr)) {
+        if (rt::nn(b)->mission == 8 && ((rt::nn(b)->intr_ship < 1 || rt::nn(b)->intr_ship > uVPAData::NUM_SHIPS) || rt::nn(d0)->ship[rt::nn(b)->intr_ship] == nullptr || uMessages::AssumedShip(*rt::nn(rt::nn(d0)->ship[rt::nn(b)->intr_ship])))) {
           if (rt::nn(b)->intr_ship >= 1 && rt::nn(b)->intr_ship <= uVPAData::NUM_SHIPS && rt::nn(b0)->ship[rt::nn(b)->intr_ship] != nullptr) {
             rt::nn(d)->wx = rt::nn(rt::nn(b0)->ship[rt::nn(b)->intr_ship])->x - rt::nn(d)->x;
             rt::nn(d)->wy = rt::nn(rt::nn(b0)->ship[rt::nn(b)->intr_ship])->y - rt::nn(d)->y;
@@ -3256,9 +3259,34 @@ void SimLeaveNow() {
   uSimul::SaveSim();
 }
 
+// 1.0.52: what has been taken over is no plan any more: cargo is added, a second time it would be loaded twice.  Kept with the turn
+static Bool PlanTaken = false;
+static void NoPlan(i16 plan, i16 ship) {
+  uVPAData::TurnData* S = uSimul::pv.PV.S;
+  uVPAData::TurnData* E = uSimul::pv.PV.E;
+  if (S == nullptr || E == nullptr) {
+    return;
+  }
+  if (ship > 0 && S->ship[ship] != nullptr && E->ship[ship] != nullptr) {
+    *S->ship[ship] = *E->ship[ship];
+  } else if (plan > 0 && S->planet[plan] != nullptr && E->planet[plan] != nullptr) {
+    *S->planet[plan] = *E->planet[plan];
+    if (S->base[plan] != nullptr && E->base[plan] != nullptr) {
+      *S->base[plan] = *E->base[plan];
+    }
+  }
+  PlanTaken = true;
+}
+
 // SaveAll: the plan follows the final orders of the real turn
 void SimSaveNow() {
   uSimul::TGlob g;
+  if (PlanTaken && uSimul::pv.PVHave) {
+    rt::Arr<uSimul::TSimT,1,1> last;
+    last[1] = uSimul::pv.PV;
+    uSimul::SaveDB(uSimul::pv.SimT0 - 1, 1, 0, rt::open(last));
+    PlanTaken = false;
+  }
   if ((uVPAData::v.SimActive || uSimul::pv.SimN < 1) || (uSimul::pv.RealData == nullptr && uVPAData::c.TEnd == nullptr)) {
     return;
   }
@@ -3543,6 +3571,97 @@ std::vector<std::string> PlanNote(i16 plan, i16 ship, int width) {
     say("Spent:", {std::to_string(spent) + (uVPAData::v.Addon.NUNS ? " MC" : " MC/Sup")});
   }
   return out;
+}
+
+rt::PStr<255> PlanText(i16 plan, i16 ship);
+// 1.0.52: the last simulation has orders for this ship or planet that are not given yet and can still be carried out
+static Bool TodayOpen(i16 plan, i16 ship, Bool doit) {
+  if (uVPAData::v.SimActive || uVPAData::v.turn != uVPAData::c.today || !uSimul::pv.PVHave || uSimul::pv.PV.S == nullptr || uSimul::pv.PV.E == nullptr || uVPAData::c.TEnd == nullptr || uVPAData::c.TEnd->data == nullptr) {
+    return false;
+  }
+  uVPAData::TurnData* S = uSimul::pv.PV.S;
+  uVPAData::TurnData* E = uSimul::pv.PV.E;
+  uVPAData::TurnData* now = uVPAData::c.TEnd->data;
+  if (ship > 0) {
+    if (ship > uVPAData::NUM_SHIPS || now->ship[ship] == nullptr || now->ship[ship]->owner != uVPAData::v.player || now->ship[ship]->when != uVPAData::c.today || S->ship[ship] == nullptr || E->ship[ship] == nullptr || !uSimul::ShipOrdersDiffer(S->ship[ship], E->ship[ship])) {
+      return false;
+    }
+  } else if (plan < 1 || plan > uVPAData::NUM_PLANETS || now->planet[plan] == nullptr || now->planet[plan]->owner != uVPAData::v.player || now->planet[plan]->when != uVPAData::c.today || S->planet[plan] == nullptr || E->planet[plan] == nullptr || !uSimul::PlanOrdersDiffer(S->planet[plan], E->planet[plan], S->base[plan], E->base[plan])) {
+    return false;
+  }
+  uVPAData::TurnData* t = doit ? now : uSimul::CopyTD(now);
+  const auto lines = uSimul::pv.SimLogN;
+  const auto ships = uSimul::pv.SimTookS;
+  const auto plans = uSimul::pv.SimTookP;
+  rt::new_(uSimul::pv.SelS);
+  rt::new_(uSimul::pv.SelP);
+  rt::fill(uSimul::pv.SelS, (int)sizeof(uSimul::TBoolS), (int)0);
+  rt::fill(uSimul::pv.SelP, (int)sizeof(uSimul::TBoolP), (int)0);
+  if (ship > 0) {
+    (*rt::nn(uSimul::pv.SelS))[ship] = uAuxF::Yes;
+  } else {
+    (*rt::nn(uSimul::pv.SelP))[plan] = uAuxF::Yes;
+  }
+  uSimul::pv.UseSel = uAuxF::Yes;
+  uSimul::pv.Takeover = doit;
+  uSimul::ApplyOrders(S, E, t, uVPAData::c.today);
+  uSimul::pv.Takeover = uAuxF::No;
+  uSimul::pv.UseSel = uAuxF::No;
+  rt::freemem((void*)uSimul::pv.SelS);
+  rt::freemem((void*)uSimul::pv.SelP);
+  uSimul::pv.SelS = nullptr;
+  uSimul::pv.SelP = nullptr;
+  uSimul::pv.SimLogN = lines;
+  uSimul::pv.SimTookS = ships;
+  uSimul::pv.SimTookP = plans;
+  if (doit) {
+    NoPlan(plan, ship);
+    uSimul::pv.SimDirty = 1;
+    return true;
+  }
+  const Bool open = ship > 0 ? uSimul::ShipOrdersDiffer(now->ship[ship], t->ship[ship]) : uSimul::PlanOrdersDiffer(now->planet[plan], t->planet[plan], now->base[plan], t->base[plan]);
+  uSimul::FreeTD(t);
+  return open;
+}
+
+// these orders in lines of this width; empty = nothing to take over
+std::vector<std::string> PlanToday(i16 plan, i16 ship, int width) {
+  std::vector<std::string> out;
+  if (!TodayOpen(plan, ship, false)) {
+    return out;
+  }
+  const rt::PStr<255> p = uSimul::PlanText(plan, ship);
+  std::string t((const char*)p.s, p.len);
+  while (!t.empty()) {
+    size_t n = t.size();
+    if ((int)n > width) {
+      n = t.rfind(' ', (size_t)width);
+      n = n == std::string::npos || n == 0 ? (size_t)width : n;
+    }
+    out.push_back(t.substr(0, n));
+    t.erase(0, n < t.size() && t[n] == ' ' ? n + 1 : n);
+  }
+  return out;
+}
+
+Bool PlanTake(i16 plan, i16 ship) {
+  return TodayOpen(plan, ship, false) && TodayOpen(plan, ship, true);
+}
+
+// where the plan sends this ship, for the map.  Only the waypoint counts here: the line is drawn twice to take it away
+Bool PlanTarget(i16 ship, i16& x, i16& y) {
+  if (uVPAData::v.SimActive || uVPAData::v.turn != uVPAData::c.today || !uSimul::pv.PVHave || ship < 1 || ship > uVPAData::NUM_SHIPS || uSimul::pv.PV.S == nullptr || uSimul::pv.PV.E == nullptr) {
+    return false;
+  }
+  const uVPAData::SRec* a = uSimul::pv.PV.S->ship[ship];
+  const uVPAData::SRec* b = uSimul::pv.PV.E->ship[ship];
+  const uVPAData::SRec* h = uVPAData::c.TEnd->data->ship[ship];
+  if (a == nullptr || b == nullptr || h == nullptr || h->owner != uVPAData::v.player || h->when != uVPAData::c.today || (a->x + a->wx == b->x + b->wx && a->y + a->wy == b->y + b->wy)) {
+    return false;
+  }
+  x = b->x + b->wx;
+  y = b->y + b->wy;
+  return (x != h->x || y != h->y) && (x != h->x + h->wx || y != h->y + h->wy);
 }
 
 template<class T> static std::string Plain(const T& a) {
@@ -3978,6 +4097,12 @@ void DoTakeover(Bool all) {
       uSimul::pv.UseSel = uAuxF::Yes;
       uSimul::pv.Takeover = uAuxF::Yes;
       uSimul::ApplyOrders(a, b, rt::nn(uVPAData::c.TEnd)->data, uVPAData::c.today);
+      for (i16 i = 1; part == 1 && i <= uSimul::pv.NRows; i++) {
+        const uSimul::TRow& r = (*rt::nn(uSimul::pv.Rows))[i];
+        if (r.part == part && r.orders && (r.sel || all)) {
+          NoPlan(r.kind == 2 ? r.id : 0, r.kind == 1 ? r.id : 0);
+        }
+      }
       uSimul::pv.Takeover = uAuxF::No;
       uSimul::pv.UseSel = uAuxF::No;
     }

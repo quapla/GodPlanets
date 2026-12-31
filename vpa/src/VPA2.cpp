@@ -2544,6 +2544,13 @@ struct DrawPath_F {
         uScreen::Abs2Scr(px2, py2, sx2, sy2);
         uVPA2::DrawWLine(sx1, sy1, sx2, sy2, uAuxF::Yes);
       }
+      if (i16 qx, qy; uVPAData::c.ltype == uVPAData::LockS && uSimul::PlanTarget(uVPAData::c.lock & uVPAData::LockLo, qx, qy)) {      // 1.0.52
+        uptcgraph::SetLineStyle(uptcgraph::SolidLn, 0, uptcgraph::NormWidth);
+        uptcgraph::SetColor(uptcgraph::LightCyan);
+        uScreen::Abs2Scr(x, y, sx1, sy1);
+        uScreen::Abs2Scr(qx, qy, sx2, sy2);
+        uVPA2::DrawWLine(sx1, sy1, sx2, sy2, uAuxF::Yes);
+      }
     } while (!true);
     // finally
     uptcgraph::SetViewPort(vp.x1, vp.y1, vp.x2, vp.y2, vp.Clip);
@@ -3183,7 +3190,11 @@ void SecCompute() {
   // climate are none; ours is the one with the most colonists (at 50 degrees)
   for (rt::Up f44(i, 1, uVPACC::NUM_PLANETS); f44.go; f44.next()) {
     if (cand[i] && rt::nn(rt::nn(uVPAData::v.TTurn)->data)->planet[i] != nullptr && rt::nn(rt::nn(rt::nn(uVPAData::v.TTurn)->data)->planet[i])->climate >= 0 && rt::nn(rt::nn(rt::nn(uVPAData::v.TTurn)->data)->planet[i])->climate != 50) {
-      cand[i] = uAuxF::No;
+      // 1.0.52: the Crystals start on a hot homeworld
+      const i16 ow = uVPAData::v.TTurn->data->planet[i]->owner;
+      if (!(ow >= 1 && ow <= 11 && uVPAData::c.Race[ow] == 7 && uVPAData::v.TTurn->data->planet[i]->climate == 0)) {      // 0 = 100 degrees
+        cand[i] = uAuxF::No;
+      }
     }
   }
   own = 0;
@@ -3241,6 +3252,32 @@ void SecCompute() {
   uVPA2::pv.SecRMax = uVPA2::pv.SecRMax + 40.0;
   step = rt::fdiv(6.283185307179586, (double)uVPA2::pv.SecN);
   uVPA2::pv.SecHW[0] = own;
+  // 1.0.52: homeworlds that are certain: ours, those set by hand, and candidates where many enemy colonists were seen
+  auto many = [&](i16 p) {
+    const auto* q = uVPAData::v.TTurn->data->planet[p];
+    return q != nullptr && q->owner >= 1 && q->owner != uVPAData::v.player && q->colonists >= 10000;      // clans
+  };
+  auto slice = [&](i16 p) {      // the slice a planet lies in, 0 ours
+    const double w = uVPA2::SecAT2((double)uVPAData::v.TTurn->data->xyplan[p][2] - uVPA2::pv.SecCY, (double)uVPAData::v.TTurn->data->xyplan[p][1] - uVPA2::pv.SecCX) - uVPA2::pv.SecA0;
+    return (i16)(((i32)std::floor(w / step + 0.5) % uVPA2::pv.SecN + uVPA2::pv.SecN) % uVPA2::pv.SecN);
+  };
+  i16 sure[31] = {0};
+  sure[0] = own;
+  for (i = 1; i <= uVPACC::NUM_PLANETS; i++) {
+    if (ok[i] && cand[i] && i != own && many(i)) {
+      const i16 q = slice(i);
+      if (q > 0 && sure[q] == 0) {
+        sure[q] = i;
+      }
+    }
+  }
+  for (k = 1; k <= uVPA2::pv.SecN - 1; k++) {
+    if (uVPA2::pv.SecSet[k] > 0 && uVPA2::pv.SecSet[k] <= uVPACC::NUM_PLANETS) {
+      sure[k] = uVPA2::pv.SecSet[k];
+    }
+  }
+  // neighbours lie about as far apart as places on the ring, a little less (440 to 475 ly in a game for 11; not known for small games)
+  const double gap = 0.95 * 2.0 * uVPA2::pv.SecR0 * rt::sin_(step / 2.0);
   for (rt::Up f48(k, 1, uVPA2::pv.SecN - 1); f48.go; f48.next()) {
     ak = uVPA2::pv.SecA0 + (double)k * step;
     best = 0;
@@ -3261,6 +3298,17 @@ void SecCompute() {
         // hundred ly nearer or farther; the angle counts most
         if (rt::fabs_(r - uVPA2::pv.SecR0) <= uVPA2::MaxR(uVPA2::pv.SecR0 * 0.4, 180.0) && rt::fabs_(a) <= step * 0.45) {
           da = rt::fdiv(rt::fabs_(a), step) * 2.0 + rt::fdiv(rt::fabs_(r - uVPA2::pv.SecR0), uVPA2::MaxR(uVPA2::pv.SecR0 * 0.4, 180.0));
+          for (i16 side = -1; side <= 1 && uVPA2::pv.SecN >= 9 && !sphere; side += 2) {
+            const i16 nb = sure[(k + side + uVPA2::pv.SecN) % uVPA2::pv.SecN];
+            if (nb > 0 && nb != i) {
+              const double nx = (double)uVPAData::v.TTurn->data->xyplan[i][1] - uVPAData::v.TTurn->data->xyplan[nb][1];
+              const double ny = (double)uVPAData::v.TTurn->data->xyplan[i][2] - uVPAData::v.TTurn->data->xyplan[nb][2];
+              da += rt::fdiv(rt::fabs_(rt::sqrt_(nx * nx + ny * ny) - gap), gap) * 2.0;
+            }
+          }
+          if (sure[k] == i) {
+            da -= 1000.0;
+          }
           if (da < db) {
             db = da;
             best = i;
@@ -6090,6 +6138,7 @@ void NamePut(i16 id, i16 xx, i16 yy, const rt::PStr<255>& nm) {
 
 void DrawMap(Bool clr) {
   ++MapSerial;
+  uMessages::SkullMarks();                                 // 1.0.51
   uMouse::LockScreen();
   uVPA2::DrawMap0(clr);
   if (uVPAData::v.SimActive && uVPAData::v.SimDrawHook != nullptr) {
@@ -6373,9 +6422,6 @@ void DrawMap0(Bool clr) {
         uVPA2::DashDotWCircle(xx, yy, rr);
         if (uScreen::c.ratioN >= uScreen::PNRatio && uScreen::Abs2Scr(g.x, g.y, xx, yy)) {
           rt::sassign(s, rt::cat(rt::lit("mines? "), rt::sv(uStrF::NStr0(g.r)), rt::lit("+ ly")));
-          if (g.turn < uVPAData::v.turn) {
-            rt::sassign(s, rt::cat(rt::sv(s), rt::lit(" T"), rt::sv(uStrF::NStr0(g.turn))));
-          }
           uptcgraph::SetTextStyle(uptcgraph::SmallFont, uptcgraph::HorizDir, 4);
           uptcgraph::SetTextJustify(uptcgraph::CenterText, uptcgraph::TopText);
           uptcgraph::OutTextXY(xx, yy + rr + 3, rt::PStr<255>(rt::sv(s)));
@@ -7454,6 +7500,9 @@ void InitObjList() {
       for (rt::Up f136(i, 1, w66.nmark); f136.go; f136.next()) {
         {
           auto& w67 = (*rt::nn(w66.mark))[i];
+          if (uMessages::MarkRepeated(i)) {
+            continue;
+          }
           if ((w67.mtype != uVPAData::mrkNone && w67.x == uScreen::v.lx && w67.y == uScreen::v.ly) || (rt::in(w67.mtype, {{uVPAData::mrkLine,uVPAData::mrkLine}, {uVPAData::mrkDLine,uVPAData::mrkDLine}}) && w67.x + w67.dx == uScreen::v.lx && w67.y + w67.dy == uScreen::v.ly)) {
             if (uVPAData::c.lock == (i | uVPAData::LockA)) {
               uVPA2::v.ObjL0 = uVPA2::v.ObjN / 10;
@@ -7633,6 +7682,9 @@ i16 GoToMarkXY(uVPAData::MapMark& a, i16 x, i16 y, i16 k) {
     for (rt::Up f143(i, 1, w72.nmark); f143.go; f143.next()) {
       {
         auto& w73 = (*rt::nn(w72.mark))[i];
+        if (uMessages::MarkRepeated(i)) {
+          continue;
+        }
         if ((w73.mtype != uVPAData::mrkNone && w73.x == uScreen::v.lx && w73.y == uScreen::v.ly) || (rt::in(w73.mtype, {{uVPAData::mrkLine,uVPAData::mrkLine}, {uVPAData::mrkDLine,uVPAData::mrkDLine}}) && w73.x + w73.dx == uScreen::v.lx && w73.y + w73.dy == uScreen::v.ly)) {
           a = (*rt::nn(w72.mark))[i];
           --k;
@@ -7673,6 +7725,24 @@ rt::PStr<255> FullName(const uVPAData::SRec& r, i16 id) {
     }
   }
   return s;
+}
+
+// 1.0.52: a name that tells nothing: empty, "Serial #...", or the text of ShipNames.  Lists show the hull instead
+Bool HiddenName(const rt::PStr<255>& name) {
+  rt::PStr<255> s(name);
+  while (s.len > 0 && (s[s.len] == ' ' || (u8)s[s.len] == 0)) {
+    s.len--;
+  }
+  return s.len == 0 || rt::pos(rt::lit("Serial #"), rt::sv(s)) == 1 || (uExtFeat::NamesMode() == 3 && rt::cmp(rt::sv(rt::copy(rt::sv(s), 1, 20)), rt::sv(rt::copy(rt::sv(uExtFeat::c.ShipNames), 1, 20))) == 0);
+}
+
+rt::PStr<255> HullTitle(i16 hull) {
+  return rt::PStr<255>(uVPAData::v.HullName30[hull].len > 0 ? rt::sv(uVPAData::v.HullName30[hull]) : rt::sv(uVPAData::v.Hulls[hull].name));
+}
+
+rt::PStr<255> ListName(const uVPAData::SRec& h, i16 id) {
+  const rt::PStr<255> s = FullName(h, id);
+  return h.hull >= 1 && h.hull <= uVPAData::NUM_HULLS && HiddenName(s) ? HullTitle(h.hull) : s;
 }
 
 rt::PStr<255> FullName(i16 id) {
@@ -7755,6 +7825,29 @@ struct ObjList_F {
       out(uScreen::MX0, y + 8 + i * 8, uptcgraph::Yellow, i == room - 1 && i + 1 < (int)a.size() ? std::string("...") : a[i]);
     }
   }
+  // 1.0.52: the turn itself: what the last simulation planned here and is not given yet
+  void ShowToday() {
+    const i16 id = uVPAData::c.lock & uVPAData::LockLo;
+    const std::vector<std::string> a = uSimul::PlanToday(uVPAData::c.ltype == uVPAData::LockP ? id : 0, uVPAData::c.ltype == uVPAData::LockS ? id : 0, (uScreen::SRX + 1 - uScreen::MX0) / 8);
+    if (a.empty()) {
+      return;
+    }
+    auto out = [](i16 x, i16 y, u8 col, const std::string& s) {
+      uptcgraph::SetColor(col);
+      uptcgraph::OutTextXY(x, y, rt::PStr<255>(rt::SV(s.data(), (i32)s.size())));
+    };
+    i16 y = l == 378 ? l : l + 6;
+    const int room = (464 - y) / 8 - 1;
+    if (room < 1) {
+      y = 465;
+    }
+    out(uScreen::MX0, y, uptcgraph::LightCyan, "SIMULATED");
+    out(uScreen::MX0 + 88, y, uptcgraph::White, "Alt-Y");
+    out(uScreen::MX0 + 136, y, uScreen::c.cSInfo, "take over");
+    for (int i = 0; i < (int)a.size() && i < room; i++) {
+      out(uScreen::MX0, y + 8 + i * 8, uptcgraph::LightCyan, i == room - 1 && i + 1 < (int)a.size() ? std::string("...") : a[i]);
+    }
+  }
   void run() {
     if (uVPAData::c.distlock != 0 && uVPAData::c.dll < 400) {
       return;
@@ -7804,7 +7897,7 @@ struct ObjList_F {
             auto& w75 = (*rt::nn(h));
             if (w75.hull != -1) {
               if (w75.owner == uVPAData::v.player) {
-                uptcgraph::OutTextXY(uScreen::MX0 + 24, l, rt::copy(rt::sv(uVPA2::FullName(n & uVPAData::LockLo)), 1, 29));
+                uptcgraph::OutTextXY(uScreen::MX0 + 24, l, rt::copy(rt::sv(uVPA2::ListName(w75, n & uVPAData::LockLo)), 1, 29));
               } else {
                 if (uMessages::AssumedShip(w75)) {         // 1.0.30: not in sight, but it won its last fight here
                   uptcgraph::SetColor(uptcgraph::Yellow);
@@ -7870,7 +7963,7 @@ struct ObjList_F {
           Highlight();
         }
         uptcgraph::SetColor(uptcgraph::LightGray);
-        uptcgraph::OutTextXY(uScreen::MX0 + 24 + 16, l, rt::PStr<255>(rt::lit("marker")));
+        uptcgraph::OutTextXY(uScreen::MX0 + 24 + 16, l, rt::PStr<255>(rt::sv(uMessages::MarkWord(n & uVPAData::LockLo))));
         uVPA2::DrawMark(uScreen::MX0 + 24 + 4, l + 4 + uVPA2::MarkOffsetY(a.mtype), a.color, a.mtype);
       }
       rt::str(rt::fi(k, 2), s);
@@ -7935,6 +8028,8 @@ struct ObjList_F {
     }
     if (uVPAData::v.SimActive && uVPAData::c.distlock == 0) {
       ShowPlan();
+    } else if (uVPAData::c.distlock == 0) {
+      ShowToday();
     }
   }
 };
@@ -8109,6 +8204,12 @@ static void RobbedLines(const uVPAData::SRec& s, i16 number) {
   const Bool empty = r.noFuel || load == 0;
   const Bool tubes = hu.launchers > 0 && s.launchers != 0, bays = hu.bays > 0 && s.bays != 0, sure = r.noFuel && r.noCargo;
   if (!r.is && !empty) {
+    if (const i16 k = uMessages::RobFailedAt(number); k > 0) {       // 1.0.51
+      uScreen::Clear(uScreen::MX0, 176, uScreen::SRX, 183);
+      uptcgraph::SetColor(uptcgraph::LightRed);
+      uptcgraph::OutTextXY(uScreen::MX0, 176, rt::cat(rt::lit("NOT ROBBED: ship "), rt::sv(uStrF::NStr0(k)), rt::lit(" failed")));
+      uptcgraph::SetColor(uScreen::c.cSInfo);
+    }
     return;
   }
   rt::PStr<255> a, b;
@@ -8633,6 +8734,30 @@ void ShipInfo() {
         const Bool low = w82.mission % 900 > 15 || !rt::empty(uSimul::SimTowNote(number, tc));
         uptcgraph::SetColor(hc);
         uptcgraph::OutTextXY(uScreen::MX0, low ? 248 : 208, rt::copy(rt::sv(ht), 1, low ? 18 : 30));
+      }
+      {                                                    // 1.0.51: Rob Ship: below Enemy and above the mission, where it is free
+        u8 tc = 0;
+        const Bool low = ht.len > 0 || uMessages::DecloakedBy(number).len > 0 || w82.mission % 900 > 15 || !rt::empty(uSimul::SimTowNote(number, tc));
+        const Bool drop = (w82.CN | w82.CT | w82.CD | w82.CM | w82.CC | w82.CS) != 0 || (w82.mission >= 900 && w82.tow_ship != 0);      // row 344 is theirs
+        std::vector<i16> rows;
+        if (!low) {
+          rows.push_back(208);
+        }
+        if (!drop) {
+          rows.push_back(344);
+        }
+        if (rows.empty()) {
+          rows.push_back(120);
+        }
+        const auto rr = uMessages::RobResult(number, rows.size());
+        for (size_t i = 0; i < rr.size() && i < rows.size(); i++) {
+          const Bool bad = rr[i][0] == '!';
+          if (rows[i] != 208) {
+            uScreen::Clear(uScreen::MX0, rows[i], uScreen::SRX, rows[i] + 7);
+          }
+          uptcgraph::SetColor(bad ? uptcgraph::LightRed : uptcgraph::LightGreen);
+          uptcgraph::OutTextXY(uScreen::MX0, rows[i], rt::PStr<255>(rt::SV(rr[i].data() + bad, (i32)rr[i].size() - bad)));
+        }
       }
       uptcgraph::SetColor(uScreen::c.cSInfo);
     }
@@ -9866,6 +9991,23 @@ void MarkInfo() {
     uptcgraph::SetColor(a.color);
     uptcgraph::OutTextXY(uScreen::MX0, 116, rt::PStr<255>(rt::sv(uVPAData::GetMarkText(number))));
     uptcgraph::SetColor(uptcgraph::LightGray);
+    if (a.bind >= 0) {                                      // 1.0.51: what the messages say; an own text stands above it
+      i16 y = a.text != 0 ? 184 : 116;
+      const size_t wide = (size_t)((uScreen::SRX + 1 - uScreen::MX0) / 8);
+      for (std::string t : uMessages::MarkSays(number)) {
+        while (!t.empty() && y < 340) {
+          size_t n = t.size();
+          if (n > wide) {
+            n = t.rfind(' ', wide);
+            n = n == std::string::npos || n == 0 ? wide : n;
+          }
+          uptcgraph::OutTextXY(uScreen::MX0, y, rt::PStr<255>(rt::SV(t.data(), (i32)n)));
+          t.erase(0, n < t.size() && t[n] == ' ' ? n + 1 : n);
+          y += 10;
+        }
+        y += 4;
+      }
+    }
     if (a.text != 0) {
       uptcgraph::OutTextXY(uScreen::MX0, 136, rt::PStr<255>(rt::lit("Alignment:")));
       uVPA2::DrawMark(uScreen::MX0 + 40 - 1, 160 + uVPA2::MarkOffsetY(a.mtype), a.color, a.mtype);
@@ -11596,6 +11738,26 @@ void Main() {
       // ~s
       case 7936: {
         return;
+        break;
+      }
+      // 1.0.52, ~y: the orders of the last simulation for this ship or planet
+      case 5376: {
+        const i16 id = uVPAData::c.lock & uVPAData::LockLo;
+        const Bool ship = uVPAData::c.ltype == uVPAData::LockS;
+        if (uVPAData::c.RWMode && (ship || uVPAData::c.ltype == uVPAData::LockP) && !uSimul::PlanToday(ship ? 0 : id, ship ? id : 0, 28).empty()) {
+          uVPA2::DrawPath();
+          uSimul::PlanTake(ship ? 0 : id, ship ? id : 0);
+          uVPA2::DrawPath();
+          if (uScreen::c.showT) {
+            uVPA2::DrawMap(uAuxF::Yes);
+          }
+          if (ship) {
+            uVPA2::ShipInfo();
+          } else {
+            uVPA4::PlanetInfo();
+          }
+          uVPA2::ObjList();
+        }
         break;
       }
       // 4.1.61: the compare page again

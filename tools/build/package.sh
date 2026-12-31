@@ -9,6 +9,7 @@ set -e; O=${1:-/opt/godplanets/build/dist}; G=$(cd "$(dirname "$0")/../.." && pw
 python3 tools/readme.py --check || exit 1		# 1.0.50: "1st start" and "History" must be of this version
 python3 tools/help.py --check || exit 1
 K=$(sed -n 's/^config\/core_version="\(.*\)"/\1/p' project.godot)      # version of the library: raise it when its sources change
+N=$(find vpa/src core -name "*.cpp" -newer bin/libgodplanet.windows.x86_64.dll -o -name "*.h" -path "*/core/*" -newer bin/libgodplanet.windows.x86_64.dll | head -1); [ -z "$N" ] || { echo "$N is newer than the Windows library: run ext.sh windows first"; exit 1; }
 [ "$K" = "$V" ] || git diff --quiet v$K -- vpa/src core compatibility tools/build/vpa.sh tools/build/ext.sh || { echo "library changed since v$K: set config/core_version to $V"; exit 1; }
 godot --headless --path . --export-release "Windows Desktop" $T/GodPlanets.exe >$T/log 2>&1 || { cat $T/log; exit 1; }
 R=$T/r/GodPlanets; P=$T/p/GodPlanets; mkdir -p $R $P/vpa64 $P/licenses

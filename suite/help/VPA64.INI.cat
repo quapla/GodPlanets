@@ -563,6 +563,26 @@ en:        Notes on planets and ships (Ctrl-N): On asks “Save? Y/N” when lea
 effect.de: Schützt vor versehentlich gelöschten Notizen.
 effect.en: Protects against accidentally cleared notes.
 
+== Interface/VcrResultFirst
+type:      onoff
+default:   Off
+short.de:  Kampfaufzeichnung: gleich das Ergebnis zeigen
+short.en:  Combat recording: show the result at once
+de:        An zeigt im VCR sofort das letzte Bild des Kampfes. Die Leertaste spielt den Kampf von vorn ab, jede andere Taste geht zurück. Aus spielt jeden Kampf ab.
+en:        On shows the last picture of the fight at once in the VCR. Space plays the fight from the start, any other key goes back. Off plays every fight.
+effect.de: Spart Zeit bei vielen Kämpfen.
+effect.en: Saves time with many fights.
+
+== Interface/ShipNames
+type:      text
+default:   Own
+short.de:  Eigene Schiffsnamen verbergen
+short.en:  Hide the names of own ships
+de:        Own = nichts ändern. Clear = kein Name. Random = Zufallsname („Serial #…“). Jeder andere Text wird der Name aller Schiffe, bei planets.nu bis 30 Zeichen, sonst 20. Betroffen sind nur eigene Schiffe, die noch wie ihr Rumpf heißen; Namen, die du selbst vergeben hast, bleiben.
+en:        Own = change nothing. Clear = no name. Random = a random name ("Serial #..."). Any other text becomes the name of all ships, up to 30 letters at planets.nu, else 20. Only own ships that are still called like their hull; names given by you stay.
+effect.de: Gegner lesen aus den Meldungen von Explosionen nicht mehr, was sie zerstört haben. In deinen Listen steht statt des Namens der Rumpf.
+effect.en: Enemies no longer read from the message of an explosion what they have destroyed. Your lists show the hull instead of the name.
+
 # ---------------------------------------------------------------------------
 @group Punktwertung | Scoring
 # ---------------------------------------------------------------------------

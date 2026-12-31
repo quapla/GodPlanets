@@ -54,6 +54,9 @@ struct C_ {
   rt::Arr<Bool,0,1> NuDisrupt = {{uAuxF::No, uAuxF::No}};
   rt::Arr<i16,0,1> NuShMax = {{100, 100}};
   rt::Arr<i16,0,1> PvcrSimPlayer = {{0, 0}};
+  Bool ResultFirst = uAuxF::No;                            // 1.0.51: VcrResultFirst in VPA64.INI
+  Bool AtOnce = uAuxF::No;                                 // this fight without waits and keys, to its last picture
+  u16 EndKey = 0;                                          // the key that left the last picture
 };
 #pragma pack(pop)
 extern C_ c;

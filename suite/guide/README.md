@@ -526,12 +526,79 @@ The ZIP backups in `<game>\ARCH` are complete, i.e. including `c2nu.ini` or
 
 Newest first. From V1.0.0 on GodPlanets has its own versions; below them follows the history of VPA64, 4.1.85 to 4.0.0.
 
+### GodPlanets V1.0.53
+
+- **Reply to all:** if the last message of a player went to all, your answer goes to all too (`Alt+D`, `Enter`, `Enter`).
+  On the right it says `To: ALL players`; `Tab` changes between all and only this player. In `F3` the key `R` then asks `Reply to all players?`.
+- **New message to all:** `A` in the message window of a player, in `F3` as before `N` and “Universal Message”.
+- **With planets.nu** both go as one message to the public board, no longer one by one to every player.
+- **General tips:** swapping torpedoes in the field, drifting without fuel, which weapons are worth it, which freighter, in a pair through a
+  Web Mine Field, using arctic and desert planets, the build queue on THost, how many beams stop a carrier, shields below 100 %,
+  money instead of full torpedo holds, landing despite Rob Ship, a way out in an emergency, ion storms worked out exactly, towing heavy
+  ships with an almost empty tank, the build queue on PHost, games with PTScore, who fights on the left or right,
+  Fix Tow with a table, and what is different on planets.nu compared to THost. All sources are numbered.
+- **Races:** 43 more tips, each with its source.
+- **Which host?** Many tips were marked for THost only. Checked against the host order and the help pages of planets.nu and PHost, most
+  of them apply there too. A note remains only where the rule differs or could not be confirmed.
+
+### GodPlanets V1.0.52
+
+- **Take over the simulation in the real turn:** if you have simulated something for a ship or planet in the last turn, it now stands in cyan
+  below the list on the right: `SIMULATED`, with target, warp, cargo, mission or structures. The planned target of a ship is a cyan line on the
+  map. `Alt+Y` takes over this ship or planet only, `Alt+S` still does all. What has been taken over is done; before, taking over twice
+  on the page `Alt+S` could load the cargo twice.
+- **Hide ship names:** `ShipNames` in the settings of VPA64 (group Interface): `Clear` = no name, `Random` = a random name, or a text of your own
+  for all, up to 30 letters at planets.nu. The message of an explosion then tells nothing. This is only for ships that are still called like
+  their hull; names given by you stay. Lists show the hull then. `N` and a blank clears a single name. Default: `Own`, nothing is changed.
+- **Combat simulator, planets.nu:** `Engine bonus` is always `OFF` there now. VPA64 used the 50 % of THost; planets.nu has no such bonus. Ships
+  with expensive engines were far too heavy, and fights often ended in a capture instead of a destroyed ship. In THost games the key `E` stays;
+  `Enter` or `Esc` without a number now keeps the value.
+- **Red flag for important messages (every host):** if a tachyon field has found your cloaked ship, or Rob Ship has failed, a red flag marks
+  the place, on the map and in the list on the right with `decloaked: Loki` or `ROB FAILED: 90`.
+- **Intercept and Tow only at ships in sight:** a ship with `?` is only assumed (`ASSUMED HERE, not in sight`). VPA64 no longer takes it as a
+  target and says why.
+- **Skull for dying colonists** now also in turns that were read before.
+- **Races:** the sections with the tricks are now just called "Tricks".
+- **Finding homeworlds, `Shift+B` (planets.nu):** the hot homeworld of the Crystals is now recognised. A fitting planet where at least 10,000
+  enemy clans were seen counts as a homeworld. In games with 9 or more players the usual distance to a certain homeworld next to it counts, too
+  (idea: Gigaschatten).
+- **New tips:** factories grow by themselves, jumped or flown, a bend in the course, fewer fighters with `lfm`, a starbase with many fighters;
+  among the races one each for the Cyborg and the Lizards. Also: defending a starbase, which mineral runs short, unloading freighters in the
+  same host run, letting Rob Ship miss, which torpedoes for mines, what helps against an early attack. And:
+  through the ion storm, conquered factories, two races land at once, left or right in combat, Recycle or Colonize, cloning
+  twice, empty border planets. 22 more among the races, from the
+  first warship of the Federation to towing with the Cobol.
+- **1st start:** now also explains your first game, from the first turn to the first fight.
+
+### GodPlanets V1.0.51
+
+- **One “x” per explosion, with text:** the explosion and the fight at one place are one marker now. `Text` says at once what happened, e.g.
+  `CYGNUS CLASS DESTROYER #107 (Colonial) destroyed by DIPLOMACY CLASS CRUISER #84`. This goes for all markers made from messages, in old turns
+  too; `F3` still opens the whole message. Idea: Stefan Reuther (c2ng).
+- **A skull for dying colonists:** red = too hot, blue = too cold, yellow = another reason (e.g. no atmosphere). Until now it looked like an
+  explosion. The main thing stands in the text here too, e.g. `Too hot, 90 C: 18 clans died, 2262 left`.
+- **VCR with the result first:** `VcrResultFirst = On` in the settings of VPA64 (group Interface) shows the last picture of the fight at once.
+  Space plays it, any other key goes back. Without the setting everything stays as before.
+- **Planet window tidied up:** `K` now stands at `Supplies`, funds and supplies together in brackets behind `Funds`. The line `MC + Sup` is
+  gone. If the column `F'cast` is on (`Shift+F`) and the number is too long, the sum stands in the free line below `Income`.
+- **More tips and tricks:** taxing the home world, which planet gets the clans, tricks with the cloak, a chapter on games with victory
+  score, three new tricks for the Birds.
+- **Supposed minefields only in the turn of the report:** the broken circles of older turns (`mines? 17+ ly T29`) are gone, they looked like
+  real fields. None is drawn across a known field any more either, only the red way stays there.
+- **Rob Ship at the own ship:** below `Enemy` stands what the robber took in this turn, e.g. `Robbed 155: 230 Ne, 40 cargo` (green). Each
+  victim has a line; empty ones, which the host reports with 0 KT, do not count. If it went wrong (1 % of the cases on planets.nu), it
+  says `ROB FAILED: took nothing` (red), or `ROB FAILED at one ship` if the robber had success at another one. The foreign ship that was not robbed because of
+  that shows `NOT ROBBED: ship 90 failed`.
+- **Crash at the start corrected (planets.nu):** in a game with tasks and cutscenes one planet has the number 0. VPA64 broke off at once.
+  Now it starts, with turns already fetched too. This one planet is missing in VPA64; its name and place are in the log when the turn is
+  fetched.
+
 ### GodPlanets V1.0.50
 
 - **Races: tips and comparison** (suite, **Help files**): 26 more guides worked in, above all on Federation, Birds, Privateers and Cyborg.
   New are for instance the Falcon as a minesweeper, capturing and cloning a Firecloud, the order of the loot with Rob Ship, and the tug
   that blocks the chunnel. The matrix has more judgements of its own, and where the authors disagree, it says so. New for eight races
-  is the section **Tricks, not checked**: ideas with their source that we could not confirm. Now 86 sources.
+  is the section **Tricks**: ideas with a source. Now 86 sources.
 - **`Alt+R`, planetoids in debris disks (planets.nu):** a rule of their own, for the aim is a mining station. All money and supplies go into
   factories until no more fit. Then as many supplies stay as the clans need so that none of them die, and the rest goes into mines, then into
   15 defense posts. What you set with `K` still holds.

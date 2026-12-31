@@ -2594,7 +2594,7 @@ func _chat(g: Dictionary) -> Array:
 	if FileAccess.file_exists(snt):
 		var have := {}
 		for m in out:
-			if m[3] == "O":
+			if m[3] == "O" or (m[3] == "P" and m[4] == int(g["player"])):		# 1.0.53: own ones to all too
 				have[str(m[5]).strip_edges().substr(0, 40)] = true
 		for line in _cp437(FileAccess.get_file_as_bytes(snt)).split("\n"):
 			var f := line.strip_edges(false, true).split("\t")
@@ -2629,7 +2629,7 @@ func _msg_is_new(m: Array, seen: int) -> bool:
 func _msg_head(g: Dictionary, m: Array) -> String:
 	var h := ""
 	if m[3] == "O":
-		h = L.t("an ", "to ") + _race_short(g, m[4])
+		h = L.t("an alle", "to all") if m[4] == int(g["player"]) else L.t("an ", "to ") + _race_short(g, m[4])
 	elif m[3] == "P":
 		h = _race_short(g, m[4]) + L.t(" an alle", " to all")
 	else:

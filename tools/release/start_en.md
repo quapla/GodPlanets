@@ -10,6 +10,8 @@
 
 Under **Help files** you also find [Tips and tricks](TIPS.md), [Races](RACES.md), [Friendly codes](CODES_EN.md), [Host order](HOSTORDER_EN.md) and the whole [History](HISTORY_EN.md).
 
+{BEGINNER}
+
 ## Download
 
 The latest release is on [GitHub](https://github.com/quapla/godplanets/releases/latest).
@@ -24,17 +26,16 @@ The latest release is on [GitHub](https://github.com/quapla/godplanets/releases/
 
 {NEWS}
 
-## New in 1.0.41
+## New in 1.0.50
 
-- **Planet manager (`Alt+R`):** way to tax for each planet, one window for all settings of a planet (`K`), pages by letter (`P N C B o`) and a help page for each of them (`F1`).
-- **AI check (suite):** gives your turn as text to an AI of your choice and brings its analysis back as markers, notes and proposals. Nothing is sent by itself.
-- **Check page (`Alt+S`):** the turn against the plan of the simulation, and against what the host sent.
-- **Simulation (every host):** taking planets with clans, with the result in advance; mine sweeping.
-- **Decloaked (every host):** the ship shows `Decloaked by Loki` when a tachyon field has found it.
-- **Mines:** old fields near a sweeper without fuel stay on the map (every host); mines that explode against another field are subtracted (PHost).
-- **planets.nu:** damage in ion storms, risk in mine fields, real reach of the warp circle, more homeworlds found, battle order as the host has it.
-- **Friendly codes and tips** as help files, separately for planets.nu, THost and PHost.
-- **Browser version:** log in at planets.nu, play the turn with VPA64, send it. With import and export for a turn on the road, for THost and PHost too.
+- **Net of the trade stations (`Shift+J`, planets.nu):** move the circles and see which bases are in the net.
+- **Races and host order** as help pages of their own, with 1st start and History.
+- **Mines you have only felt (every host):** the way through them and the supposed circle on the map.
+- **Planet manager (`Alt+R`):** no tax under 40 (every host); a rule of its own for planetoids (planets.nu).
+- **Scoreboard and `Alt+B` (planets.nu):** planetoids in a column of their own, priority points of each hull.
+- **Wormhole (planets.nu):** right for ships in tow, warning without the mission.
+- **Faster upload (planets.nu):** all orders in one block.
+- **At a foreign ship:** robbed ships, `Ne+Crgo` exact, mine hits more exact.
 
 ## About the browser version
 

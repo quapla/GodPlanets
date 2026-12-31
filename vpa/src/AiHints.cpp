@@ -464,6 +464,10 @@ static std::string ShipOrder(uVPAData::SRec& s, const Order& o, i16 id, std::str
     if (m == cur && (m != 7 || s.tow_ship == b) && (m != 8 || s.intr_ship == b)) {
       return "";
     }
+    if (b > 0 && (m == 7 || m == 8 || m == 21) && rt::nn(rt::nn(uVPAData::v.TTurn)->data)->ship[b] != nullptr && uMessages::AssumedShip(*uVPAData::v.TTurn->data->ship[b])) {
+      err = "ship " + std::to_string(b) + " is not in sight";
+      return "";
+    }
     s.mission = m;
     s.tow_ship = m == 7 ? (i16)b : 0;
     s.intr_ship = m == 8 || m > 15 ? (i16)b : 0;

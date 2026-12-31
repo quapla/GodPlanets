@@ -248,7 +248,19 @@ static PC pc;
 // 4.0a13: every wait of the combat animation is a quarter of the DOS value and
 // exact (PreciseDelay); hides Delay of unit AuxF inside this unit
 void Delay(u16 ms) {
+  if (uTCombat::c.AtOnce) {
+    return;
+  }
   uTPCompat::PreciseDelay((double)ms / 4.0);
+}
+
+// 1.0.51: the last picture stays until a key; Space plays the fight if only the result was shown
+static void EndWait() {
+  if (uTCombat::c.AtOnce) {
+    uScreen::c.TextAttr = uptcgraph::White;
+    uScreen::WriteXY(31, 29, rt::PStr<255>(rt::lit("Space: play the fight")));
+  }
+  uTCombat::c.EndKey = uKeyboard::ReadKey();
 }
 
 // 4.0a13: rounding of the combat formulas.  THost and PHost round a half to the
@@ -1211,7 +1223,7 @@ void Battle() {
     while (uTCombat::pv.dam[uVPAData::Left] < d[uVPAData::Left] && uTCombat::pv.dam[uVPAData::Right] < d[uVPAData::Right] && ((uTCombat::pv.crew[uVPAData::Left] > 0 && uTCombat::pv.crew[uVPAData::Right] > 0) || uTCombat::pv.planet != 0) && time < 2000) {
       ++time;
       if (uTCombat::pv.Show) {
-        if ((uTCombat::pv.Show && uKeyboard::KeyPressed()) || (!uTCombat::pv.Show && uKeyboard::FastKeyPressed())) {
+        if ((uTCombat::pv.Show && !uTCombat::c.AtOnce && uKeyboard::KeyPressed()) || (!uTCombat::pv.Show && uKeyboard::FastKeyPressed())) {
           ch = uKeyboard::ReadKey();
           switch (ch) {
           case 27: {
@@ -1483,7 +1495,7 @@ void Battle() {
     uScreen::WriteXY(30, 17, rt::PStr<255>(rt::lit("...to be continued...")));
   }
   if (uTCombat::pv.Show) {
-    uKeyboard::ReadKey();
+    EndWait();
   }
 }
 
@@ -2547,7 +2559,7 @@ struct CombatPHost_F {
         uTCombat::pvUpdateShips();
         uTCombat::pvUpdateFighters();
         uTCombat::Delay(uTCombat::pc.WAIT);
-        if (uKeyboard::KeyPressed()) {
+        if (!uTCombat::c.AtOnce && uKeyboard::KeyPressed()) {
           ch = uKeyboard::ReadKey();
           switch (ch) {
           case 27: {
@@ -2642,7 +2654,7 @@ struct CombatPHost_F {
       uScreen::WriteXY(28, 2, rt::PStr<255>(rt::lit("SHIP HAS BEEN CAPTURED!")));
     }
     if (uTCombat::pv.Show) {
-      uKeyboard::ReadKey();
+      EndWait();
     }
     // pause at the end, as the THost viewer
     if (Animate) {

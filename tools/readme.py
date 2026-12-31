@@ -31,7 +31,7 @@ def put(name, n):
     if "--check" in sys.argv: print(name, "is older than the guide: python3 tools/readme.py"); bad = 1
     else: open(name, "w", encoding="utf-8").write(n); print("written:", name)
 
-RELEASED = "1.0.41"		# the last release on GitHub; its news stand by hand in start_*.md
+RELEASED = "1.0.50"		# the last release on GitHub; its news stand by hand in start_*.md
 version = re.search(r'config/version="([^"]+)"', open("project.godot", encoding="utf-8").read())[1]
 starts = {}
 for lang, name, news, authors, new_in, since, more in [
@@ -51,7 +51,9 @@ for lang, name, news, authors, new_in, since, more in [
         rest.append("- **%s:** %s" % (num(v), " · ".join(x for x in lead if x not in ("Behoben", "Fixed"))))
     if rest: text += "\n\n## " + since % RELEASED + "\n\n" + "\n".join(rest) + "\n\n" + more
     starts[lang] = open("tools/release/start_%s.md" % lang.lower(), encoding="utf-8").read().replace("{VERSION}", version).replace("{NEWS}", text)
-    put("suite/guide/START_%s.md" % lang, starts[lang])
+    tips = open("tools/release/beginner_%s.md" % lang.lower(), encoding="utf-8").read().strip()		# 1.0.52: only in the help, not in the text of the release
+    put("suite/guide/START_%s.md" % lang, starts[lang].replace("{BEGINNER}", tips))
+    starts[lang] = starts[lang].replace("{BEGINNER}\n\n", "")
 if "--release" in sys.argv:
     print(re.sub(r"\]\(([A-Z_]+\.md)", r"](https://github.com/quapla/godplanets/blob/main/suite/guide/\1", re.sub(r"(?m)^[^\n]*releases/latest[^\n]*\n\n", "", starts["EN"] + "\n---\n\n" + starts["DE"]).replace("-…-", "-%s-" % version)))
 sys.exit(bad)

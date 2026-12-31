@@ -647,7 +647,11 @@ struct CombatSimulation_F {
     uptcgraph::Line(HeadX, 12, 295, 12);
     uptcgraph::OutTextXY(StartX, StartY, rt::PStr<255>(rt::lit("S")));
     uptcgraph::OutTextXY(48, PromptY, rt::PStr<255>(rt::lit("Enter  +     -                       Tab")));
+    if (uVPAData::v.Addon.NU) {                            // fixed at planets.nu: no key
+      uptcgraph::SetColor(uptcgraph::White);
+    }
     uptcgraph::OutTextXY(504, 242, rt::PStr<255>(rt::lit("E")));
+    uptcgraph::SetColor(uTCombat::_Yellow);
     uptcgraph::OutTextXY(504, 254, rt::PStr<255>(rt::lit("F")));
     uptcgraph::OutTextXY(544, 266, rt::PStr<255>(rt::lit("L")));
     uptcgraph::OutTextXY(512, 278, rt::PStr<255>(rt::lit("o")));
@@ -2820,12 +2824,25 @@ struct CombatSimulation_F {
         break;
       }
       case 101: {
+        if (uVPAData::v.Addon.NU) {                        // no engine shield bonus at planets.nu
+          break;
+        }
         uScreen::Clear(608, 242, 639, 249);
         rt::sassign(s, rt::sv(uScreen::GetStr(608, 242, 3)));
-        rt::val(rt::sv(s), uVPAData::c.ESBonus, a);
-        if (uVPAData::c.ESBonus > 100) {
-          uVPAData::c.ESBonus = 100;
+        if (rt::as<u8>(s) > 0 && s[rt::as<u8>(s)] == '%') {
+          --rt::as<u8>(s);
         }
+        if (rt::as<u8>(s) == 0) {                          // Enter or Esc alone: the value stays
+          WriteAtt();
+          break;
+        }
+        i32 nb;
+        rt::val(rt::sv(s), nb, a);
+        if (a != 0) {                                      // not a number: the value stays
+          WriteAtt();
+          break;
+        }
+        uVPAData::c.ESBonus = uAuxF::Max(0, uAuxF::Min(nb, 100));
         if (PhOn()) {
           for (rt::Up f27(a, 1, 11); f27.go; f27.next()) {
             uVPAData::c.pESBonus[a] = uVPAData::c.ESBonus;

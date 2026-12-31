@@ -265,6 +265,19 @@ func _planet_known(planet: Variant) -> bool:
 		or PLANET_FIELDS.any(func(f: String) -> bool: return N(G(planet, f)) > 0)
 
 
+# GodPlanets 1.0.51: a story game of planets.nu has a planet with the number 0; the files of the game count from 1
+func rst_drop_planets(parsed_reply: Variant) -> void:
+	if not is_array(G2(parsed_reply, "rst", "planets")):
+		return
+	var keep := []
+	for planet: Variant in parsed_reply["rst"]["planets"]:
+		if is_hash(planet) and N(O(planet.get("id"), 0)) < 1:
+			out("Planet %s at (%s,%s) left out: number %s cannot be used in VPA64\n" % [S(planet.get("name")), S(planet.get("x")), S(planet.get("y")), S(planet.get("id"))])
+		else:
+			keep.append(planet)
+	parsed_reply["rst"]["planets"] = keep
+
+
 # Create planet section.
 func rst_pack_planets(parsed_reply: Variant, _player: Variant) -> PackedByteArray:
 	var packed_planets := []

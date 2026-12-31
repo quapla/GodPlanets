@@ -158,7 +158,7 @@ using FleetReportArr = rt::Arr<i16,1,2047>;
 using FleetReportPtr = uExtFeat::FleetReportArr*;
 enum CGExtDXCSec : u8 { dxcsPlanets, dxcsUnknown };
 enum ScoringMethodKey : u8 { smAutoScore, smPTScore, smUnknown };
-enum CGExtCfgKey : u8 { extCConnection, extConnectionDist, extShowMapBorder, extAutoDisapprove, extShowColonistPrediction, extScoringMethod, extShowCheckMark, extShowScoreValue, extConfirmNotes, extStickyMouseRange, extNuCloakFuelModel, kUnknown };
+enum CGExtCfgKey : u8 { extCConnection, extConnectionDist, extShowMapBorder, extAutoDisapprove, extShowColonistPrediction, extScoringMethod, extShowCheckMark, extShowScoreValue, extConfirmNotes, extStickyMouseRange, extNuCloakFuelModel, extVcrResultFirst, extShipNames, kUnknown };
 using PConnPtr = uExtFeat::PConn*;
 #pragma pack(push,1)
 struct PConn {
@@ -334,7 +334,7 @@ struct PC {
   rt::Arr<rt::PStr<20>,0,2> ScoringMethodLongLabels = {{rt::PStr<20>(rt::lit("AutoScore")), rt::PStr<20>(rt::lit("PTScore")), rt::PStr<20>(rt::lit("unknown"))}};
   rt::Arr<u8,1,10> StatColor = {{uptcgraph::LightBlue, uptcgraph::LightGreen, uptcgraph::LightRed, uptcgraph::Yellow, uptcgraph::LightCyan, uptcgraph::LightMagenta, uptcgraph::White, 
         uptcgraph::LightGray, uptcgraph::Brown, uptcgraph::Green}};
-  rt::Arr<Char,1,169> CGExtKeyNames = rt::tochars<rt::Arr<Char,1,169>>(rt::lit("CONNECTION CONNECTIONDIST SHOWMAPBORDER AUTODISAPPROVE SHOWCOLONISTPREDICTION SCORINGMETHOD SHOWCHECKMARK SHOWSCOREVALUE CONFIRMNOTES STICKYMOUSERANGE NUCLOAKFUELMODEL  "));
+  rt::Arr<Char,1,194> CGExtKeyNames = rt::tochars<rt::Arr<Char,1,194>>(rt::lit("CONNECTION CONNECTIONDIST SHOWMAPBORDER AUTODISAPPROVE SHOWCOLONISTPREDICTION SCORINGMETHOD SHOWCHECKMARK SHOWSCOREVALUE CONFIRMNOTES STICKYMOUSERANGE NUCLOAKFUELMODEL VCRRESULTFIRST SHIPNAMES  "));
   rt::Arr<u16,1,13> DrawTerritory_RaceColor = {{uptcgraph::White, uptcgraph::Yellow, uptcgraph::LightGreen, uptcgraph::Brown, uptcgraph::Cyan, uptcgraph::LightMagenta, uptcgraph::LightGray, 
         uptcgraph::LightRed, uptcgraph::Magenta, uptcgraph::LightBlue, uptcgraph::LightCyan, uptcgraph::Green, uptcgraph::DarkGray}};
 };
@@ -7755,6 +7755,17 @@ struct ExtFeatReadConfigFileHook_F {
             r = true;
             break;
           }
+          case uExtFeat::extShipNames: {                     // 1.0.52
+            uStrF::Trim(s);
+            rt::sassign(uExtFeat::c.ShipNames, rt::sv(s));
+            r = true;
+            break;
+          }
+          case uExtFeat::extVcrResultFirst: {                // 1.0.51
+            uTCombat::c.ResultFirst = YesNo();
+            r = true;
+            break;
+          }
           case uExtFeat::extStickyMouseRange: {
             uScreen::c.StickyMouseRange = uStrF::Value(rt::PStr<20>(rt::sv(s)));
             // 4.1.71: VPA-Linux f25c5ad
@@ -7904,6 +7915,54 @@ void ExtFeatUnpackRSTEndHook(i16 race) {
   }
 }
 
+int NamesMode() {
+  rt::PStr<30> t = uExtFeat::c.ShipNames;
+  uStrF::Upper(rt::as<rt::PStr<255>>(t));
+  return t.len == 0 || rt::cmp(rt::sv(t), rt::lit("OWN")) == 0 ? 0 : rt::cmp(rt::sv(t), rt::lit("CLEAR")) == 0 ? 1 : rt::cmp(rt::sv(t), rt::lit("RANDOM")) == 0 ? 2 : 3;
+}
+
+// 1.0.52: own ships that are still called like their hull get no name, a random one or the text.  Names given by the player stay
+void HideNames() {
+  const int mode = NamesMode();
+  uVPAData::TRec* t = uVPAData::v.TTurn;
+  if (mode == 0 || !uVPAData::c.RWMode || !uVPAData::c.DFiles || t == nullptr || t != uVPAData::c.TEnd || t->data == nullptr || uVPAData::v.turn != uVPAData::c.today) {
+    return;
+  }
+  for (i16 i = 1; i <= uVPAData::NUM_SHIPS; i++) {
+    uVPAData::SRec* h = t->data->ship[i];
+    if (h == nullptr || h->owner != uVPAData::v.player || h->when != uVPAData::c.today || h->hull < 1 || h->hull > uVPAData::NUM_HULLS) {
+      continue;
+    }
+    rt::PStr<255> name(rt::sv(h->name)), hull(uVPA2::HullTitle(h->hull)), full(uVPA2::FullName(*h, i));
+    while (name.len > 0 && name[name.len] == ' ') {
+      name.len--;
+    }
+    uStrF::Upper(name);
+    uStrF::Upper(hull);
+    uStrF::Upper(full);
+    const Bool plain = name.len > 0 && (rt::cmp(rt::sv(full), rt::sv(hull)) == 0 || (name.len >= 19 && full.len <= 20 && rt::cmp(rt::sv(rt::copy(rt::sv(hull), 1, name.len)), rt::sv(name)) == 0));
+    const Bool serial = rt::pos(rt::lit("SERIAL #"), rt::sv(name)) == 1;
+    if (!plain && !(name.len == 0 && mode != 1) && !(serial && mode != 2)) {
+      continue;
+    }
+    rt::PStr<255> n;
+    if (mode == 2) {
+      rt::sassign(n, rt::lit("Serial #"));
+      for (int k = 0; k < 12; k++) {
+        rt::sassign(n, rt::cat(rt::sv(n), rt::chs(uVPAData::c.FCChar[rt::random32(36)])));
+      }
+    } else if (mode == 3) {
+      rt::sassign(n, rt::sv(uExtFeat::c.ShipNames));
+    }
+    if (uVPAData::v.Addon.NU) {
+      uNuGame::SetShipName(i, n);
+    }
+    for (int k = 1; k <= 20; k++) {
+      h->name[k] = k <= n.len ? n[k] : ' ';
+    }
+    uVPAData::ChangeData(uVPAData::Sh, i);
+  }
+}
 void init_() {
 }
 

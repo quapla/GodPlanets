@@ -12,7 +12,7 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 - **(planets.nu only)** and **(Campaign only)** mean the same as in the general tips.
 - Everything else is the **opinion of experienced players**, not a rule. What is listed under “Forum” holds for planets.nu. The older guides are from the time of THost, mostly from the 1990s; the idea often still holds, single numbers not always.
 - **↔** means: the source describes it from the enemy's side, we turned it round.
-- **Tricks, not checked:** we have confirmed them neither by the rules nor in a turn. Some work only with old hosts or add-ons. Try them first where a failure costs nothing.
+- **Tricks:** advice from veterans. Some work only with old hosts or add-ons.
 - With THost and PHost the Fury is called **The Fascists**. The Horwasp exist only at planets.nu.
 
 ## Federation
@@ -28,11 +28,12 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 - **Against heavy carriers: Missouri, Missouri, Kittyhawk.** By the sums in the forum this beats Golem, Gorbie and Biocide in 86 to 90 % of the fights. Simulate it first and fix the order with number codes. [7] [85]
 - **Build cheaply at first:** take slow, cheap engines and bring them to tech 10 later with Super Refit. [6]
 - **Know your Loki:** it uncovers several ships in one turn. [16]
-- **Clone it bare, then refit:** cloning a ship without weapons is cheaper; Super Refit gives it the weapons. [51]
+- **Clone it bare, then refit:** cloning a ship without weapons is cheaper; Super Refit gives it the weapons. Cloning comes first, then the refit, then movement: in one turn the old ship can still be cloned cheaply, refit and leave armed. [51] [105]
 - **One main base, many feeders:** feeders build hulls with cheap engines, one central starbase with full tech refits them. This saves money and minerals, but costs time. You can offer allies the same service. [60]
 - **Thor Class Frigate first** against carriers: it breaks the shields, then comes your own carrier. [59] [61]
 - **First load for each new planet:** about 100 clans, 100 supplies and 700 MC, first about 100 factories from it; their supplies pay for the mines next turn. Starbases where three or more planets supply them. [84]
 - **Choose partners by what you lack:** Robots bring mines and fighters, Colonies fuel with the Cobol, Lizards cloaking and minerals. You give battleships, terraformers and Super Refit. [83]
+- **Nebula Class Cruiser as the first warship:** it carries nearly twice as much as the Medium Deep Space Freighter and with Mark 7 Photons beats any ship with two tubes. Send two in opposite directions. Not against an Instrumentality or a Super Star Carrier. [90]
 
 ### Don’t
 
@@ -45,13 +46,13 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 ### More tips
 
 - **Low number first:** Super Refit goes in the order of ship numbers. The ship that should get the best set of weapons needs the lowest one. [85] [86]
-- **Super Refit only with a full set:** the ship gets the best **complete** set of engines, beams and torpedo tubes. The old weapons come off in any case, and a ship that was only partly armed may end up with none. Count before you refit. [85] [86] **(planets.nu only)**
-- **Sharing torpedoes:** the first ship also loads the matching torpedoes of the starbase until its hold is full. If several ships should get some, fill the hold of the first with supplies beforehand. [85] [86] **(planets.nu only)**
-- **New ships come first:** a starbase builds first and refits afterwards. A new ship can take the parts away from the Super Refit. [86] **(planets.nu only)**
+- **Super Refit only with a full set:** the ship gets the best **complete** set of engines, beams and torpedo tubes. The old weapons come off in any case, and a ship that was only partly armed may end up with none. Count before you refit. [85] [86] [105] **(planets.nu and THost)**
+- **Sharing torpedoes:** the first ship also loads the matching torpedoes of the starbase until its hold is full. If several ships should get some, fill the hold of the first with supplies beforehand. [85] [86] [105] **(planets.nu and THost)**
+- **New ships come first:** a starbase builds first and refits afterwards. A new ship can take the parts away from the Super Refit. [86] [105] **(planets.nu and THost)**
 - **Missouri Class Battleship instead of Nova Class Super-Dreadnought before the ship limit:** less than half the minerals per ship. The Nova follows after the limit, when build slots are scarcer than minerals. [85]
 - **Enhanced Recycle:** VPA64 gives the return as measured in real games; it is a little less than on the help page. [85] **(Campaign only)**
 
-### Tricks, not checked
+### Tricks
 
 - **Lower the fuel to 1 kt in orbit,** then Rob Ship brings the Privateers nothing. Careful: with so little the ship can still fight, but not get away. [62]
 - **Taxes at about 25 % in turn 1,** then keep the mood at 60 to 65. [61]
@@ -85,6 +86,8 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 - **Drop clans while cloaked:** this also takes starbases that are only just being built. [14]
 - **Never only T-Rexes:** one Madonnzila Class Carrier for every two or three. T-Rex, Madonnzila, T-Rex beats any carrier, says the author. [39] [50]
 - **Hisssss! in measure:** 1 to 2 ships per planet, 3 to 4 only for double income. [50]
+- **Two Lizard Class Cruisers first,** with X-Ray Lasers and Mark 4 Photons, in opposite directions: they find the neighbours and capture freighters. [91]
+- **T-Rex for capturing:** with Heavy Disruptors and Gamma Bombs it takes Firecloud, Meteor and Cobol, no matter how they are armed. [91]
 
 ### Don’t
 
@@ -92,10 +95,13 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 
 ### More tips
 
-- **Hisssss! works before taxes:** it lifts the mood before taxes are taken. You can tax higher in the same turn. Growth itself does not get faster. [85]
+- **Hisssss! works before taxes:** it lifts the mood before taxes are taken. You can tax higher in the same turn. Growth itself does not get faster. [85] The mood does not rise above 100: if it is very good already, this is of no use. [107]
 - **For friends too:** Hisssss! also works at planets of allies – good for a trade. [85]
 - **Not too many ships:** the game settings say how many ships count per planet. [85] **(planets.nu only)**
 - **Chameleon Class Freighter:** it only pretends to be another ship class. Name, number and **mass** stay real. Load it so that the mass fits the false class. [85] **(planets.nu only)**
+- **Falcon as a troop transport:** trade for a Falcon and clone it. It jumps three times with 120 clans, and on the ground each clan counts 30 times. [117]
+- **Eros does two jobs:** it cools the planet and does Hisssss! at the same time. Two of them cool twice as fast; only one needs good engines and tows the other one on. [117]
+- **A full freighter in front of the enemy:** a Large Deep Space Freighter flies so that it arrives at the enemy planet without fuel; empty ships are not attacked. Next turn a cloaked ship waiting there gives it 1 kt of fuel, and it drops up to 1,200 clans. Careful: with `NUK` the planet shoots at empty ships, too. [89]
 
 ### Lizards against …
 
@@ -132,6 +138,7 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 - **One Resolute for every 2 to 3 Dark Wings:** it brings the fuel, as their tank lasts only 4 to 5 turns. [63] [66]
 - **Dark Wing with one beam at most**, but full torpedo tubes, against carriers and heavy ships. [65]
 - **Capture a Firecloud instead of destroying it:** tow it out of orbit, capture it with a Dark Wing with 10 Disruptors and 8 Gamma Bomb tubes, clone it at home. Then your fleet has a chunnel of its own. [64]
+- **Early strike before turn 10:** one Resolute with Mark 4 Photons is enough against an unchanged home starbase, two against one with more posts, four against one full of fighters. One more for each ship in orbit. Do this or go fully for the economy, not half of each. [92]
 
 ### Don’t
 
@@ -144,8 +151,14 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 - **Check the primary enemy:** Cloak with a primary enemy means fighting. The most common mistake of the Birds. [85]
 - **Cloak and Intercept:** use this mission of your own for intercepting, not the ordinary Intercept. Only with it does the ship cloak again after the fight. [85] [86] **(planets.nu only)**
 - **Capturing a Super Star Destroyer:** take X-Ray Laser beams and Gamma Bomb torpedoes; both kill crew and do little damage. The Super Star Destroyer must have no fighters left. Simulate it first. [85]
+- **Strand a carrier:** tow a carrier with worse engines and leave your own ship without fuel 1 ly further on purpose. Reach your own ship with Cloak and Intercept, fuel it and repeat. [87] **(planets.nu only)**
+- **Pull a carrier into radiation:** a captured Deth Specula Stealth tows it through the radiation of a star cluster until the crew is dead. Then the carrier is yours. The small tank makes it hard. [87] **(planets.nu only)**
+- **With the Privateers:** intercept enemies cloaked and tow them to waiting Privateers. [87] **(planets.nu only)**
+- **Moving minefield:** two Resolutes fly together. The one with the high number lays a big field and cloaks again next turn, the one with the low number scoops it with `msc` before the enemy sweeps. So every second turn there is a field somewhere else. [23]
+- **Intercepting freighters: wait ahead and brake.** Stand cloaked in its way and give the interceptor only warp 4. If the freighter turns aside, your ship does not race after it through a minefield. [23]
+- **Captured freighter you cannot bring home:** use it as bait, or with Mine Sweep as a scout, while you cloak again. In the end send it at full warp into the next foreign field: then nobody gets it back. [23]
 
-### Tricks, not checked
+### Tricks
 
 - **A planet for free:** five Swift Hearts with Super Spy set the code of an enemy planet to `GP3`, and it is yours, starbase included. Works only with an add-on that knows `GPn`. [63]
 - **Money and stock by Super Spy:** set the code of the enemy to `bum`, and his money comes to your ships in orbit; `dmp` breaks up the parts of his starbase. Easily prevented, works rather on beginners. [63]
@@ -190,18 +203,25 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 - Send own big carriers into combat with fewer than 200 fighters. [27]
 - Equip an Ill Wind as an expensive warship; the Victorious Class Battleship is there for that. [27]
 - Aim the Glory Device at Bovinoid, Reptilian or Siliconoid natives: they are immune. Amorphous, however, are wiped out and turn into supplies. [36] [37]
+- Send your own carriers against carriers of the Federation. Against carriers of the same size from other races they often win thanks to double beams, against the Federation mostly not. [93]
 
 ### More tips
 
 *With THost and PHost the race is called The Fascists. In Campaign games with the advantage, Pillage Planet is called Plunder Planet.*
 
 - **Getting rid of Amorphous natives:** drop 1 clan and use Pillage Planet in the same turn. It comes before the Amorphous eat the colonists, and it is one of the few ways to reduce them at all. [85]
+- **Starting money by Pillage Planet:** on a new planet with many natives drop 1 clan and pillage in the same turn. With 1 million natives this makes 100 MC and 100 supplies, enough for the first factories. A good fifth of the natives die for it. [113]
+- **Harvesting Amorphous instead of wiping them out:** Pillage Planet costs about a fifth of them, and on a warm planet they have grown back after some seven turns. In a long game this brings more than a Glory Device. [118]
 - **Pillage Planet hits everybody:** your own planets and those of allies as well; no treaty protects. VPA64 warns you. [86]
 - **Sharing the loot:** money and supplies go to your ships in orbit, lowest number first. When the holds are full, supplies become money. Only one ship per planet and turn carries out the mission. [86]
+- **A big starbase in three turns:** first several Glory Devices go off, towed and cheaply built: that clears the ships in orbit and costs clans and defense posts. Then a full Super Transport Freighter arrives, and in the third turn the clans land. Only where planets do not attack the Fury. [117]
+- **Boil and pillage:** an Onyx of the Crystals, cloned and five at a time, heats up the planet of the enemy while you pillage. According to the author less than one of 8 million colonists was left. [117]
+- **Settling with Falcons:** jump out with 120 clans, drop 1 clan per planet with natives and pillage. The money is enough for the colony; the author had 95 planets this way when others were at 40. [117]
 - **Repairs included:** Pillage Planet comes after combat. With the supplies on board the ship repairs itself. [85]
-- **Glory Device without fuel:** `pop` works without fuel, and so does `trg` with a primary enemy. With mission KILL!!! it needs fuel. [85] [86] **(planets.nu only)**
+- **Glory Device without fuel:** `pop` works without fuel, and so does `trg` with a primary enemy. With mission KILL!!! it needs fuel. [85] [86] [102] **(planets.nu and THost)**
 - **Supplies against your own bang:** supplies on board the escorts repair the damage before combat. [85]
-- **Saber Class Frigate instead of D19b Nefarious Class Destroyer in a pack:** the Saber does only half the damage to your own ships (10 instead of 20 %). [85]
+- **Towing a strong enemy away:** a cloaked D7 Coldpain Class Cruiser waits and pulls a single heavy ship, a Biocide for example, to your Victorious and Glory Devices. With PHost this does not work if `AllowAlternativeTowing` is on. [123]
+- **Saber Class Frigate instead of D19b Nefarious Class Destroyer in a pack:** the Saber does only half the damage to your own ships (10 instead of 20 %). Allies are hit in full. [85] [102]
 - **Shield Generator:** needs fuel; the engines of the fighting ship count. [85] **(Campaign only)**
 
 ### Fury against …
@@ -230,6 +250,7 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 - **Have the most ships:** only with numbers can you hold space and flanks. [17]
 - **Count Lokis and go around them:** the score list tells how many there are; then attack where none is. A cloaked ship beside the planet shows whether one waits there. [17]
 - **Trade for foreign cloakers and carriers.** [17]
+- **Careful with a Loki of your own:** it also uncovers your own ships within 10 ly, but not those of the Federation, the Lizards and usually the Birds. [106] **(not verified for planets.nu)**
 - **Own fields more than 5 ly from foreign planets** and sweepers. [17]
 - **Be there one turn before:** Rob Ship comes before movement. Then tow the empty target to a starbase with “Force a Surrender”. [43]
 - **Know the order of the loot:** fuel first, then MC, then minerals and clans, until the hold is full. So send robbers with an empty tank and an empty hold; without beams it does not work. [67]
@@ -252,12 +273,21 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 - **No Rob Ship in a protofield:** if the target is in a protofield of the Horwasp that exists at the start of the turn, your ship is destroyed. VPA64 warns you. [85] [86] **(planets.nu only)**
 - **Pleasure Planet on a home world:** lowers the natives by 3 each turn. [85] **(Campaign only)**
 
-### Tricks, not checked
+### Tricks
 
 - **“Lewis & Clark”:** several BR4 with tech 9 engines, 16 clans and 4 supplies, in widening circles around home. 1 clan per planet, 2 clans and 1 supply with natives; that is enough for 12 to 16 planets. [70]
 - **“Grey Wolves”:** raid a neighbour early with at least 2 to 3 Meteor Class Blockade Runners. Only with few resources or against beginners, and never two campaigns at once. [70]
 - **“Noah’s Ark”:** a Large Deep Space Freighter full of clans with 100 to 200 supplies heads for the next big cluster. The author himself calls it a gamble. [70]
 - **Scouts with tech 9 engines instead of 10:** the booby traps of the Rebels from the add-on RacePlus hit only tech 10. [70]
+- **Lady Royale as bait:** tow an enemy ship to a Lady Royale without fuel where cloaked Meteors wait. Next turn they fuel the Lady, and all rob at once. [94]
+- **The lost starbase as a trap:** if it cannot be held, take away all fuel and the clans and leave cheap ships with big tanks behind without fuel; empty ships are not attacked. Cloaked Meteors wait beside them, give them 1 kt next turn, and all of them rob the fleet of the winner. A Loki gives the Meteors away. [117] **(planets.nu and THost)**
+- **Separate a freighter from its escort:** if a warship follows a freighter with Intercept, tow the freighter further than 81 ly in a known direction. The escort stops on the same line after 81 ly, and there your cloaked Meteors wait. [113]
+- **Arriving with an empty tank:** jettison so much fuel that your tug is empty exactly at the meeting point. **Pro:** empty ships are not attacked, and next turn it robs too as soon as a cloaked Meteor gives it 1 kt. **Con:** if the enemy moves cargo in the same turn, the sum is wrong and the ship is often lost. [43]
+- **Fix Tow:** for 77 ship types there is a fixed distance at which your tug always arrives empty, even if the enemy moves cargo. The table is in [Tips and tricks](TIPS.md#fix-tow-the-target-ends-up-at-an-empty-tug). [122] **(THost only)**
+- **Defusing a Super Star Destroyer:** Rob Ship comes before the drop and takes its clans too if there is enough cargo space. One ship with a big tank robs, a Meteor tows it away in the same turn. [43]
+- **Clans on board the Meteors:** some enemies store fuel on a weakly held planet and fetch it back after the robbery. Take the planet in the same turn with a few clans, then they stay empty. Against Lizards and Fury this is not enough. [43]
+- **Lady Royale earns money:** 1 MC per clan on board and turn as long as she has fuel. Over a starbase with “Unload all freighters” money and clans come down by themselves, and the clans still count for the taxes of the same turn. Also for the Colonies. [111]
+- **Sleepers at the edge:** leave cloaked ships at unguarded planets on the edge; every enemy sends a scout or freighter there at some time. [94]
 
 ### Privateers against …
 
@@ -305,17 +335,29 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 
 - **New codes for all Firecloud Class Cruisers each turn:** if an old code is left that still points at a target, a fleet that has just arrived jumps on at once. [85]
 - **Whoever should stay goes to the warp well:** own ships at the place always jump along. A ship beside the planet, in the warp well, stays. [85]
+- **Code of the other Fireclouds:** if an unused Firecloud happens to carry the number of another one as its code, it jumps with everything at that place. Give it letters. [115]
 - **Starbase first, assimilate later:** a single clan of natives is enough for tech 10. Build the starbase before it is gone. [85]
 - **Leave room in the hold:** after combat a cube collects fuel and minerals of the beaten ship, but only as far as there is room. [85]
 - **Ion storm:** ships are damaged and moved first, then they jump. After the drift they may no longer be at the Firecloud. [85] **(planets.nu only)**
 - **Stargate:** best in a nebula. Each Firecloud in the field can move and jump in the same turn. [85] **(Campaign only)**
+- **How long does it take?** Until an average planet is fully assimilated: with 1 clan 17 to 19 turns, with 7 clans 14 to 15, with 14 clans 13 to 14. So many planets with 1 clan each bring more than one with 14. [95]
+- **There and back by chunnel:** for this you need 3 to 4 Fireclouds and separate planets for departure and arrival, or the fleet jumps twice by accident. [95]
+- **Who comes along?** Your own ships at that place always. Foreign ones only if they are cloaked, have warp 0 or no fuel, or carry the same code. So you take cloaked pursuers with you – or get rid of them if your target is well guarded. [103]
+- **Chain jump:** chunnels run in order of ship number. If number 56 jumps to 164 and 164 to 219, the fleet covers both distances in one turn. Each Firecloud needs 50 kt of fuel and warp 0. [103] **(not verified for planets.nu)**
+- **Repair Self in the chunnel:** a ship with this mission does not fly by itself, but repairs 10 % per turn for free. You can still tow it or send it through the chunnel. [108] **(not verified for planets.nu)**
 
-### Tricks, not checked
+### Tricks
 
 - **Probes with `HYP`** for carrying money, for escape and for hunting freighters. [72]
+- **Buying peace:** a probe far out carries up to 10,000 MC. Offer the strong neighbour there a lot of money for any ship. It is not about the ship: whoever has just made good money with you attacks less often. [117]
+- **Moving clans:** fully assimilated planets have too many clans. A Firecloud with two to four Super Transport Freighters takes them to empty planets with a good climate; the old planet fills up again in a few turns. [117]
+- **Trade for terraformers:** natives do not mind the climate when taxed, your colonists do. With 8 million of them, 200 mines and 270 factories the mood stands about 7 % tax at 50°, but only 5 % at 16° or 84°. [118]
+- **Torpedoes from debris:** give an Annihilation a few hundred MC. From the minerals of beaten ships it builds new torpedoes on the way with `mkt`. [117]
+- **B222 Destroyer against a carrier:** if one comes before your big ships are ready, put three B222 with 7 beams each in its way. They are lost, but together they cost it roughly 50 fighters, depending on its number of fighter bays. [120]
 - **Have a Firecloud with little fuel towed** through web mines: then the webs drain hardly anything. [71]
 - **Fireclouds without fuel near the enemy:** interceptors gain nothing there. [74]
 - **Squeeze the natives at the end:** shortly before all are assimilated raise taxes until they riot. But riots cost buildings, see taxes in the general tips. [74]
+- **The last turn of the natives:** if **all** of them are assimilated this turn, tax them once more up to 20 % if you were below that so far. More brings nothing: the Cyborg never gets more than 20 % from natives, but their mood keeps falling. **(can be changed in the settings of planets.nu)** The host collects first, then they are assimilated, and riots would only come after that, when nobody is left. After the drop their mood must still be above 30, or there is no money. If natives remain, you have riots. [88] [101] **(planets.nu and THost only)**
 
 ### Cyborg against …
 
@@ -360,12 +402,20 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 
 - **Change your web mines a little each turn:** a few light years more or less, for example with an Opal Class Torpedo Boat. Otherwise the enemy knows the edge and sweeps from outside without danger. [85]
 - **Scoop with a low number:** `msc` goes in the order of ship numbers. [85]
+- **Trap for Falcons:** two web mine fields overlapping above a planet cost every ship there 50 kt per turn. A Falcon that jumps in for a Rebel Ground Attack usually cannot get away after that. [116]
 - **Mark 7 Photon instead of Mark 4 Photon:** needs fewer minerals per mine. [85]
 - **An alliance in one direction is enough:** whether somebody may pass your web mines depends only on what **you** grant him. [20] [85] **(planets.nu only)**
 - **As an enemy:** let a small ship with just enough fuel tow the ship with Mine Sweep. If the field drains it, little is lost. [85]
 - **As an enemy:** Cloak does not help against web mines; the chance stays 5 % per light year. [85] **(planets.nu only)**
+- **Ruby as a floating store:** a Ruby lays its whole load as a field, four Opals fetch supplies there with `msc` and spread small webs around. They need not return to the starbase for it. [117]
+- **Emerald as a freighter:** 510 kt cargo, 8 beams and 3 torpedo tubes. Good for dangerous routes and for settling at the border. [117]
+- **Webs at the other end of the map:** a distant ally gives you a ship with hyperjump and, at his place, a ship with torpedo tubes. With it you lay web mines at the door of his neighbours. Your price: money, ships or help at home. [117]
+- **Leaving an apparent way out:** do not shut the enemy in completely. If a strip of the web always looks not quite covered, ships that would otherwise stay at the planet venture out too. That is where you intercept them. [119]
+- **Opal as bait:** let an Opal Class Torpedo Boat with good torpedo tubes be chased. Just before it is caught it lays its web, and the pursuer flies into it: mines are laid before movement. [120]
+- **Lay webs twice:** two webs on top of each other double the chance of a hit. With `miX` you can lay the second one in the name of another race: it does not harm you, but it drains only when it hits. [96] **(THost only)**
+- **As the enemy: at least 76 kt of fuel,** then the ship survives a hit (50 kt) and the next turn in the web (25 kt). More than 300 kt do not pay: from there on a hit drains one sixth. Also enough supplies for one repair. [96] [97]
 
-### Tricks, not checked
+### Tricks
 
 - **Spare and harvest Bovinoids:** 0 % tax for three turns, then 25 % for one. [75]
 
@@ -401,6 +451,7 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 - **Secure molybdenum:** look for a rich planet within 200 ly. [58]
 - **Super Star Cruiser as the backbone**, the Super Star Destroyer only for the raid: with three fighter bays it runs out of breath in long fights. [78]
 - **Super Star Frigate in front** against torpedo ships: it draws their first volleys. Then comes the carrier. [78]
+- **Gorbie against Glory Devices: 110 supplies on board.** That repairs two hits and leaves room for 140 fighters. The enemy must then sacrifice four or five ships before it has an effect. [32]
 
 ### Don’t
 
@@ -412,14 +463,20 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 
 - **Imperial Assault:** the Super Star Destroyer needs 10 clans and fuel, and must not be damaged. It can arrive empty and be fuelled next turn by your **own** cloaked ship. [85]
 - **No primary enemy for the Super Star Destroyer:** otherwise it fights instead of landing, and with damage there is no Imperial Assault. [85]
+- **Super Star Destroyers behind the fleet:** Gorbies and a Super Star Carrier draw the defenders, then two Super Star Destroyers break away and take two planets at once. 40 clans on board are enough for four assaults. [117]
+- **Do not let fighters at the starbase go to waste:** one ship with fighter bays per starbase takes the free fighters before 60 are reached. A cheap H-Ross is enough for that; a Super Star Carrier carries more and can defend itself. [117] ↔
+- **Free fighters cost minerals:** with PHost the default is 10 per starbase and turn, which is 30 kt Tritanium and 20 kt Molybdenum. While you build up, the ships lack it. If you prefer ships, leave the starbase full, then no new ones come. [121] **(PHost)**
+- **Bring the material for a starbase:** a large freighter goes with the attack and builds a starbase at the front, ships with hyperjump bring the money for new fighters. [121]
+- **With the Rebels:** Dark Sense finds the rich planets behind the front, their Falcons jump there and do Rebel Ground Attack. [117]
 - **Fighter Transfer:** reaches 200 ly. A row of starbases carries fighters right across the empire and keeps Gorbies far from home full. [10] [85] **(planets.nu only)**
 - **Debris disks:** your ships may enter but can hit debris – the faster, the likelier. Warp 5 at most, and take supplies for repairs. [85] [86] **(planets.nu only)**
 - **Aggregator Class Interdictor:** enemies fly straight at it to get rid of the field. Two ships that cover each other last longer. [85] **(planets.nu only)**
 - **Intercept Interference** (protection against Intercept) now belongs to the Moscow Class Star Escort, no longer to the Super Star Cruiser. [10] [85] [86] **(planets.nu only)**
 - **Gorbie Class Battlecarrier on the left or the right?** On the left it does better against carriers and worse against torpedo ships. Press Tab in the combat simulator to try both sides. [85]
 - **Compare Dark Sense:** VPA64 shows the difference to the last report of the same planet. 400 kt less fuel: big ships have been fuelled. Minerals jump: a Merlin works there. Minerals and money gone: something was built. [85]
+- **Natives disguised:** foreign bioscanners always report Amorphous on your planets, only the Rebels see the truth. Amount and temperature are correct. [109] **(THost)**
 
-### Tricks, not checked
+### Tricks
 
 - **RU25 Gunboat to pop mines:** if minerals are left over, cheap ships fly ahead and take the hits; each one makes the field smaller. [78]
 - **Spy out income:** compare the MC of a planet over several turns with Dark Sense; the difference shows what the natives bring and where an attack pays. [78]
@@ -466,6 +523,7 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 
 - **Cat's Paw Class Destroyer:** known as the workhorse of the Robots. [85]
 - **Small fields early:** Robots get four mines where others get one. A few torpedoes already secure a whole planet. [E]
+- **Fields instead of beams for sweeping:** if the mines of different races destroy each other, the Cat’s Paw simply lays a bigger field over the foreign one. With four mines per unit yours nearly always wins, and afterwards the space is dangerous for the enemy. [117] **(if the game settings allow it)**
 - **Dense Minefields** only pay with more than 22500 mines per field. [85] **(Campaign only)**
 
 ### Robots against …
@@ -501,6 +559,7 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 - **Falcon as a broom:** hyperjump into the middle of a minefield and sweep from there without having to fly in. With two Heavy Phasers that is 800 mines per turn and field. In a web minefield the fuel lasts only two turns. [76]
 - **Many Cygnus:** cheap and strong, with Mark 4 first, with Mark 7 or 8 later, 10 to 15 torpedoes. [79]
 - **Fighters on the Rush:** 100 to 140 against torpedo ships, 180 to 200 against carriers. [79]
+- **Secure your home:** a Gemini fills the starbase up to 60 fighters, plus one full Patriot. That stops most early attacks. Second starbase around turn 10 to 12, the third around turn 15 to 20. [98]
 
 ### Don’t
 
@@ -510,9 +569,14 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 ### More tips
 
 - **Rebel Ground Attack on your own planets:** it hits your own planets and those of allies too, no treaty protects. Some make use of it: if all colonists are lost, their mood starts anew at the next landing, that of the natives does not. [85]
+- **Calming natives with it:** Rebel Ground Attack lifts their mood by 30, on PHost by 40. **Pro:** you can tax them higher as long as they do not drop below 40. **Con:** 60 % of the mines, 40 % of the supplies, 30 % each of factories and MC and 20 % each of clans and defense posts are lost, and the mood of the colonists drops by 60. Only worth it where little has been built. [116]
+- **Freighters will do:** a freighter can do a Rebel Ground Attack, too. Only one ship per planet and turn has an effect, so spread them over many planets. [110] **(freighters: not verified for planets.nu, with PHost a setting)**
+- **Three times in a row:** three Rebel Ground Attacks on the same planet destroy half of the clans, two thirds of the factories and 94 % of the mines; riots come on top. After that a freighter full of clans is often enough, even for a starbase. [117]
+- **Two Falcons per planet:** one with Rebel Ground Attack, one with KILL!!! against freighters in orbit. Raid five planets in the same turn, because after that the enemy is warned. [113]
 - **Falcon Class Escort under the Energy Defense Field:** `EDF` prevents attacks in orbit, and the Falcon can hide under it. The planet needs 20 posts and burns 25 kt fuel each turn. [85] **(Campaign only)**
+- **Training with PList 3.2:** with experience the Flintstone Class Scout gets gravitonic accelerators and the Falcon Class Transport a cloaking device. The training is affordable. [124] **(PHost with PList 3.2 only)**
 
-### Tricks, not checked
+### Tricks
 
 - **Land exactly 3 ly beside the planet:** there are four points where the warp well does not pull in a Falcon after the jump. [76]
 
@@ -544,7 +608,7 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 - **75 supplies on the Virgo:** only with fully charged beams does it clear fighters. [28]
 - **In a nebula Aries instead of Cobol:** the ramscoop does not work there. **(planets.nu only)** [28]
 - **A partner with ground combat or defence against cloaking:** Federation, Lizards or Fury. [28]
-- **Two Virgos, one Cobol:** the Cobol makes the fuel, but not while towing. [42] [56]
+- **Two Virgos, one Cobol:** the Cobol makes the fuel. It does so while towing, too, but not while it is being towed. [42] [56] [100]
 - **Merlin early:** fighters eat molybdenum. Two Geminis at a starbase build up to 40 fighters per ship and turn. [41] [56]
 - **2 to 3 Cobols with Transwarp Drive as settlers** right at the start. [77]
 - **Cygnus and Patriot in numbers:** the Cygnus needs only hull tech 1. Both lose much if the host gives no engine shield bonus. [80]
@@ -559,11 +623,17 @@ Click a race to jump to it; **Contents** at the top opens the same list. What ho
 ### More tips
 
 - **Fighters sweep after the beams:** with Mine Sweep the beams go first, then the fighters take the rest. At planets.nu this works with protofields, too. [85]
+- **Fighters sweep from afar:** up to 100 ly from the edge, 20 mines per fighter, and even when an ion storm lies over the field. Beams cannot do that. [104] **(the host can change it)**
 - **Iron Lady Class Command Ship:** the ships at the place of a Command Ship move before Lay Mines and Mine Sweep. So both already work at the new place; the preview in VPA64 does the same. Ships that tow, are towed or have Intercept are not included. [85] [86] **(Campaign only)**
+- **What a Cobol can tow for ever:** up to 2,000 kt together, itself, cargo and fuel included. With Transwarp Drive at warp 9 it makes 162 kt of fuel per turn and burns about 146. It gets the fuel only after the flight, so take enough for the way. [99] [100]
+- **Cobol as a filling station:** as long as you have only one starbase, a Cobol flies 75 ly out and back again and unloads the fuel it gained. [117]
+- **Virgo with cheap engines:** it has eight of them. **Pro:** with StarDrive 1 and towed by a Cobol you save a lot of money, and the beams may be simple too as long as it need not sweep. **Con:** without a tug it stands still, and with an engine shield bonus it lacks combat strength. [115] [117]
+- **Detour through the warp well:** fly the Cobol to the edge of the warp well behind the planet instead of right onto it. It pulls you in all the same, and the longer way brings fuel. **Pro:** costs nothing if the range is enough. **Con:** at most 3 ly more, so about 6 kt per flight. Not verified. [112] **(planets.nu only)**
 
-### Tricks, not checked
+### Tricks
 
 - **Bait:** a Virgo without a waypoint stands alone, a Cygnus waits at the planet. Whoever intercepts the Virgo meets the Cygnus first. [80]
+- **Tow a Loki away:** an Aries tows a warship without fuel but full of minerals to the planet and arrives empty itself; empty ships are not attacked. Only the planet can shoot with `NUK`, so the warship must be able to beat it. Next turn load the minerals into the Aries: it turns them into fuel and tows the Loki away. After that cloaked ships can come. [114]
 
 ### Colonies against …
 
@@ -676,7 +746,7 @@ The main points of the tables above in short, whoever you play:
 
 ## Sources
 
-Thanks to everybody who shared what they know. We summed up and did not copy; mistakes in doing so are ours.
+Thanks to everybody who shared what they know! The tips are summed up in our own words. If a mistake has crept in, it is ours and not that of the sources.
 
 
 **Forum planets.flarum.cloud**
@@ -776,6 +846,44 @@ Thanks to everybody who shared what they know. We summed up and did not copy; mi
 
 - [85] Discord of planets.nu, the channels of the races, 2019 to 2026: posts by many players
 - [86] Help of planets.nu: [Super Refit](https://help.planets.nu/mis-super-refit), [Pillage Planet](https://help.planets.nu/mis-pillage), [Rob Ship](https://help.planets.nu/mis-rob-ship), [Cloak and Intercept](https://help.planets.nu/mis-cloak-and-intercept), [Glory Device](https://help.planets.nu/abil-glory-device), [Ion Pulse](https://help.planets.nu/ion-pulse), [Intercept Interference](https://help.planets.nu/abil-intercept-interference), [Debris Disks](https://help.planets.nu/debris-disks), [Horwasp](https://help.planets.nu/horwasp-details)
+- [87] Dioxymoronic: [Dirty Cloaking Tricks](https://planets.flarum.cloud/d/186)
+- [88] Gigaschatten: [Cyborg, assimilation and taxes (video)](https://www.youtube.com/watch?v=xfff-sCsYVs)
+- [89] Gigaschatten: [Race guide Lizards (video)](https://www.youtube.com/watch?v=-sL8M_J_pBE)
+- [90] Author not named: [The Federation](https://www.gaming-strategy.com/computer-gaming/vga-planets/planets-races-overview/the-federation/)
+- [91] Author not named: [The Lizards](https://www.gaming-strategy.com/computer-gaming/vga-planets/planets-races-overview/the-lizards/)
+- [92] Author not named: [The Birdmen](https://www.gaming-strategy.com/computer-gaming/vga-planets/planets-races-overview/the-birdmen/)
+- [93] Author not named: [Fascist Double-Beams and Carriers](https://www.gaming-strategy.com/computer-gaming/vga-planets/planets-races-overview/the-fascists/fascist-double-beams-and-carriers/)
+- [94] Author not named: [The Privateers](https://www.gaming-strategy.com/computer-gaming/vga-planets/planets-races-overview/the-privateers/)
+- [95] Author not named: [The Cyborg](https://www.gaming-strategy.com/computer-gaming/vga-planets/planets-races-overview/cyborg/)
+- [96] Donovan: [Webmines](https://www.donovansvgap.com/help/webmines.htm)
+- [97] Author not named: [The Crystal People](https://www.gaming-strategy.com/computer-gaming/vga-planets/planets-races-overview/the-crystal-people/)
+- [98] Author not named: [The Rebel Alliance](https://www.gaming-strategy.com/computer-gaming/vga-planets/planets-races-overview/the-rebel-alliance/)
+- [99] Author not named: [Cobol Towing & Fuel Usage](https://www.gaming-strategy.com/computer-gaming/vga-planets/planets-races-overview/colonies-strategy/cobol-towing-fuel-usage/)
+- [100] Donovan: [Movement](https://www.donovansvgap.com/help/movement.htm)
+- [101] Donovan: [Taxation](https://www.donovansvgap.com/help/taxes.htm)
+- [102] Donovan: [Glory Devices](https://www.donovansvgap.com/help/glory.htm)
+- [103] Donovan: [Chunnel](https://www.donovansvgap.com/help/chunnel.htm)
+- [104] Donovan: [Minesweeping](https://www.donovansvgap.com/help/minesweep.htm)
+- [105] Donovan: [Super Refit](https://www.donovansvgap.com/help/refit.htm)
+- [106] Donovan: [Loki](https://www.donovansvgap.com/help/loki.htm)
+- [107] Donovan: [Hiss](https://www.donovansvgap.com/help/hiss.htm)
+- [108] Donovan: [Repair Self](https://www.donovansvgap.com/help/borgrepair.htm)
+- [109] Donovan: [Sensor Sweep](https://www.donovansvgap.com/help/sensorsweep.htm)
+- [110] Donovan: [Rebel Ground Attack](https://www.donovansvgap.com/help/rga.htm)
+- [111] Donovan: [Lady Royale](https://www.donovansvgap.com/help/royale.htm)
+- [112] planets.nu forum, copied by gaming-strategy.com: [Tips and Tricks](https://www.gaming-strategy.com/computer-gaming/vga-planets/tips-and-tricks/)
+- [113] Ramutis Giliauskas: [The Dreadlord Battle Manual (1994)](https://www.donovansvgap.com/strategy/dreadlord.htm)
+- [114] Kai Rosenthal: [The Aries Maneuver](https://www.donovansvgap.com/strategy/aries.htm)
+- [115] Eduardo Fonseca: [My impressions about VGA Planets](https://www.donovansvgap.com/strategy/impressions.htm)
+- [116] Andrew Burns: [Rebel without a clue](https://www.donovansvgap.com/strategy/rebclue.htm)
+- [117] Luc Projean and others: [The -H- Files](https://www.donovansvgap.com/strategy/h-files.htm)
+- [118] Conrad Lesnewski: [The Care and Feeding of Planets](https://www.donovansvgap.com/economy/lsplanets.htm)
+- [119] Richard McAteer: [VGA Planets – Sun Tzu](https://www.donovansvgap.com/strategy/artofwar.htm)
+- [120] Jurjen Niezink: [Survival Guide to VGA-Planets](https://www.donovansvgap.com/strategy/survival.htm)
+- [121] Forum PlanetsCentral: [Evil Empire](https://planetscentral.com/talk/thread.cgi/632-Evil-Empire)
+- [122] Forum PlanetsCentral: [Thost hosts?](https://planetscentral.com/talk/thread.cgi/654-Thost-hosts), Dacian Hantig
+- [123] Forum PlanetsCentral: [pconfig.src available for download / review?](https://planetscentral.com/talk/thread.cgi/399-pconfig-src-available-for-download-review)
+- [124] Forum PlanetsCentral: [new games](https://planetscentral.com/talk/thread.cgi/858-new-games)
 
 **Also read**
 

@@ -15,6 +15,9 @@ namespace uSimul {
 void SimKey(i16 dir);
 Bool HavePlan();                                  // orders given in simulated turns are kept
 void DropPlan();                                  // forgets them all; a running simulation starts again without them
+std::vector<std::string> PlanToday(i16 plan, i16 ship, int width);  // 1.0.52: orders of the last simulation not given yet
+Bool PlanTake(i16 plan, i16 ship);
+Bool PlanTarget(i16 ship, i16& x, i16& y);
 std::vector<std::string> PlanNote(i16 plan, i16 ship, int width);   // what is planned at this planet / for this ship in the shown turn
 i16 SimEducators(i16 id);                         // turns of educator ships at the planet in the turns simulated so far
 Bool SimStart();

@@ -2659,6 +2659,7 @@ struct NuDiplomacy_F {
     rt::AStr inp;
     rt::PStr<20> rs;
     i16 lbot;
+    Bool toall;                                                // 1.0.53: A: a new message to all
     static constexpr int MaxM = 200;
     static constexpr int W = 52;
     // 4.1.72: lowest line of the list (the editor sits below)
@@ -2689,14 +2690,8 @@ struct NuDiplomacy_F {
       MKey_r = k;
       return MKey_r;
     }
-    Char Side(Char d) {
-      Char Side_r;
-      if (rt::in(d, {{'O','O'}, {'Q','Q'}})) {
-        Side_r = 'O';
-      } else {
-        Side_r = d;
-      }
-      return Side_r;
+    Char Side(const uScores::TMsg& x) {
+      return Mine(x) ? (Char)'O' : x.dir;                      // 1.0.53: own ones to all are of the same side
     }
     Bool Mine(const uScores::TMsg& x) {
       Bool Mine_r;
@@ -2735,7 +2730,7 @@ struct NuDiplomacy_F {
         }
         ki = MKey(m[i].txt);
         for (rt::Up f30(j, i + 1, n); f30.go; f30.next()) {
-          if (((drop[j] || Side(m[j].dir) != Side(m[i].dir)) || m[j].dir == 'Q') || m[i].dir == 'Q') {
+          if (((drop[j] || Side(m[j]) != Side(m[i])) || m[j].dir == 'Q') || m[i].dir == 'Q') {
             continue;
           }
           kj = MKey(m[j].txt);
@@ -2877,8 +2872,8 @@ struct NuDiplomacy_F {
             if (!rt::in(d, {{'P','P'}, {'O','O'}, {'Q','Q'}})) {
               continue;
             }
-          } else if (ra != r) {
-            continue;
+          } else if (ra != r && !(ra == uVPAData::v.player && rt::in(d, {{'P','P'}, {'O','O'}}))) {
+            continue;                                          // 1.0.53: what we wrote to all he got too
           }
           ++n;
           m[n].dir = d;
@@ -3173,6 +3168,9 @@ struct NuDiplomacy_F {
             rt::sassign(s, rt::cat(rt::sv(s), rt::lit("  to "), rt::sv(RN(m[i].ra))));
           }
         }
+        if (r != uVPAData::v.player && m[i].dir == 'O' && m[i].ra == uVPAData::v.player) {
+          rt::sassign(s, rt::cat(rt::sv(s), rt::lit("  to all")));
+        }
         // 1.0.20: how long ago
         const i16 ago = uVPAData::c.today - m[i].turn;
         if (m[i].turn > 0 && ago > 0) {
@@ -3206,9 +3204,9 @@ struct NuDiplomacy_F {
       }
       // 4.1.72: the editor is below
       uptcgraph::SetColor(uptcgraph::LightGray);
-      uptcgraph::OutTextXY(0, 468, rt::PStr<255>(rt::lit("Enter - write   N - note   PgUp/PgDn - older/newer   F1 - help   Esc - back")));
+      uptcgraph::OutTextXY(0, 468, rt::PStr<255>(rt::lit("Enter - write   A - to all   N - note   PgUp/PgDn - scroll   F1 - help   Esc")));
       uptcgraph::SetColor(uptcgraph::White);
-      uptcgraph::OutTextXY(0, 468, rt::PStr<255>(rt::lit("Enter           N          PgUp/PgDn                 F1          Esc")));
+      uptcgraph::OutTextXY(0, 468, rt::PStr<255>(rt::lit("Enter           A            N          PgUp/PgDn            F1          Esc")));
       if (first > 1) {
         uptcgraph::SetColor(uptcgraph::DarkGray);
         uptcgraph::OutTextXY(uScreen::SRX + 1 - 88, 14, rt::PStr<255>(rt::lit("more: PgUp")));
@@ -3234,6 +3232,7 @@ struct NuDiplomacy_F {
       Bool doSave;
       rt::AStr t;
       static constexpr int EY = 312;
+      Bool all;                                                // 1.0.53: to every other player; Tab changes it
       Bool Wrap(const rt::AStr& s) {
         i32 p;
         i32 e;
@@ -3311,6 +3310,14 @@ struct NuDiplomacy_F {
         up.inp = rt::lit("");
         cp = 0;
         doSave = uAuxF::No;
+        // 1.0.53: an answer goes where his last message went: to all or only to us
+        all = up.toall || up.r == uVPAData::v.player;
+        for (i16 a = up.n; a >= 1 && !all; a--) {
+          if (up.m[a].dir != 'Q' && !up.Mine(up.m[a])) {
+            all = up.m[a].dir == 'P';
+            break;
+          }
+        }
         // 4.1.74
         up.lbot = 296;
         up.Draw();
@@ -3329,20 +3336,23 @@ struct NuDiplomacy_F {
           uptcgraph::OutTextXY(4 + (i64)col * 8, EY + ((i64)ln - 1) * 10 + 2, rt::PStr<255>(rt::lit("_")));
           uptcgraph::SetColor(uptcgraph::LightGray);
           uptcgraph::OutTextXY(352, EY, rt::PStr<255>(rt::lit("To: ")));
-          uptcgraph::SetColor(uptcgraph::White);
-          if (up.r == uVPAData::v.player) {
-            uptcgraph::OutTextXY(384, EY, rt::PStr<255>(rt::lit("everybody")));
+          uptcgraph::SetColor(all ? uptcgraph::Yellow : uptcgraph::White);
+          if (all) {
+            uptcgraph::OutTextXY(384, EY, rt::PStr<255>(rt::lit("ALL players")));
           } else {
             uptcgraph::OutTextXY(384, EY, rt::copy(rt::sv(up.rs), 1, 20));
           }
           uptcgraph::SetColor(uptcgraph::LightGray);
+          if (up.r != uVPAData::v.player) {
+            uptcgraph::OutTextXY(352, 368, rt::cat(rt::lit("Tab        "), all ? rt::lit("only to ") : rt::lit("to all players"), all ? rt::sv(up.rs) : rt::sv(rt::PStr<20>(rt::lit("")))));
+          }
           uptcgraph::OutTextXY(352, 332, rt::PStr<255>(rt::lit("Enter      new line")));
           uptcgraph::OutTextXY(352, 344, rt::PStr<255>(rt::lit("Esc        end: save\?")));
           // 4.1.74: no Ctrl-Enter
           uptcgraph::OutTextXY(352, 356, rt::PStr<255>(rt::lit("           Y outbox, N discard")));
-          uptcgraph::OutTextXY(352, 380, rt::PStr<255>(rt::lit("It is a normal outgoing")));
-          uptcgraph::OutTextXY(352, 392, rt::PStr<255>(rt::lit("message (F3): edit or")));
-          uptcgraph::OutTextXY(352, 404, rt::PStr<255>(rt::lit("delete it there.")));
+          uptcgraph::OutTextXY(352, 388, rt::PStr<255>(rt::lit("It is a normal outgoing")));
+          uptcgraph::OutTextXY(352, 400, rt::PStr<255>(rt::lit("message (F3): edit or")));
+          uptcgraph::OutTextXY(352, 412, rt::PStr<255>(rt::lit("delete it there.")));
           uptcgraph::SetColor(uAuxF::IIF(nl >= 20, uptcgraph::LightRed, uptcgraph::DarkGray));
           uptcgraph::OutTextXY(352, 428, rt::cat(rt::sv(uStrF::NStr0(nl)), rt::lit(" of 15 lines")));
           kk = uKeyboard::ReadKey();
@@ -3392,6 +3402,13 @@ struct NuDiplomacy_F {
             }
             break;
           }
+          case 9: {
+            // 1.0.53: Tab: to all or only to him
+            if (up.r != uVPAData::v.player) {
+              all = !all;
+            }
+            break;
+          }
           case 10: case 13: {
             // 4.1.74: Ctrl-Enter (10) is a new line too
             t = up.inp;
@@ -3411,6 +3428,9 @@ struct NuDiplomacy_F {
               uptcgraph::OutTextXY(352, 452, rt::PStr<255>(rt::lit("Save message\? Y/N")));
               uptcgraph::SetColor(uptcgraph::Yellow);
               uptcgraph::OutTextXY(464, 452, rt::PStr<255>(rt::lit("Y N")));
+              if (all) {
+                uptcgraph::OutTextXY(504, 452, rt::PStr<255>(rt::lit("(to ALL)")));
+              }
               do {
                 q = uKeyboard::ReadKey();
               } while (!(((((((q == 13 || q == 27) || q == 121) || q == 89) || q == 106) || q == 74) || q == 110) || q == 78));
@@ -3435,6 +3455,10 @@ struct NuDiplomacy_F {
           // 4.1.42: as a normal outbox message; 4.1.74: Esc + Y
           Wrap(up.inp);
           mm.lines = 0;
+          if (all) {                                           // 1.0.53: the mark of F3; c2nu sends it once to the public board
+            mm.lines = 1;
+            rt::sassign(mm.text[1], rt::lit("  <<< Universal Message >>>"));
+          }
           for (rt::Up f40(i, 1, nl); f40.go; f40.next()) {
             ++mm.lines;
             rt::sassign(mm.text[mm.lines], rt::sv(rt::copya(rt::sv(up.inp), ls[i], ll[i])));
@@ -3446,17 +3470,17 @@ struct NuDiplomacy_F {
             --mm.lines;
           }
           ok = uAuxF::No;
-          for (rt::Up f41(i, 1, mm.lines); f41.go; f41.next()) {
+          for (rt::Up f41(i, all ? 2 : 1, mm.lines); f41.go; f41.next()) {
             if (!rt::empty(mm.text[i])) {
               ok = uAuxF::Yes;
             }
           }
           if (ok) {
-            if (up.r != uVPAData::v.player) {
+            if (!all) {
               uMessages::ChatAddOut(up.r, mm);
             } else {
               for (rt::Up f42(q, 1, 11); f42.go; f42.next()) {
-                // own row: to every other player
+                // to every other player
                 if (q != uVPAData::v.player && uNuGame::v.NuRel[q].known) {
                   uMessages::ChatAddOut(q, mm);
                 }
@@ -3496,8 +3520,9 @@ struct NuDiplomacy_F {
           }
           break;
         }
-        case 13: {
+        case 13: case 65: case 97: {
           if (up.canEdit) {
+            toall = k != 13;
             Write1();
             lbot = 436;
             Load();

@@ -371,13 +371,13 @@ func snt_stamp() -> String:
 
 
 # POST /game/sendmessage; returns the parsed reply
+# 1.0.53: without a receiver it goes to the public board, as in the client of planets.nu (postGameMessage)
 func _send_message(to: String, body: String) -> Variant:
+	var q := ["gameid", state_get("gameid"), "playerid", state_get("playerid"), "apikey", state_get("apikey")]
+	if to != "":
+		q.append_array(["to", to + ","])
 	return http_try("POST /game/sendmessage HTTP/1.0\n",       # 0.4.43
-		http_build_query(["gameid", state_get("gameid"),
-			"playerid", state_get("playerid"),
-			"apikey", state_get("apikey"),
-			"to", to + ",",
-			"body", cp437_to_utf8(body)]))       # 0.4.36: VPA64 writes code page 437
+		http_build_query(q + ["body", cp437_to_utf8(body)]))       # 0.4.36: VPA64 writes code page 437
 
 
 func mkt_send_messages(parsed_reply: Variant) -> void:
@@ -396,13 +396,9 @@ func mkt_send_messages(parsed_reply: Variant) -> void:
 		var to: Variant = null
 		var myid: Variant = O(G3(parsed_reply, "rst", "player", "id"), 0)
 		var all: bool = N(race) == N(rst_map_owner_to_race(parsed_reply, myid))     # 0.4.33: own row of VPA64 = to all
-		for pl: Variant in L(O(G2(parsed_reply, "rst", "players"), [])):
-			if not (is_hash(pl) and T(pl.get("id"))):
-				continue
-			if all:
-				if N(pl["id"]) != N(myid):
-					to = (S(to) + "," if to != null else "") + S(pl["id"])
-		if not all:
+		if all:
+			to = ""                                                     # 1.0.53: one message on the public board
+		else:
 			to = rst_map_race_to_owner(parsed_reply, race)              # 0.4.45
 		if to == null:
 			out("Message to race %s: no such player, not sent.\n" % race)
@@ -412,13 +408,13 @@ func mkt_send_messages(parsed_reply: Variant) -> void:
 		if dead:
 			return
 		if is_hash(r) and T(r.get("success")):
-			out("++ Message to player %s sent ++\n" % to)
+			out("++ Message to %s sent ++\n" % ("all players" if all else "player " + S(to)))
 			var snt := open_write("VPA64CHAT.SNT", true, true)
 			if snt:
 				snt.p(snt_stamp() + line)   # 0.4.38: with the time sent
 				snt.close()
 		else:
-			out("++ Message to player %s failed ++ " % to + (S(r.get("error")) if is_hash(r) else "") + "\n")
+			out("++ Message to %s failed ++ " % ("all players" if all else "player " + S(to)) + (S(r.get("error")) if is_hash(r) else "") + "\n")
 			keep.append(line)
 	if keep.is_empty():
 		unlink("VPA64CHAT.OUT")
@@ -452,6 +448,39 @@ func nu_reflow(sep: String, lines: Array) -> String:
 	return o
 
 
+# 1.0.53: the texts in the outbox that go to all: marked "Universal Message", with a copy for every other player who is
+# still in the game (if one copy was deleted, the rest go one by one).  The header names all receivers, so the copies are equal
+func _outbox_public(parsed_reply: Variant, data: PackedByteArray, n: int, own: Variant) -> Dictionary:
+	var to_of := {}
+	for i in n:
+		if 12 + i * 10 > data.size():
+			break
+		var e := unpack("Vvvv", data.slice(2 + i * 10, 12 + i * 10))
+		var s: Variant = substr_b(data, e[0] - 1, e[1])
+		if s == null:
+			continue
+		var raw: PackedByteArray = s
+		var dec := raw.duplicate()
+		for j in dec.size():
+			dec[j] = 10 if dec[j] == 26 else (dec[j] - 13) & 255
+		if not from_bytes(dec).contains("<<< Universal Message >>>"):
+			continue
+		if not to_of.has(raw):
+			to_of[raw] = {}
+		to_of[raw][int(e[3])] = true
+	var need := []
+	for pl: Variant in L(O(G2(parsed_reply, "rst", "players"), [])):
+		if is_hash(pl) and T(pl.get("id")) and (pl.get("status") == null or N(pl["status"]) == 1 or N(pl["status"]) == 7):
+			var r: Variant = N(rst_map_owner_to_race(parsed_reply, pl["id"]))
+			if r >= 1 and r <= 11 and r != own:
+				need.append(int(r))
+	var res := {}
+	for raw: PackedByteArray in to_of:
+		if not need.is_empty() and need.all(func(r: int) -> bool: return to_of[raw].has(r)):
+			res[raw] = true
+	return res
+
+
 # 0.4.33: the outbox of VPA64 / VGA Planets (MESSn.DAT: word count, then per
 # message long offset (1-based), word length, word from, word to; text +13,
 # line end chr(26)).  Each message goes to its player as an in-game message;
@@ -473,6 +502,8 @@ func mkt_send_outbox(parsed_reply: Variant) -> void:
 	var turn: Variant = O(G3(parsed_reply, "rst", "settings", "turn"), 0)
 	var keep := []
 	var sent := 0
+	var pub := _outbox_public(parsed_reply, data, n, N(race))             # 1.0.53
+	var pub_ok := {}
 	for i in n:
 		var hp := 2 + i * 10
 		if hp + 10 > data.size():
@@ -495,6 +526,26 @@ func mkt_send_outbox(parsed_reply: Variant) -> void:
 			continue
 		if to < 1 or to > 11:
 			out("Outbox message %d to the host: not sent.\n" % i)
+			continue
+		# 1.0.53: a "Universal Message" to every player goes once to the public board
+		var text := nu_reflow("<br/>", lines)
+		if pub.has(raw):
+			if not pub_ok.has(raw):
+				var ans: Variant = _send_message("", text)
+				if dead:
+					return
+				pub_ok[raw] = is_hash(ans) and T(ans.get("success"))
+				if pub_ok[raw]:
+					out("++ Outbox message to all players sent ++\n")
+					sent += 1
+					var all_snt := open_write("VPA64CHAT.SNT", true, true)
+					if all_snt:                                 # own race = to all
+						all_snt.p(snt_stamp() + S(turn) + "\t" + race + "\t" + nu_reflow(" / ", lines) + "\r\n")
+						all_snt.close()
+				else:
+					out("++ Outbox message to all players failed ++ " + (S(ans.get("error")) if is_hash(ans) else "") + "\n")
+			if not pub_ok[raw]:
+				keep.append([raw, e[2], to])
 			continue
 		var pid: Variant = null
 		for pl: Variant in L(O(G2(parsed_reply, "rst", "players"), [])):

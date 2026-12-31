@@ -177,6 +177,7 @@ func do_result(parsed_reply: Variant) -> void:
 	state_check_reply(parsed_reply)
 	if dead:
 		return
+	rst_drop_planets(parsed_reply)
 
 	# Timestamp
 	var timestamp := rst_make_time_stamp(parsed_reply)

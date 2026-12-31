@@ -83,7 +83,7 @@ Nur bei planets.nu gibt es zusätzlich `mda` (alle Torpedos).
 | Code | Wirkung |
 |---|---|
 | `PB1` … `PB9` | Bau mit Vorrang, bezahlt mit Bauaufträgen. `PB1` kommt zuerst. |
-| `dmp` | Zerlegt Teile aus dem Lager zu Mineral. Rümpfe und Teile für den laufenden Bau bleiben. |
+| `dmp` | Zerlegt Teile aus dem Lager zu Mineral. Rümpfe und Teile für den laufenden Bau bleiben bei planets.nu; bei THost gehen auch sie verloren, und der Bau fällt aus. |
 
 ## Nur planets.nu
 

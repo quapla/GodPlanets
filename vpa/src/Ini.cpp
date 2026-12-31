@@ -153,6 +153,7 @@ void ini_init_vpa() {
   uIni::ini_add(uIni::ini_file_vpa, rt::PStr<20>(rt::lit("Interface")), rt::PStr<20>(rt::lit("ShowScoreValue")), rt::PStr<20>(rt::lit("")), uIni::ini_size_bool, &uExtFeat::c.ShowScoreValue);
   uIni::ini_add(uIni::ini_file_vpa, rt::PStr<20>(rt::lit("Interface")), rt::PStr<20>(rt::lit("AutoDisapprove")), rt::PStr<20>(rt::lit("")), uIni::ini_size_bool, &uExtFeat::c.AutoDisapprove);
   uIni::ini_add(uIni::ini_file_vpa, rt::PStr<20>(rt::lit("Interface")), rt::PStr<20>(rt::lit("ConfirmNotes")), rt::PStr<20>(rt::lit("")), uIni::ini_size_bool, &uExtFeat::c.ConfirmNotes);
+  uIni::ini_add(uIni::ini_file_vpa, rt::PStr<20>(rt::lit("Interface")), rt::PStr<20>(rt::lit("VcrResultFirst")), rt::PStr<20>(rt::lit("")), uIni::ini_size_bool, &uTCombat::c.ResultFirst);
   // ScoringMethod:string
   uIni::ini_add(uIni::ini_file_vpa, rt::PStr<20>(rt::lit("System")), rt::PStr<20>(rt::lit("BadVideoOrMouse")), rt::PStr<20>(rt::lit("")), uIni::ini_size_bool, &uScreen::c.BadVideoOrMouse);
 }

@@ -712,6 +712,9 @@ struct SaveGameData_F {
         fp = rt::filepos(f);
         isum = ReadAndSum(f, uVPAData::c.xISize[xt]);
         k = (*rt::nn(rt::as<uAuxF::IntArr*>(uVPAData::c.ResMem)))[uVPAData::c.xINum[xt]];
+        if (k < 1 || k > (xt == uVPAData::Sh ? uVPAData::NUM_SHIPS : uVPAData::NUM_PLANETS)) {
+          continue;                                        // 1.0.51: it was not read either
+        }
         if (uVPAData::IfChanged(xt, k)) {
           {
             auto& w2 = (*rt::nn(rt::nn(uVPAData::c.TEnd)->data));
